@@ -473,7 +473,7 @@ local function createWindow()
         { id = "ilvl", label = "iLvl", point = "RIGHT", x = -296, width = 36, desc = true, tip = "Item level." },
         { id = "req", label = "Req", point = "RIGHT", x = -256, width = 34, desc = true, tip = "Required level to use the item. Red when it is above your level." },
         { id = "last", label = "Last", point = "RIGHT", x = -180, width = 70, desc = true, tip = "Lowest buyout on the last day seen." },
-        { id = "avg7", label = "7-day avg", point = "RIGHT", x = -100, width = 76, desc = true, tip = "Moving average of the daily lows over 7 days." },
+        { id = "avg7", label = "7-day avg", point = "RIGHT", x = -100, width = 76, desc = true, tip = "Average of the daily lows over the last 7 days." },
         { id = "trend", label = "Trend", point = "RIGHT", x = -46, width = 50, desc = true, tip = "Last price against the 14-day average." },
         { id = "days", label = "Days", point = "RIGHT", x = -6, width = 38, desc = true, tip = "Days with a price." },
     }, sort, function()

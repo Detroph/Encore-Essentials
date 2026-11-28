@@ -1,7 +1,7 @@
 -- Encore-Stonks graph panel: a separate window that shows the selected item's price history.
 -- It docks to the right of the auction house (or of the Stonks browser) and follows the item selected in the
 -- auction house (Browse and Auctions tabs), Auctionator (Shopping and Selling) or the Stonks browser.
--- Modes: Trend (price over time with a 3/7/14-day moving average), By weekday, By hour; a shopping list shows
+-- Modes: Trend (price over time with a 3/7/14-day average line), By weekday, By hour; a shopping list shows
 -- its items with their trend.
 local _, ns = ...
 local Stonks = ns.Stonks
@@ -35,7 +35,7 @@ local state = {
     fromList = nil,
     tab = "time",
     page = "graphs", -- title-bar tab: "graphs" or "history"
-    avg = 7,       -- moving average shown on the trend (3, 7, 14 or nil)
+    avg = 7,       -- average line shown on the trend (3, 7, 14 or nil)
     range = 0,
 }
 
@@ -285,7 +285,7 @@ local function drawTimeline(points, profile, history)
         dot(x, y, 5, pt.src == "s" and TEAL_SOFT or COPPER)
     end
 
-    -- Moving average chosen with the 3/7/14 day buttons, worked out over the whole history
+    -- Average line chosen with the 3/7/14 day buttons: each point is the plain mean of the last N days
     local avgLine
     if state.avg and history then
         avgLine = {}
@@ -846,7 +846,7 @@ local function createPanel()
         row("Mean", st.mean)
         row("Standard deviation", st.sd)
         GameTooltip:AddDoubleLine("Days seen", tostring(st.days), DIM[1], DIM[2], DIM[3], DIM[1], DIM[2], DIM[3])
-        GameTooltip:AddLine("Each day counts once with its lowest buyout. Averages move with each day seen; median and mean lean towards the last month. Prices more than 5x away from the 14-day average are ignored, and so is WoW Forever's launch week (4-11 Nov 2026).", DIM[1], DIM[2], DIM[3], true)
+        GameTooltip:AddLine("Each day counts once with its lowest buyout. The 3, 7 and 14-day averages are the plain mean of those lows over the last 3, 7 or 14 days. Median and mean lean towards the last month. Odd prices far from the usual price are ignored, and so is WoW Forever's launch week (4-11 Nov 2026).", DIM[1], DIM[2], DIM[3], true)
         GameTooltip:Show()
     end)
     header.stats:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -878,8 +878,8 @@ local function createPanel()
             render()
         end)
         U.tooltip(b, function(tt)
-            tt:SetText(days .. "-day moving average")
-            tt:AddLine("Draws the average of the daily lows as a gold line on the trend. Click again to hide it.", 1, 1, 1, true)
+            tt:SetText("Average of the last " .. days .. " days")
+            tt:AddLine("Draws a gold line on the trend: each point is the average of the daily lows over the " .. days .. " days before it. Click again to hide it.", 1, 1, 1, true)
         end)
         avgButtons[#avgButtons + 1] = b
     end
@@ -940,7 +940,7 @@ local function createPanel()
     U.SortHeader(listHead, {
         { id = "name", label = "Item", point = "LEFT", x = 28, width = 150, tip = "Item name." },
         { id = "last", label = "Last", point = "RIGHT", x = -120, width = 64, desc = true, tip = "Lowest buyout on the last day seen." },
-        { id = "avg7", label = "7-day avg", point = "RIGHT", x = -50, width = 66, desc = true, tip = "Moving average of the daily lows over 7 days." },
+        { id = "avg7", label = "7-day avg", point = "RIGHT", x = -50, width = 66, desc = true, tip = "Average of the daily lows over the last 7 days." },
         { id = "trend", label = "Trend", point = "RIGHT", x = -6, width = 42, desc = true, tip = "Last price against the 14-day average." },
     }, listSort(), function() render() end)
     listHead:Hide()

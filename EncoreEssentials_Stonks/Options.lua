@@ -37,7 +37,7 @@ Stonks.optionsCategory = Encore:AddOptionsPage("Encore-Stonks", {
         get = function() return s().dealsTab ~= false end,
         set = function(v) if Stonks.Deals then Stonks.Deals.SetEnabled(v) else s().dealsTab = v end end },
     { kind = "checkbox", key = "StonksTooltip", name = "Show averages in item tooltips", default = true,
-        tooltip = "Add the moving averages and trend to item tooltips.",
+        tooltip = "Add the 3, 7 and 14-day averages to item tooltips, with how the last price compares.",
         get = function() return s().tooltip ~= false end,
         set = function(v) s().tooltip = v end },
     { kind = "checkbox", key = "StonksAuctionatorTime", name = "Show scan time on Auctionator's price", default = true,
