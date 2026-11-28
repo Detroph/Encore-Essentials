@@ -998,7 +998,7 @@ local function build()
             b:SetScript("OnClick", safe(function() S().avg = d; render() end))
             U.tooltip(b, function(tt)
                 tt:SetText(d .. "-day average")
-                tt:AddLine("Compare with the Stonks " .. d .. "-day moving average, like the graph panel's buttons.", 1, 1, 1, true)
+                tt:AddLine("Compare with the average of the daily lows over the last " .. d .. " days.", 1, 1, 1, true)
             end)
             avgButtons[d] = b
             prev = b

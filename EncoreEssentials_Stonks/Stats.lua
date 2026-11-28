@@ -168,7 +168,8 @@ end
 
 ---------------------------------------------------------------------------
 -- Auctioneer-style statistics, kept as a few running numbers per item instead of raw scans:
---  * 3, 7 and 14 day moving averages (exponential, one step per day seen), like Stat-Simple
+--  * 3, 7 and 14 day running averages (exponential); only e14 is still used, to drop odd prices.
+--    The averages shown to players are plain means of the last 3/7/14 days (see windowAverages)
 --  * mean and standard deviation, weighted towards the last month, like Stat-StdDev
 --  * a price histogram in 4% steps for the median and the middle 50% range, like Stat-Histogram
 -- Each day counts once, with its lowest buyout. Prices more than 5x away from the 14-day average are ignored.
