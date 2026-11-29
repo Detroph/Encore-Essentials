@@ -107,10 +107,11 @@ local F_NEW, F_RECIPE, F_QUEST, F_CHANGED = 1, 2, 4, 8
 -- Colours from the mock-up
 local TEAL = { 0.07, 0.78, 0.78 }
 local TEAL_SOFT = { 0.48, 0.82, 0.80 }
-local COPPER = { 0.92, 0.58, 0.22 }
+-- Copper, ink and dim follow the chosen Encore look (Kit.lua changes these tables in place)
+local COPPER = _G.EncoreEssentials.UI.COPPER
 local GOLD = { 1, 0.82, 0 }
-local INK = { 0.95, 0.90, 0.81 }
-local DIM = { 0.64, 0.57, 0.47 }
+local INK = _G.EncoreEssentials.UI.INK
+local DIM = _G.EncoreEssentials.UI.DIM
 local TAB_INK = { 0.84, 0.73, 0.54 }
 local TEAL_HEX = "|cff7ad1cc"
 
@@ -2030,7 +2031,7 @@ local function initToggleRow(row, d)
         row.pmEdge = row:CreateTexture(nil, "ARTWORK", nil, 1)
         row.pmEdge:SetSize(14, 14)
         row.pmEdge:SetPoint("BOTTOMLEFT", 8, 6)
-        row.pmEdge:SetColorTexture(0.79, 0.47, 0.18, 1)
+        row.pmEdge:SetColorTexture(COPPER[1] * 0.86, COPPER[2] * 0.81, COPPER[3] * 0.82, 1)
         row.pmFill = row:CreateTexture(nil, "ARTWORK", nil, 2)
         row.pmFill:SetSize(12, 12)
         row.pmFill:SetPoint("CENTER", row.pmEdge)
@@ -2569,8 +2570,8 @@ local function createWindow()
     end)
     grip:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
-    -- Tabs
-    local x = 66
+    -- Tabs (beside the portrait; the Modern look has no portrait)
+    local x = _G.EncoreEssentials.UI.look == "modern" and 10 or 66
     for _, t in ipairs(TABS) do
         local b = CreateFrame("Button", nil, frame)
         b.key, b.soon = t.key, t.soon

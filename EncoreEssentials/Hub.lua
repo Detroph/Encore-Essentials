@@ -234,7 +234,7 @@ local function createWindow()
     Encore.UI.Skin(frame) -- the shared Encore frame with the Encore crest
 
     local heading = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    heading:SetPoint("TOPLEFT", 70, -36)
+    heading:SetPoint("TOPLEFT", Encore.UI.look == "modern" and 14 or 70, -36) -- Modern has no portrait
     heading:SetText(L.HUB_MODULES)
 
     -- Options > AddOns > Encore Essentials, like Shift-right-click on the minimap button

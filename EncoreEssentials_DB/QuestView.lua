@@ -430,7 +430,7 @@ local function initFilterRow(row)
         b.line:SetShown(on)
         if on then setColor(b.text, C.GOLD) else setColor(b.text, C.INK, 0.85) end
     end
-    row.done.box:SetColorTexture(0.79, 0.47, 0.18, 1)
+    row.done.box:SetColorTexture(C.COPPER[1] * 0.86, C.COPPER[2] * 0.81, C.COPPER[3] * 0.82, 1)
     row.done.check:SetShown(U.state.questHideDone == true)
     setColor(row.done.text, C.INK, 0.85)
 end
@@ -517,7 +517,7 @@ local function initQuestRow(row, d)
         row.pmEdge = row:CreateTexture(nil, "ARTWORK", nil, 1)
         row.pmEdge:SetSize(14, 14)
         row.pmEdge:SetPoint("RIGHT", -10, 0)
-        row.pmEdge:SetColorTexture(0.79, 0.47, 0.18, 1)
+        row.pmEdge:SetColorTexture(C.COPPER[1] * 0.86, C.COPPER[2] * 0.81, C.COPPER[3] * 0.82, 1)
         row.pmFill = row:CreateTexture(nil, "ARTWORK", nil, 2)
         row.pmFill:SetSize(12, 12)
         row.pmFill:SetPoint("CENTER", row.pmEdge)

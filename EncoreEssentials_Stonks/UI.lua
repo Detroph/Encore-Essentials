@@ -15,11 +15,12 @@ U.TEX = {
 -- Colours from the Encore-DB mock-up
 U.TEAL = { 0.07, 0.78, 0.78 }
 U.TEAL_SOFT = { 0.48, 0.82, 0.80 }
-U.COPPER = { 0.92, 0.58, 0.22 }
+-- Copper, ink and dim follow the chosen Encore look (the kit changes these tables in place)
+U.COPPER = _G.EncoreEssentials.UI.COPPER
 U.GOLD = { 1, 0.82, 0 }
-U.INK = { 0.95, 0.90, 0.81 }
-U.DIM = { 0.64, 0.57, 0.47 }
-U.GRID = { 0.92, 0.58, 0.22, 0.12 }
+U.INK = _G.EncoreEssentials.UI.INK
+U.DIM = _G.EncoreEssentials.UI.DIM
+U.GRID = { U.COPPER[1], U.COPPER[2], U.COPPER[3], 0.12 }
 U.WHITE = CreateColor(1, 1, 1, 1)
 
 local GetItemInfo = (C_Item and C_Item.GetItemInfo) or _G.GetItemInfo
@@ -46,6 +47,7 @@ function U.tooltip(owner, build)
     owner:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_CURSOR")
         build(GameTooltip, self)
+        _G.EncoreEssentials.UI.StyleTooltip()
         GameTooltip:Show()
     end)
     owner:SetScript("OnLeave", function() GameTooltip:Hide() end)

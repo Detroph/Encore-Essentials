@@ -290,7 +290,7 @@ local function createWindow()
     UI.Skin(frame) -- the shared Encore frame with the Encore crest
 
     frame.intro = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    frame.intro:SetPoint("TOPLEFT", 70, -34)
+    frame.intro:SetPoint("TOPLEFT", UI.look == "modern" and 14 or 70, -34) -- Modern has no portrait
     frame.intro:SetWidth(WIDTH - 70 - SIDE)
     frame.intro:SetJustifyH("LEFT")
     frame.intro:SetSpacing(2)

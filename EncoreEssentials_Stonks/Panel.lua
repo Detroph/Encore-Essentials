@@ -792,7 +792,7 @@ local function createPanel()
     createTabs()
 
     header = CreateFrame("Frame", nil, graphs)
-    header:SetPoint("TOPLEFT", 62, -28)
+    header:SetPoint("TOPLEFT", _G.EncoreEssentials.UI.look == "modern" and 10 or 62, -28) -- Modern has no portrait
     header:SetPoint("TOPRIGHT", -12, -28)
     header:SetHeight(36)
     header.icon = header:CreateTexture(nil, "ARTWORK")
