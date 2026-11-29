@@ -75,24 +75,6 @@ Encore.MODULE_LIST = {
         end,
     },
     {
-        name = "Encore-Alts",
-        folder = "EncoreEssentials_Alts",
-        icon = MEDIA .. "encore-alts-icon",
-        desc = L.MODULE_ALTS_DESC,
-        missing = L.ALTS_MISSING,
-        open = function()
-            local a = Encore:LoadModule("Alts", "EncoreEssentials_Alts", L.ALTS_MISSING)
-            if a then a:Toggle() end
-        end,
-        status = function()
-            local a = Encore.modules.Alts
-            if not (a and a.Chars) then return nil end
-            local n, gold = 0, 0
-            for _, c in pairs(a:Chars()) do n = n + 1; gold = gold + (c.money or 0) end
-            return L.STATUS_ALTS:format(n, math.floor(gold / 10000)), "good"
-        end,
-    },
-    {
         name = "Encore-Professions",
         folder = "EncoreEssentials_Professions",
         icon = MEDIA .. "encore-professions-icon",
@@ -254,6 +236,13 @@ local function createWindow()
     local heading = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     heading:SetPoint("TOPLEFT", 70, -36)
     heading:SetText(L.HUB_MODULES)
+
+    -- Options > AddOns > Encore Essentials, like Shift-right-click on the minimap button
+    local options = Encore.UI.Button(frame, L.HUB_OPTIONS, function()
+        frame:Hide()
+        Encore:OpenOptions()
+    end, 90)
+    options:SetPoint("TOPRIGHT", -SIDE, -31)
 
     frame.rows = {}
     for i, module in ipairs(Encore.MODULE_LIST) do

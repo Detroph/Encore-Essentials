@@ -299,7 +299,10 @@ local function createButton()
             self.justDragged = nil
             return
         end
-        if mouseButton == "RightButton" then
+        if mouseButton == "RightButton" and IsShiftKeyDown() then
+            GameTooltip:Hide()
+            Encore:OpenOptions()
+        elseif mouseButton == "RightButton" then
             Encore:OpenMenu(self)
         else
             GameTooltip:Hide()
@@ -337,6 +340,7 @@ local function createButton()
         GameTooltip:SetText("|cffeb9339Encore|r Essentials")
         GameTooltip:AddLine(L.MINIMAP_TIP_CLICK, 1, 1, 1)
         GameTooltip:AddLine(L.MINIMAP_TIP_RIGHTCLICK, 1, 1, 1)
+        GameTooltip:AddLine(L.MINIMAP_TIP_SHIFTRIGHT, 1, 1, 1)
         local settings = Encore.db.settings.minimap
         if settings.detached and not settings.locked then GameTooltip:AddLine(L.MINIMAP_TIP_DRAG, 0, 1, 0) end
         GameTooltip:Show()

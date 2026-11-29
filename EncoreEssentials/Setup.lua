@@ -22,8 +22,6 @@ local MODULES = {
       short = L.SETUP_QOL_SHORT, text = L.SETUP_QOL_TEXT, note = L.SETUP_QOL_NOTE },
     { folder = "EncoreEssentials_PvP", name = "Encore-PvP", icon = MEDIA .. "encore-pvp-icon",
       short = L.SETUP_PVP_SHORT, text = L.SETUP_PVP_TEXT, needs = "EncoreEssentials_QoL" },
-    { folder = "EncoreEssentials_Alts", name = "Encore-Alts", icon = MEDIA .. "encore-alts-icon",
-      short = L.SETUP_ALTS_SHORT, text = L.SETUP_ALTS_TEXT },
     { folder = "EncoreEssentials_Professions", name = "Encore-Professions", icon = MEDIA .. "encore-professions-icon",
       short = L.SETUP_PROF_SHORT, text = L.SETUP_PROF_TEXT },
 }
