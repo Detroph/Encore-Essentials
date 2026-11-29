@@ -237,6 +237,13 @@ local function createWindow()
     heading:SetPoint("TOPLEFT", 70, -36)
     heading:SetText(L.HUB_MODULES)
 
+    -- Options > AddOns > Encore Essentials, like Shift-right-click on the minimap button
+    local options = Encore.UI.Button(frame, L.HUB_OPTIONS, function()
+        frame:Hide()
+        Encore:OpenOptions()
+    end, 90)
+    options:SetPoint("TOPRIGHT", -SIDE, -31)
+
     frame.rows = {}
     for i, module in ipairs(Encore.MODULE_LIST) do
         frame.rows[i] = createRow(frame, module, i)
