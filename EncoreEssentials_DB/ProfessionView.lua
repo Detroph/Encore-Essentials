@@ -1,4 +1,4 @@
--- Encore-DB Professions tab, middle and right panes. Middle: all recipes, then the recipes sorted by what they make
+-- Encore-DB Crafting tab (key "professions"), middle and right panes. Middle: all recipes, then the recipes sorted by what they make
 -- (Weapons - Maces, Armor - Chest, Enhancements, Potions, item sets ...), then by skill bracket. Right: the recipes of the
 -- choice, with columns side by side where a category splits in two (one-handed and two-handed weapons; cloth, leather,
 -- mail and plate armour). The grouping follows the game's own item classes (GetItemInfoInstant) and the recipe and item

@@ -2,6 +2,14 @@
 
 ## Next (not released yet)
 
+- Encore-DB is laid out like AtlasLoot. The tabs are Dungeons & Raids, Crafting, Factions, PvP, Collections and Wishlist. Open World is gone as a tab: World Epics and World Rares are in Collections under World drops, by required level. A window saved on the old Open World tab opens there.
+- Encore-DB Dungeons & Raids: one list of dungeons by level instead of three level bands. In each dungeon the bosses come first in kill order, then rare spawns, then trash.
+- Encore-DB Crafting (was Professions): Professions, Gathering and Secondary, as in AtlasLoot.
+- Encore-DB Factions (was Reputations): grouped into Classic factions, New in WoW Forever and Steamwheedle Cartel, with the other side's factions at the bottom. Battleground factions (The Defilers, League of Arathor, Darkspear Raiders, Theramore Expeditionary Force) only show under PvP now, where they were listed twice before.
+- Encore-DB PvP: your side's battleground factions, then the honor rewards, then the other side's, and a PvP sets group.
+- Encore-DB Collections: item sets are grouped by tier or source first (Raid sets: Zul'Gurub, Ruins and Temple of Ahn'Qiraj; PvP sets: Rare; Other sets: Crafted and Dropped), then by class, opening on your own class. A class shows its set pieces head to feet with where each comes from, a tick on pieces you have, "x of y collected", and the set bonuses from the item tooltip. The PvP tab's PvP sets open the same lists. Rogue poisons stay under Class skills; mounts, companions, tabards and legendaries are under Collectibles.
+- Encore-DB: the rare PvP sets no longer list Burning Crusade sets above level 60.
+
 ## 0.2.9.1
 
 - The Encore window has an Options button (top right) that opens Options > AddOns > Encore Essentials, and Shift-right-click on the minimap button (round or large square) opens the same page. Plain right-click still opens the button's menu.
