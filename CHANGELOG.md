@@ -2,6 +2,7 @@
 
 ## Next (not released yet)
 
+- The Encore window has an Options button (top right) that opens Options > AddOns > Encore Essentials, and Shift-right-click on the minimap button (round or large square) opens the same page. Plain right-click still opens the button's menu.
 - Encore-Alts no longer appears anywhere: the Encore window, the setup window, the Encore-QoL self-test and the /encore help text leave it out, even when its folder is still in your AddOns. Its code stays in the repository.
 - Encore-Stonks: the 3, 7 and 14-day averages are now the plain average of the daily low prices over the last 3, 7 and 14 days (an item with no price in that time has no average for it). Before, they were running averages that still carried every older day. The same rule draws the average line on the graph, and works for the tooltip, the browser, Deals, and the prices Encore-DB and Encore-Professions read from Stonks. Saved summaries are worked out again each day so the windows move with the date.
 - Encore-Professions: the round Encore button that turns the guide on or off is larger (36 px) and sits just under the profession window's close button.
