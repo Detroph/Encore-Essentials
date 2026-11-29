@@ -554,14 +554,20 @@ local function updateButtons()
     backButton:SetShown(item and state.fromList ~= nil)
 end
 
+-- The statistics strip: one cell per number, a small label over a larger value (Det, 2026-11-29: easier to read
+-- than the old single line). The middle 50% range is in the hover tooltip.
+local STAT_CELLS = {
+    { "Last seen", "last" }, { "3-day average", "avg3" }, { "7-day average", "avg7" }, { "14-day average", "avg14" },
+    { "Median", "median" },
+}
 local function setStats(st)
     header.stats.data = st
-    if st then
-        local spread = (st.q25 and st.q75) and (" (" .. coinShort(st.q25) .. " - " .. coinShort(st.q75) .. ")") or ""
-        header.stats.text:SetText(("Last %s   3d %s   7d %s   14d %s   Median %s%s"):format(
-            coinShort(st.last), coinShort(st.avg3), coinShort(st.avg7), coinShort(st.avg14), coinShort(st.median or st.mean), spread))
-    else
-        header.stats.text:SetText("")
+    header.stats:SetShown(st ~= nil)
+    if not st then return end
+    for i, c in ipairs(STAT_CELLS) do
+        local v = st[c[2]]
+        if c[2] == "median" then v = v or st.mean end
+        header.stats.cells[i].value:SetText(coinShort(v))
     end
 end
 
@@ -590,6 +596,7 @@ function render()
     updateButtons()
     header.icon:Show()
     header.extra:SetText("")
+    header.legend:Hide()
     setStats(nil)
 
     if not state.view then
@@ -647,10 +654,10 @@ function render()
     end
     local stonks = 0
     for _, pt in ipairs(points) do if pt.src == "s" then stonks = stonks + 1 end end
-    header.sub:SetText(profile.normal and ("Normal %s.  %d prices (%d with the hour)."):format(coin(profile.normal), #points, stonks) or "No prices in this period.")
+    header.sub:SetText(profile.normal and ("Usual price %s      %d prices, %d with the time of day"):format(coin(profile.normal), #points, stonks) or "No prices in this period.")
     if state.tab == "time" then
-        header.extra:SetText(state.avg and ("|cffffd100Gold line|r: %d-day average   |cff7ad1ccteal|r: Stonks   |cffeb9339copper|r: Auctionator daily low"):format(state.avg)
-            or "|cff7ad1ccTeal|r: Stonks (with hour)   |cffeb9339Copper|r: Auctionator daily low")
+        header.extra:SetText("")
+        header.legend.set(state.avg)
         drawTimeline(points, profile, all)
     elseif state.tab == "week" then
         header.extra:SetText(extremes(profile.week, 1, 7, WEEKDAYS, profile.normal))
@@ -823,14 +830,43 @@ local function createPanel()
 
     -- Statistics line (hover for the full Auctioneer-style breakdown)
     header.stats = CreateFrame("Frame", nil, graphs)
-    header.stats:SetPoint("TOPLEFT", 14, -68)
-    header.stats:SetPoint("TOPRIGHT", -14, -68)
-    header.stats:SetHeight(14)
-    header.stats.text = header.stats:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    header.stats.text:SetAllPoints()
-    header.stats.text:SetJustifyH("LEFT")
-    header.stats.text:SetWordWrap(false)
-    setColor(header.stats.text, INK)
+    header.stats:SetPoint("TOPLEFT", 10, -66)
+    header.stats:SetPoint("TOPRIGHT", -10, -66)
+    header.stats:SetHeight(32)
+    local strip = U.well(header.stats)
+    strip:SetAllPoints()
+    header.stats.cells = {}
+    for i, c in ipairs(STAT_CELLS) do
+        local cell = CreateFrame("Frame", nil, header.stats)
+        cell:SetHeight(28)
+        cell:SetFrameLevel(strip:GetFrameLevel() + 2)
+        cell.label = cell:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        cell.label:SetPoint("TOP", 0, -1)
+        cell.label:SetText(c[1])
+        setColor(cell.label, DIM)
+        cell.value = cell:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        cell.value:SetPoint("BOTTOM", 0, 1)
+        cell.value:SetWordWrap(false)
+        setColor(cell.value, i == 1 and { 1, 1, 1 } or INK)
+        if i > 1 then
+            local sep = cell:CreateTexture(nil, "ARTWORK")
+            sep:SetColorTexture(DIM[1], DIM[2], DIM[3], 0.35)
+            sep:SetSize(1, 22)
+            sep:SetPoint("LEFT", 0, 0)
+        end
+        header.stats.cells[i] = cell
+    end
+    local function layoutCells(self)
+        local w = (self:GetWidth() or 0) / #STAT_CELLS
+        for i, cell in ipairs(self.cells) do
+            cell:ClearAllPoints()
+            cell:SetPoint("TOPLEFT", (i - 1) * w, -2)
+            cell:SetWidth(w)
+            cell.value:SetWidth(w - 6)
+        end
+    end
+    header.stats:SetScript("OnSizeChanged", layoutCells)
+    layoutCells(header.stats)
     header.stats:SetScript("OnEnter", function(self)
         local st = self.data
         if not st then return end
@@ -856,7 +892,7 @@ local function createPanel()
     for _, m in ipairs(MODES) do
         local b = U.ToggleButton(graphs, m[2], m[3])
         b.key = m[1]
-        b:SetPoint("TOPLEFT", x, -88)
+        b:SetPoint("TOPLEFT", x, -104)
         x = x + m[3] + 4
         b:SetScript("OnClick", function()
             state.tab = m[1]
@@ -870,7 +906,7 @@ local function createPanel()
         local days = AVERAGES[i]
         local b = U.ToggleButton(graphs, days .. "d", 38)
         b.days = days
-        if prev then b:SetPoint("RIGHT", prev, "LEFT", -4, 0) else b:SetPoint("TOPRIGHT", -14, -88) end
+        if prev then b:SetPoint("RIGHT", prev, "LEFT", -4, 0) else b:SetPoint("TOPRIGHT", -14, -104) end
         prev = b
         b:SetScript("OnClick", function()
             state.avg = (state.avg ~= days) and days or nil
@@ -888,15 +924,49 @@ local function createPanel()
     frame.avgLabel:SetText("Average")
 
     header.extra = graphs:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    header.extra:SetPoint("TOPLEFT", 14, -114)
-    header.extra:SetPoint("TOPRIGHT", -14, -114)
+    header.extra:SetPoint("TOPLEFT", 14, -130)
+    header.extra:SetPoint("TOPRIGHT", -14, -130)
     header.extra:SetJustifyH("LEFT")
     header.extra:SetWordWrap(false)
     setColor(header.extra, DIM)
 
+    -- Trend legend: a small sample of each mark with its meaning
+    local legend = CreateFrame("Frame", nil, graphs)
+    legend:SetPoint("TOPLEFT", 14, -128)
+    legend:SetSize(10, 14)
+    legend:Hide()
+    header.legend = legend
+    local function key(kind, color)
+        local sw = legend:CreateTexture(nil, "ARTWORK")
+        sw:SetColorTexture(color[1], color[2], color[3], 1)
+        if kind == "line" then sw:SetSize(14, 2) else sw:SetSize(6, 6) end
+        local fs = legend:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        setColor(fs, INK)
+        return { sw = sw, fs = fs }
+    end
+    legend.keys = { key("line", GOLD), key("dot", TEAL_SOFT), key("dot", COPPER) }
+    function legend.set(avg)
+        local texts = { avg and ("Average of the last %d days"):format(avg) or nil, "Stonks scans", "Auctionator daily lows" }
+        local prevFs
+        for i, k in ipairs(legend.keys) do
+            local t = texts[i]
+            k.sw:SetShown(t ~= nil)
+            k.fs:SetShown(t ~= nil)
+            if t then
+                k.fs:SetText(t)
+                k.sw:ClearAllPoints()
+                if prevFs then k.sw:SetPoint("LEFT", prevFs, "RIGHT", 16, 0) else k.sw:SetPoint("LEFT", legend, "LEFT", 0, 0) end
+                k.fs:ClearAllPoints()
+                k.fs:SetPoint("LEFT", k.sw, "RIGHT", 5, 0)
+                prevFs = k.fs
+            end
+        end
+        legend:Show()
+    end
+
     -- Chart well
     local pane = U.well(graphs)
-    pane:SetPoint("TOPLEFT", 10, -130)
+    pane:SetPoint("TOPLEFT", 10, -146)
     pane:SetPoint("BOTTOMRIGHT", -10, 28)
     chart = CreateFrame("Frame", nil, pane)
     chart:SetAllPoints()
