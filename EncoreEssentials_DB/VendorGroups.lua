@@ -1,4 +1,4 @@
--- Encore-DB Reputations tab: a faction's rewards in groups (armour, weapons, recipes ...) that the right pane shows
+-- Encore-DB Factions tab (key "reputations"): a faction's rewards in groups (armour, weapons, recipes ...) that the right pane shows
 -- under headings the player can close and open again. Window.lua calls ns.VendorGroups (it is near Lua's local limit).
 local _, ns = ...
 

@@ -21,6 +21,7 @@ Tooltip.lua
 QuestData.lua
 QuestieLive.lua
 Templates.xml
+Layout.lua
 Window.lua
 QuestView.lua
 CollectionsView.lua

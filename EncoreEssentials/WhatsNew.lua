@@ -7,6 +7,11 @@ local L = ns.L
 -- Newest first. A version here is the tag without the leading v ("0.2.6.1-beta" is written "0.2.6.1").
 -- A full release (three numbers) sums up its betas: players updating to it see only that entry.
 local NOTES = {
+    { version = "0.2.9.2", lines = {
+        "Encore-DB is laid out like AtlasLoot: Dungeons & Raids, Crafting, Factions, PvP, Collections and Wishlist. World Epics and Rares are now in Collections.",
+        "Encore-DB Collections: item sets by tier or source, then by class, with each piece's source, what you already have and the set bonuses. PvP sets are in Collections and the PvP tab.",
+        "Encore-DB: one dungeon list by level, rare spawns below the bosses, and factions grouped into Classic, New in WoW Forever and Steamwheedle Cartel.",
+    } },
     { version = "0.2.9.1", lines = {
         "Encore-Stonks: the 3, 7 and 14-day averages are now the plain average of the daily lows over the last 3, 7 and 14 days.",
         "Encore-Stonks: the graph panel is easier to read, with the prices in labelled boxes and a legend for the trend.",

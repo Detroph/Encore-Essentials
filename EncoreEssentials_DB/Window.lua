@@ -13,7 +13,7 @@ local ITEMS = Loot.items or {}
 if ns.ApplyWings then ns.ApplyWings(Loot, ((Encore.db and Encore.db.settings or {}).dbWindow or {}).splitBRS == true) end
 local Recipes = ns.Recipes or {}
 
--- Open World: rare and epic world drops, World Epics first, each by the level needed to use them.
+-- World drops (Collections tab): rare and epic world drops, World Epics first, each by the level needed to use them.
 -- One table, as the file is near Lua's limit of 200 file-level locals.
 local World = {
     bands = {
@@ -143,8 +143,12 @@ local state = {
     iconSize = "normal", -- item icon size: "small", "normal" or "large"
     randomOpen = {}, -- [instance/boss] = true or false once the player opens or closes its random drops
     recipesOpen = {}, -- [instance] = true or false once the player opens or closes its shared recipe drops
-    band = 1, worldQuality = 4, -- Open World: level range and category shown (4 = World Epics, 3 = World Rares)
+    band = 1, worldQuality = 4, -- World drops: level range and category shown (4 = World Epics, 3 = World Rares)
+    pvpSet = nil, pvpPart = nil, -- PvP tab: the PvP set group shown instead of a vendor (CollectionsView.lua), and its class
 }
+
+-- World drops sit in the Collections tab (state.colCat "world"), as in AtlasLoot.
+function World.on() return state.tab == "collections" and state.colCat == "world" end
 
 local function settings()
     local s = Encore.db and Encore.db.settings
@@ -401,7 +405,8 @@ end
 
 local PROF_GROUPS = {
     { key = "crafting", text = "Professions", list = { "Alchemy", "Blacksmithing", "Enchanting", "Engineering", "Leatherworking", "Tailoring" } },
-    { key = "secondary", text = "Gathering and secondary", list = { "Cooking", "First Aid", "Fishing", "Herbalism", "Mining", "Skinning" } },
+    { key = "gathering", text = "Gathering", list = { "Herbalism", "Mining", "Skinning" } },
+    { key = "secondary", text = "Secondary", list = { "Cooking", "First Aid", "Fishing" } },
 }
 
 local PROF_ICONS = {
@@ -548,10 +553,14 @@ local function goTo(w)
         state.inst, state.boss = w.inst, w.boss
     elseif w.tab == "world" then
         state.band, state.worldQuality = World.bandOf(w.world), World.catOf(w.world) or 4
+        state.colCat = "world"
+        selectTab("collections")
+        return
     elseif w.tab == "collections" then
         if ns.CollectionsView then ns.CollectionsView.goTo(w) end
     else
         state.vendor[w.tab] = w.vendor
+        state.pvpSet = nil
     end
     selectTab(w.tab)
 end
@@ -690,12 +699,13 @@ end
 ---------------------------------------------------------------------------
 -- Tabs and what fills them
 ---------------------------------------------------------------------------
+-- The tabs follow AtlasLoot's modules. Keys stay as before so saved settings and links keep working:
+-- "professions" is Crafting and "reputations" is Factions. World drops moved into Collections (old "world" key).
 local TABS = {
     { key = "dungeons", text = "Dungeons & Raids" },
-    { key = "world", text = "Open World" },
-    { key = "professions", text = "Professions" },
+    { key = "professions", text = "Crafting" },
+    { key = "reputations", text = "Factions", vendorKind = "faction" },
     { key = "pvp", text = "PvP", vendorKind = "pvp" },
-    { key = "reputations", text = "Reputations", vendorKind = "faction" },
     -- World Events comes back when WoW Forever runs its first events (no event loot is shown until then).
     { key = "collections", text = "Collections" },
     { key = "wishlist", text = "Wishlist" },
@@ -703,18 +713,10 @@ local TABS = {
 local TAB_BY_KEY = {}
 for _, t in ipairs(TABS) do TAB_BY_KEY[t.key] = t end
 
+-- One list of dungeons by level (Data\Loot.lua keeps them in level order), then raids once WoW Forever has one.
 local DUNGEON_GROUPS = {
-    { key = "low", text = "Dungeons, levels 13-24", test = function(i) return i.kind ~= "raid" and i.levels and i.levels[1] and i.levels[1] < 25 end },
-    { key = "mid", text = "Dungeons, levels 25-39", test = function(i) return i.kind ~= "raid" and i.levels and i.levels[1] and i.levels[1] >= 25 and i.levels[1] < 40 end },
-    { key = "high", text = "Dungeons, levels 40-60", test = function(i) return i.kind ~= "raid" and i.levels and i.levels[1] and i.levels[1] >= 40 end },
-    { key = "other", text = "Other dungeons", test = function(i) return i.kind ~= "raid" and not (i.levels and i.levels[1]) end },
+    { key = "dungeons", text = "Dungeons", test = function(i) return i.kind ~= "raid" end },
     { key = "raids", text = "Raids", test = function(i) return i.kind == "raid" end },
-}
-
-local SIDES = {
-    { key = "A", text = "Alliance" },
-    { key = "H", text = "Horde" },
-    { key = false, text = "Both factions" },
 }
 
 local function levelText(inst)
@@ -732,18 +734,9 @@ local function firstInstance()
     end
 end
 
-local function vendorsIn(kind, side)
-    local list = {}
-    for v, vendor in ipairs(Loot.vendors or {}) do
-        if vendor.kind == kind and (vendor.side or false) == side then list[#list + 1] = v end
-    end
-    return list
-end
-
 local function firstVendor(kind)
-    for _, s in ipairs(SIDES) do
-        local list = vendorsIn(kind, s.key)
-        if list[1] then return list[1] end
+    for _, g in ipairs(ns.Layout.vendorGroups(Loot.vendors or {}, kind)) do
+        if g.list[1] then return g.list[1] end
     end
 end
 
@@ -790,23 +783,6 @@ local function treeRows()
             end
             group(g.key, g.text, entries)
         end
-    elseif state.tab == "world" then
-        for _, c in ipairs(World.cats) do
-            local entries = {}
-            for b, band in ipairs(World.bands) do
-                local list = World.items(c.cat, b)
-                if #list > 0 then
-                    local n = 0
-                    for _, id in ipairs(list) do if storedForever(id) then n = n + 1 end end
-                    entries[#entries + 1] = {
-                        kind = "leaf", text = band.text, right = tostring(#list), pip = n,
-                        selected = state.band == b and state.worldQuality == c.cat,
-                        onClick = function() state.band, state.worldQuality = b, c.cat; pick() end,
-                    }
-                end
-            end
-            group("world" .. c.cat, c.text, entries)
-        end
     elseif state.tab == "professions" then
         for _, g in ipairs(PROF_GROUPS) do
             local entries = {}
@@ -824,17 +800,22 @@ local function treeRows()
             group(g.key, g.text, entries)
         end
     elseif tab and tab.vendorKind then
-        for _, s in ipairs(SIDES) do
+        -- Factions by kind (Layout.lua), PvP by battleground faction; the other side's last, marked.
+        local setOn = state.tab == "pvp" and state.pvpSet ~= nil
+        for _, g in ipairs(ns.Layout.vendorGroups(Loot.vendors or {}, tab.vendorKind)) do
             local entries = {}
-            for _, v in ipairs(vendorsIn(tab.vendorKind, s.key)) do
+            for _, v in ipairs(g.list) do
                 local vendor = Loot.vendors[v]
                 entries[#entries + 1] = {
-                    kind = "leaf", text = vendor.name, right = tostring(#(vendor.items or {})), pip = vendorForever(vendor),
-                    selected = state.vendor[state.tab] == v,
-                    onClick = function() state.vendor[state.tab] = v; pick() end,
+                    kind = "leaf", text = ns.Layout.vendorName(vendor), right = tostring(#(vendor.items or {})), pip = vendorForever(vendor),
+                    selected = not setOn and state.vendor[state.tab] == v,
+                    onClick = function() state.vendor[state.tab] = v; state.pvpSet = nil; pick() end,
                 }
             end
-            group(tab.vendorKind .. tostring(s.key), s.text, entries)
+            group(tab.vendorKind .. g.key, g.text, entries)
+        end
+        if state.tab == "pvp" and ns.CollectionsView then
+            group("pvpSets", "PvP sets", ns.CollectionsView.pvpEntries(pick))
         end
     elseif state.tab == "collections" and ns.CollectionsView then
         for _, g in ipairs(ns.CollectionsView.tree(pick)) do group(g.key, g.text, g.entries) end
@@ -912,10 +893,12 @@ local function sectionRows()
             end
             local function addGroup(title, pick)
                 local first = true
-                for b, boss in ipairs(inst.bosses or {}) do
-                    if bossRows[b] and pick(boss) then
-                        if first then rows[#rows + 1] = { kind = "heading", text = title }; first = false end
-                        rows[#rows + 1] = bossRows[b]
+                for pass = 1, 2 do -- bosses, then rare spawns
+                    for b, boss in ipairs(inst.bosses or {}) do
+                        if bossRows[b] and pick(boss) and (pass == 2) == (boss.rare == true) then
+                            if first then rows[#rows + 1] = { kind = "heading", text = title }; first = false end
+                            rows[#rows + 1] = bossRows[b]
+                        end
                     end
                 end
             end
@@ -927,21 +910,28 @@ local function sectionRows()
                 if boss.trash and bossRows[b] then rows[#rows + 1] = bossRows[b] end
             end
         else
-            for _, r in ipairs(bossRows) do if r then rows[#rows + 1] = r end end
+            -- Bosses in kill order, then rare spawns, then trash (as in AtlasLoot)
+            for pass = 1, 3 do
+                for b, r in ipairs(bossRows) do
+                    local boss = inst.bosses[b]
+                    local p = boss.trash and 3 or boss.rare and 2 or 1
+                    if r and p == pass then rows[#rows + 1] = r end
+                end
+            end
         end
-    elseif state.tab == "world" then
-        local band = World.bands[state.band]
-        if not band then return rows end
-        rows[#rows + 1] = { kind = "head", title = World.catText(state.worldQuality), meta = band.text .. "  ·  dropped by creatures in the open world" }
-        for _, c in ipairs(World.cats) do
-            local n = #World.items(c.cat, state.band)
+    elseif World.on() then
+        rows[#rows + 1] = { kind = "head", title = World.catText(state.worldQuality), meta = "Dropped by creatures in the open world, by the level needed to use them" }
+        for b, band in ipairs(World.bands) do
+            local n = #World.items(state.worldQuality, b)
             if n > 0 then
                 rows[#rows + 1] = {
-                    kind = "sec", text = c.text, sub = n .. (n == 1 and " item" or " items"), selected = state.worldQuality == c.cat,
-                    onClick = function() state.worldQuality = c.cat; clearSearch(); renderAll() end,
+                    kind = "sec", text = band.text, sub = n .. (n == 1 and " item" or " items"), selected = state.band == b,
+                    onClick = function() state.band = b; clearSearch(); renderAll() end,
                 }
             end
         end
+    elseif state.tab == "pvp" and state.pvpSet and ns.CollectionsView then
+        ns.CollectionsView.sections(rows, "pvp")
     elseif state.tab == "professions" then
         ns.ProfessionView.sections(rows)
     elseif tab and tab.vendorKind then
@@ -1037,7 +1027,8 @@ local function lootBlocks()
     local blocks = {}
     if state.search ~= "" then return searchBlocks() end
     local tab = TAB_BY_KEY[state.tab]
-    if state.tab == "collections" and ns.CollectionsView then return ns.CollectionsView.blocks() end
+    if state.tab == "collections" and ns.CollectionsView and not World.on() then return ns.CollectionsView.blocks() end
+    if state.tab == "pvp" and state.pvpSet and ns.CollectionsView then return ns.CollectionsView.blocks("pvp") end
     if state.tab == "wishlist" and ns.WishlistView then return ns.WishlistView.blocks() end
     if tab.soon then
         blocks[1] = emptyLine("Nothing here yet. " .. tab.text .. " comes in a later version of Encore-DB.")
@@ -1125,7 +1116,7 @@ local function lootBlocks()
             end
         end
         return blocks, ("%s, %s: %d items shown"):format(boss.name, inst.name, shown)
-    elseif state.tab == "world" then
+    elseif World.on() then
         local band = World.bands[state.band]
         local list = band and World.items(state.worldQuality, state.band) or {}
         if #list == 0 then -- nothing in this level range: show the first one with items
@@ -2765,6 +2756,7 @@ ns.UI = {
     mapName = mapName, setPin = setPin, highlightOn = highlightOn,
     setColor = setColor, gradient = gradient, addBorder = addBorder, onRowClick = onRowClick,
     colors = { TEAL = TEAL, TEAL_SOFT = TEAL_SOFT, COPPER = COPPER, GOLD = GOLD, INK = INK, DIM = DIM, TEAL_HEX = TEAL_HEX },
+    world = World, storedForever = storedForever,
     renderLoot = function(keepScroll) renderLoot(keepScroll) end,
     renderAll = function() renderAll() end,
     clearSearch = function() clearSearch() end,
@@ -2799,6 +2791,7 @@ end
 
 -- Opens the window on a tab ("wishlist" from the key binding and /encore wishlist).
 function DB:ShowTab(key)
+    if key == "world" then key, state.colCat = "collections", "world" end
     if not TAB_BY_KEY[key] then return end
     if not (frame and frame:IsShown()) then DB:ToggleWindow() end
     if frame and frame:IsShown() and state.tab ~= key then selectTab(key) end
@@ -2807,7 +2800,8 @@ end
 function DB:ToggleWindow()
     if not frame then
         local saved = settings()
-        if saved.tab and TAB_BY_KEY[saved.tab] then state.tab = saved.tab end
+        if saved.tab == "world" then state.tab, state.colCat = "collections", "world"
+        elseif saved.tab and TAB_BY_KEY[saved.tab] then state.tab = saved.tab end
         if type(saved.inst) == "string" then
             for i, inst in ipairs(Loot.instances or {}) do
                 if inst.key == saved.inst then
