@@ -1,6 +1,13 @@
 -- Encore Essentials: the shared look for every Encore window (the copper-tinted portrait frame with the Encore crest
 -- or the module icon, copper-edged buttons, dark wells, gold title).
 -- Modules reach it as EncoreEssentials.UI. Built from plain frames so it works on every client.
+--
+-- Three looks, picked in Options and applied to every Encore window after a reload (UI.look):
+--   encore  the copper-tinted portrait frame described above (the default)
+--   modern  flat dark panels with thin edges, the module icon in a title bar, underlined tabs
+--   blizz   the game's own grey frame, red buttons, grey insets and tabs, no copper
+-- UI.SetLook runs once the saved settings are loaded (Core.lua). It changes UI.COPPER, UI.INK, UI.DIM and UI.BG in
+-- place, so code that keeps a reference to those tables gets the chosen look's colours too.
 local _, ns = ...
 local Encore = ns.Encore
 local UI = {}
@@ -16,6 +23,25 @@ UI.TEAL = { 0.07, 0.78, 0.78 }
 UI.BG = { 0.08, 0.06, 0.04 }
 
 UI.FONT_TITLE = "Interface\\AddOns\\EncoreEssentials\\Media\\MarcellusSC.ttf"
+UI.FONT_MODERN = "Interface\\AddOns\\EncoreEssentials\\Media\\BarlowSemiCondensed-SemiBold.ttf"
+
+UI.LOOKS = { "encore", "modern", "blizz" }
+UI.look = "encore"
+local LOOK_COLOURS = {
+    encore = { COPPER = { 0.92, 0.58, 0.22 }, INK = { 0.95, 0.90, 0.81 }, DIM = { 0.64, 0.57, 0.47 }, BG = { 0.08, 0.06, 0.04 } },
+    modern = { COPPER = { 0.92, 0.58, 0.22 }, INK = { 0.93, 0.89, 0.84 }, DIM = { 0.56, 0.51, 0.45 }, BG = { 0.07, 0.063, 0.066 } },
+    blizz = { COPPER = { 0.60, 0.57, 0.52 }, INK = { 1, 1, 1 }, DIM = { 0.62, 0.62, 0.62 }, BG = { 0.06, 0.06, 0.07 } },
+}
+-- Modern's quiet edge for buttons, panels and dropdowns (copper is kept for hover and accents).
+local MODERN_EDGE = { 0.23, 0.19, 0.16 }
+
+function UI.SetLook(key)
+    if not LOOK_COLOURS[key] then key = "encore" end
+    UI.look = key
+    for name, c in pairs(LOOK_COLOURS[key]) do
+        UI[name][1], UI[name][2], UI[name][3] = c[1], c[2], c[3]
+    end
+end
 
 function UI.Color(fs, c, a) fs:SetTextColor(c[1], c[2], c[3], a or 1) end
 
@@ -38,10 +64,17 @@ function UI.Coins(copper, short)
 end
 
 -- Title text in the Encore title font, or the game's large font when that file isn't there.
+-- Modern uses its own title font in the window's ink colour; Blizzlike uses the game's own large font.
 function UI.TitleFont(fs, size)
-    local ok = fs:SetFont(UI.FONT_TITLE, size or 16, "")
+    if UI.look == "blizz" then
+        fs:SetFontObject(GameFontNormalLarge)
+        UI.Color(fs, UI.GOLD)
+        return
+    end
+    local modern = UI.look == "modern"
+    local ok = fs:SetFont(modern and UI.FONT_MODERN or UI.FONT_TITLE, size or 16, "")
     if not ok then fs:SetFontObject(GameFontNormalLarge) end
-    UI.Color(fs, UI.GOLD)
+    UI.Color(fs, modern and UI.INK or UI.GOLD)
 end
 
 -- A 1-unit edge on all four sides, kept at least one real screen pixel at small UI scales.
@@ -73,11 +106,28 @@ end
 -- The same edge from separate colour values (Encore-DB and Encore-Stonks call it this way).
 function UI.Edges(f, r, g, b, a, layer) return UI.Border(f, { r, g, b }, a, layer) end
 
+-- The same edge one unit inside the frame's own edge (an inner rim).
+local function innerBorder(f, c, a, layer)
+    local saved = f.SetBorderColor
+    local t = UI.Border(f, c, a, layer)
+    f.SetBorderColor = saved -- keep the outer edge's colour setter
+    t[1]:ClearAllPoints(); t[1]:SetPoint("TOPLEFT", 1, -1); t[1]:SetPoint("TOPRIGHT", -1, -1)
+    t[2]:ClearAllPoints(); t[2]:SetPoint("BOTTOMLEFT", 1, 1); t[2]:SetPoint("BOTTOMRIGHT", -1, 1)
+    t[3]:ClearAllPoints(); t[3]:SetPoint("TOPLEFT", 1, -1); t[3]:SetPoint("BOTTOMLEFT", 1, 1)
+    t[4]:ClearAllPoints(); t[4]:SetPoint("TOPRIGHT", -1, -1); t[4]:SetPoint("BOTTOMRIGHT", -1, 1)
+    return t
+end
+UI.InnerBorder = innerBorder
+
+local function paint(t, c, a)
+    for _, x in ipairs(t) do x:SetColorTexture(c[1], c[2], c[3], a or 1) end
+end
+
 function UI.Panel(f, alpha)
     local bg = f:CreateTexture(nil, "BACKGROUND")
     bg:SetAllPoints()
     bg:SetColorTexture(UI.BG[1], UI.BG[2], UI.BG[3], alpha or 0.94)
-    UI.Border(f, UI.COPPER, 0.8)
+    if UI.look == "modern" then UI.Border(f, MODERN_EDGE, 1) else UI.Border(f, UI.COPPER, 0.8) end
     return bg
 end
 
@@ -87,6 +137,33 @@ function UI.Text(parent, template, text, c)
     fs:SetJustifyH("LEFT")
     if c then UI.Color(fs, c) end
     return fs
+end
+
+-- Modern: Encore's own tooltips get a flat dark fill and a copper edge; the game's tooltip goes back to normal as
+-- soon as it is cleared or hidden, so other tooltips are never changed. Call right before GameTooltip:Show().
+local tipStyled = false
+local function restoreTip()
+    if not tipStyled then return end
+    tipStyled = false
+    local nine = GameTooltip.NineSlice
+    pcall(function()
+        if TOOLTIP_DEFAULT_COLOR then nine:SetBorderColor(TOOLTIP_DEFAULT_COLOR:GetRGB()) end
+        if TOOLTIP_DEFAULT_BACKGROUND_COLOR then nine:SetCenterColor(TOOLTIP_DEFAULT_BACKGROUND_COLOR:GetRGB()) end
+    end)
+end
+function UI.StyleTooltip(tip)
+    tip = tip or GameTooltip
+    if UI.look ~= "modern" or tip ~= GameTooltip then return end
+    local nine = tip.NineSlice
+    if not (nine and nine.SetBorderColor) then return end
+    if pcall(function()
+        nine:SetBorderColor(UI.COPPER[1], UI.COPPER[2], UI.COPPER[3], 0.75)
+        if nine.SetCenterColor then nine:SetCenterColor(0.06, 0.05, 0.047, 0.96) end
+    end) then tipStyled = true end
+end
+if GameTooltip and GameTooltip.HookScript then
+    GameTooltip:HookScript("OnHide", restoreTip)
+    pcall(GameTooltip.HookScript, GameTooltip, "OnTooltipCleared", restoreTip)
 end
 
 -- Tooltip that follows the mouse. title and body can be strings or functions of the frame.
@@ -100,6 +177,7 @@ function UI.Tooltip(frame, title, body)
         local b = body
         if type(b) == "function" then b = b(self) end
         if type(b) == "string" then GameTooltip:AddLine(b, UI.INK[1], UI.INK[2], UI.INK[3], true) end
+        UI.StyleTooltip()
         GameTooltip:Show()
     end)
     frame:HookScript("OnLeave", function() GameTooltip:Hide() end)
@@ -122,34 +200,58 @@ end
 
 -- The Encore button: copper edge on a dark fade, as Encore-DB and Encore-Stonks have them. Red is for what is
 -- picked: b:SetOn(true) lights it (the chosen mode or tab), style "on" starts it lit.
+-- Modern: flat dark with a quiet edge that turns copper on hover, flat red when picked.
+-- Blizzlike: the game's red button with gold text; the picked one is pressed in with a gold edge.
+local BUTTON = {
+    encore = { off = { { 0.09, 0.06, 0.04 }, { 0.17, 0.13, 0.09 } }, on = { { 0.23, 0.01, 0 }, { 0.76, 0.08, 0.05 } } },
+    modern = { off = { { 0.118, 0.102, 0.09 }, { 0.118, 0.102, 0.09 } }, on = { { 0.55, 0.11, 0.07 }, { 0.55, 0.11, 0.07 } },
+        edge = MODERN_EDGE, onEdge = { 0.71, 0.22, 0.16 } },
+    blizz = { off = { { 0.30, 0.04, 0.02 }, { 0.64, 0.11, 0.07 } }, on = { { 0.56, 0.09, 0.05 }, { 0.27, 0.03, 0.01 } },
+        edge = { 0, 0, 0 }, onEdge = { 0.79, 0.65, 0.25 }, rim = { 0.65, 0.54, 0.30 } },
+}
 function UI.Button(parent, text, onClick, width, style)
+    local look = BUTTON[UI.look] or BUTTON.encore
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(width or 120, 22)
     b.bgOn = b:CreateTexture(nil, "BACKGROUND")
     b.bgOn:SetPoint("TOPLEFT", 1, -1); b.bgOn:SetPoint("BOTTOMRIGHT", -1, 1)
-    fade(b.bgOn, { 0.23, 0.01, 0 }, { 0.76, 0.08, 0.05 })
+    fade(b.bgOn, look.on[1], look.on[2])
     b.bgOff = b:CreateTexture(nil, "BACKGROUND")
     b.bgOff:SetPoint("TOPLEFT", 1, -1); b.bgOff:SetPoint("BOTTOMRIGHT", -1, 1)
-    fade(b.bgOff, { 0.09, 0.06, 0.04 }, { 0.17, 0.13, 0.09 })
-    UI.Border(b, UI.COPPER, 0.8)
+    fade(b.bgOff, look.off[1], look.off[2])
+    local edge = UI.Border(b, look.edge or UI.COPPER, look.edge and 1 or 0.8)
+    local rim = look.rim and innerBorder(b, look.rim, 0.55, "ARTWORK")
     local hl = b:CreateTexture(nil, "HIGHLIGHT")
     hl:SetPoint("TOPLEFT", 1, -1); hl:SetPoint("BOTTOMRIGHT", -1, 1)
-    hl:SetColorTexture(1, 0.9, 0.6, 0.10)
+    hl:SetColorTexture(1, 0.9, 0.6, UI.look == "blizz" and 0.14 or 0.10)
     local fs = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     fs:SetPoint("LEFT", 4, 0); fs:SetPoint("RIGHT", -4, 0)
     fs:SetWordWrap(false)
     b:SetFontString(fs)
-    b:SetNormalFontObject(GameFontHighlightSmall)
+    local normal = UI.look == "blizz" and GameFontNormalSmall or GameFontHighlightSmall
+    b:SetNormalFontObject(normal)
     b:SetHighlightFontObject(GameFontHighlightSmall)
     b:SetDisabledFontObject(GameFontDisableSmall)
     b:SetPushedTextOffset(1, -1)
+    local function paintEdge(self)
+        if not look.edge then return end
+        if self.on then paint(edge, look.onEdge, 1)
+        elseif self.hover and UI.look == "modern" then paint(edge, UI.COPPER, 1)
+        else paint(edge, look.edge, 1) end
+    end
     function b:SetOn(on)
         self.on = on and true or false
         self.bgOn:SetShown(self.on)
         self.bgOff:SetShown(not self.on)
+        if rim then for _, x in ipairs(rim) do x:SetShown(not self.on) end end
+        paintEdge(self)
+    end
+    if UI.look == "modern" then
+        b:HookScript("OnEnter", function(self) self.hover = true; paintEdge(self) end)
+        b:HookScript("OnLeave", function(self) self.hover = nil; paintEdge(self) end)
     end
     b:SetScript("OnEnable", function(self) self.bgOn:SetAlpha(1); self.bgOff:SetAlpha(1) end)
-    b:SetScript("OnDisable", function(self) self.bgOn:SetAlpha(0.4); self.bgOff:SetAlpha(0.6) end)
+    b:SetScript("OnDisable", function(self) self.bgOn:SetAlpha(0.4); self.bgOff:SetAlpha(UI.look == "blizz" and 0.35 or 0.6) end)
     b:SetOn(style == "on")
     b:SetText(text or "")
     b:SetScript("OnClick", function(self, button) if onClick then onClick(self, button) end end)
@@ -157,27 +259,39 @@ function UI.Button(parent, text, onClick, width, style)
 end
 
 -- A dark inset pane with a black edge and a faint copper inner edge (sections inside a window).
+-- Modern: flat and darker with one quiet edge. Blizzlike: the game's inset, black with a faint light rim.
 function UI.Well(parent)
     local f = CreateFrame("Frame", nil, parent)
     local bg = f:CreateTexture(nil, "BACKGROUND")
     bg:SetAllPoints()
-    bg:SetColorTexture(0.016, 0.012, 0.008, 0.72)
-    UI.Border(f, { 0, 0, 0 }, 1)
-    local inner = UI.Border(f, UI.COPPER, 0.22)
-    inner[1]:SetPoint("TOPLEFT", 1, -1); inner[1]:SetPoint("TOPRIGHT", -1, -1)
-    inner[2]:SetPoint("BOTTOMLEFT", 1, 1); inner[2]:SetPoint("BOTTOMRIGHT", -1, 1)
-    inner[3]:SetPoint("TOPLEFT", 1, -1); inner[3]:SetPoint("BOTTOMLEFT", 1, 1)
-    inner[4]:SetPoint("TOPRIGHT", -1, -1); inner[4]:SetPoint("BOTTOMRIGHT", -1, 1)
+    if UI.look == "modern" then
+        bg:SetColorTexture(0.043, 0.039, 0.039, 0.92)
+        UI.Border(f, { 0.14, 0.118, 0.10 }, 1)
+    elseif UI.look == "blizz" then
+        bg:SetColorTexture(0, 0, 0, 0.5)
+        UI.Border(f, { 0, 0, 0 }, 1)
+        innerBorder(f, { 1, 1, 1 }, 0.07)
+    else
+        bg:SetColorTexture(0.016, 0.012, 0.008, 0.72)
+        UI.Border(f, { 0, 0, 0 }, 1)
+        innerBorder(f, UI.COPPER, 0.22)
+    end
     return f
 end
 
 -- The teal gem in a copper setting that sits on the corner of every Encore window.
+-- Modern: a small teal diamond without the copper setting. Blizzlike: no gem (the frame is returned hidden).
 function UI.Gem(parent, point, x, y)
     local f = CreateFrame("Frame", nil, parent)
     f:SetSize(18, 18)
     f:SetPoint("CENTER", parent, point, x, y)
     f:SetFrameLevel(parent:GetFrameLevel() + 30)
+    if UI.look == "blizz" then
+        f:Hide()
+        return f
+    end
     local sizes = { { 15, 0, 0, 0 }, { 13, UI.COPPER[1], UI.COPPER[2], UI.COPPER[3] }, { 9, UI.TEAL[1], UI.TEAL[2], UI.TEAL[3] } }
+    if UI.look == "modern" then sizes = { { 9, 0, 0, 0 }, { 7, UI.TEAL[1], UI.TEAL[2], UI.TEAL[3] } } end
     for i, sz in ipairs(sizes) do
         local t = f:CreateTexture(nil, "OVERLAY", nil, i)
         t:SetColorTexture(sz[2], sz[3], sz[4], 1)
@@ -188,6 +302,7 @@ function UI.Gem(parent, point, x, y)
     local shine = f:CreateTexture(nil, "OVERLAY", nil, 5)
     shine:SetColorTexture(0.75, 1, 1, 0.9)
     shine:SetSize(3, 3)
+    shine:SetShown(UI.look ~= "modern")
     shine:SetPoint("CENTER", -1.5, 1.5)
     if shine.SetRotation then shine:SetRotation(math.rad(45)) end
     return f
@@ -198,7 +313,60 @@ UI.CREST = UI.MEDIA .. "encore-crest"
 
 -- The Encore frame on a PortraitFrameTemplate frame: the module's icon in the portrait (the Encore crest unless
 -- given), the frame tinted copper, the gem in the bottom corner.
+-- Blizzlike keeps the game's frame as it is (no tint, no gem). Modern hides the frame art and draws a flat panel with
+-- a title bar: the module icon at its left, the title beside it, a small teal gem by the close button.
 -- frame.title is the title text, so frame.title:SetText() works on every Encore window.
+local function modernClose(button)
+    for _, get in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetHighlightTexture", "GetDisabledTexture" }) do
+        local t = button[get] and button[get](button)
+        if t then t:SetAlpha(0) end
+    end
+    local lines = {}
+    for i, angle in ipairs({ 45, -45 }) do
+        local l = button:CreateTexture(nil, "OVERLAY")
+        l:SetSize(11, 1.5)
+        l:SetPoint("CENTER")
+        l:SetColorTexture(UI.DIM[1], UI.DIM[2], UI.DIM[3], 1)
+        if l.SetRotation then l:SetRotation(math.rad(angle)) end
+        lines[i] = l
+    end
+    button:HookScript("OnEnter", function() for _, l in ipairs(lines) do l:SetColorTexture(1, 0.42, 0.36, 1) end end)
+    button:HookScript("OnLeave", function() for _, l in ipairs(lines) do l:SetColorTexture(UI.DIM[1], UI.DIM[2], UI.DIM[3], 1) end end)
+end
+
+local function modernFrame(f, icon)
+    for _, key in ipairs({ "NineSlice", "PortraitContainer", "PortraitButton", "Bg", "TopTileStreaks", "TitleBg" }) do
+        local region = f[key]
+        if type(region) == "table" and region.Hide then region:Hide() end
+    end
+    local portrait = f.GetPortrait and f:GetPortrait() or f.portrait
+    if portrait and portrait.Hide then portrait:Hide() end
+    local bg = f:CreateTexture(nil, "BACKGROUND", nil, -7)
+    bg:SetAllPoints()
+    bg:SetColorTexture(UI.BG[1], UI.BG[2], UI.BG[3], 0.97)
+    UI.Border(f, { 0, 0, 0 }, 1)
+    innerBorder(f, UI.COPPER, 0.3)
+    local bar = f:CreateTexture(nil, "BORDER", nil, 1)
+    bar:SetPoint("TOPLEFT", 1, -1); bar:SetPoint("TOPRIGHT", -1, -1)
+    bar:SetHeight(22)
+    bar:SetColorTexture(0.106, 0.09, 0.082, 1)
+    local line = f:CreateTexture(nil, "BORDER", nil, 2)
+    line:SetPoint("TOPLEFT", bar, "BOTTOMLEFT"); line:SetPoint("TOPRIGHT", bar, "BOTTOMRIGHT")
+    line:SetHeight(1)
+    line:SetColorTexture(0.18, 0.15, 0.125, 1)
+    f.titleIcon = f:CreateTexture(nil, "ARTWORK")
+    f.titleIcon:SetSize(17, 17)
+    f.titleIcon:SetPoint("TOPLEFT", 6, -3)
+    f.titleIcon:SetTexture(icon or UI.CREST)
+    f.title:ClearAllPoints()
+    f.title:SetPoint("LEFT", f.titleIcon, "RIGHT", 6, 0)
+    f.title:SetPoint("RIGHT", f, "TOPRIGHT", -56, -12)
+    f.title:SetJustifyH("LEFT")
+    UI.TitleFont(f.title, 14)
+    if f.CloseButton then modernClose(f.CloseButton) end
+    f.gem = UI.Gem(f, "TOPRIGHT", -34, -12)
+end
+
 function UI.Skin(f, icon, dark)
     -- The frame's own background, as Encore-DB has it; dark = true lays a dark brown one over it (the profession
     -- window's darkness, for panels beside it).
@@ -208,20 +376,24 @@ function UI.Skin(f, icon, dark)
         bg:SetColorTexture(0.20, 0.16, 0.12, 0.95)
         f.encoreBg = bg
     end
+    f.title = (f.GetTitleText and f:GetTitleText()) or (f.TitleContainer and f.TitleContainer.TitleText) or f.TitleText
+    if not f.title then
+        f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        f.title:SetPoint("TOP", 0, -5)
+    end
+    if UI.look == "modern" then
+        modernFrame(f, icon)
+        return
+    end
     local portrait = f.GetPortrait and f:GetPortrait() or f.portrait
     if portrait then
         portrait:SetTexture(icon or UI.CREST)
         portrait:SetTexCoord(0, 1, 0, 1)
     end
-    if f.NineSlice then
+    if f.NineSlice and UI.look == "encore" then
         for _, region in ipairs({ f.NineSlice:GetRegions() }) do
             if region.SetVertexColor then region:SetVertexColor(1, 0.74, 0.5) end
         end
-    end
-    f.title = (f.GetTitleText and f:GetTitleText()) or (f.TitleContainer and f.TitleContainer.TitleText) or f.TitleText
-    if not f.title then
-        f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        f.title:SetPoint("TOP", 0, -5)
     end
     f.gem = UI.Gem(f, "BOTTOMLEFT", 3, 3)
 end
@@ -249,7 +421,7 @@ function UI.Window(o)
     f.closeButton = f.CloseButton
 
     f.header = CreateFrame("Frame", nil, f)
-    f.header:SetPoint("TOPLEFT", 66, -28)
+    f.header:SetPoint("TOPLEFT", UI.look == "modern" and 10 or 66, -28)
     f.header:SetPoint("TOPRIGHT", -14, -28)
     f.header:SetHeight(26)
 
@@ -271,23 +443,45 @@ end
 function UI.NavRow(row)
     if row.nav then return row end
     row.nav = true
+    -- Modern: a flat copper wash with a copper bar, the +/- as plain copper text. Blizzlike: the quest log's gold
+    -- highlight bar and a grey +/- box.
+    local look = UI.look
     row.sel = row:CreateTexture(nil, "BACKGROUND")
     row.sel:SetAllPoints()
-    UI.Fade(row.sel, "HORIZONTAL", 1, 0.82, 0, 0.30, 1, 0.82, 0, 0)
+    if look == "modern" then
+        row.sel:SetColorTexture(UI.COPPER[1], UI.COPPER[2], UI.COPPER[3], 0.14)
+    elseif look == "blizz" then
+        row.sel:SetColorTexture(1, 0.82, 0, 0.20)
+    else
+        UI.Fade(row.sel, "HORIZONTAL", 1, 0.82, 0, 0.30, 1, 0.82, 0, 0)
+    end
     row.selBar = row:CreateTexture(nil, "ARTWORK")
     row.selBar:SetPoint("TOPLEFT"); row.selBar:SetPoint("BOTTOMLEFT"); row.selBar:SetWidth(2)
-    row.selBar:SetColorTexture(UI.GOLD[1], UI.GOLD[2], UI.GOLD[3], 1)
+    local bar = look == "modern" and UI.COPPER or UI.GOLD
+    row.selBar:SetColorTexture(bar[1], bar[2], bar[3], look == "blizz" and 0 or 1)
     local hl = row:CreateTexture(nil, "HIGHLIGHT")
     hl:SetAllPoints()
-    UI.Fade(hl, "HORIZONTAL", 1, 0.82, 0, 0.16, 1, 0.82, 0, 0)
+    if look == "modern" then
+        hl:SetColorTexture(1, 1, 1, 0.04)
+    elseif look == "blizz" then
+        hl:SetColorTexture(1, 0.82, 0, 0.10)
+    else
+        UI.Fade(hl, "HORIZONTAL", 1, 0.82, 0, 0.16, 1, 0.82, 0, 0)
+    end
     row.pmEdge = row:CreateTexture(nil, "ARTWORK", nil, 1)
     row.pmEdge:SetSize(14, 14)
     row.pmEdge:SetPoint("LEFT", 4, 0)
-    row.pmEdge:SetColorTexture(0.79, 0.47, 0.18, 1)
     row.pmFill = row:CreateTexture(nil, "ARTWORK", nil, 2)
     row.pmFill:SetSize(12, 12)
     row.pmFill:SetPoint("CENTER", row.pmEdge)
-    UI.Fade(row.pmFill, "VERTICAL", 0.14, 0.08, 0.04, 1, 0.36, 0.23, 0.11, 1)
+    if look == "blizz" then
+        row.pmEdge:SetColorTexture(0.55, 0.50, 0.38, 1)
+        UI.Fade(row.pmFill, "VERTICAL", 0.08, 0.08, 0.07, 1, 0.23, 0.22, 0.20, 1)
+    else
+        row.pmEdge:SetColorTexture(0.79, 0.47, 0.18, look == "modern" and 0 or 1)
+        UI.Fade(row.pmFill, "VERTICAL", 0.14, 0.08, 0.04, 1, 0.36, 0.23, 0.11, 1)
+        if look == "modern" then row.pmFill:SetAlpha(0) end
+    end
     row.pmText = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     row.pmText:SetPoint("CENTER", row.pmEdge, "CENTER", 0, 1)
     row.label = row:CreateFontString(nil, "OVERLAY", "GameFontNormal")
@@ -303,12 +497,13 @@ function UI.NavSet(row, o)
     local head = o.head and true or false
     row.pmEdge:SetShown(head); row.pmFill:SetShown(head); row.pmText:SetShown(head)
     row.pmText:SetText(o.open and "-" or "+")
+    if UI.look == "modern" then UI.Color(row.pmText, UI.COPPER) end
     row.sel:SetShown(o.selected == true); row.selBar:SetShown(o.selected == true)
     row.label:SetFontObject(head and "GameFontNormal" or "GameFontHighlight")
     if o.dim then
         UI.Color(row.label, UI.DIM)
     elseif head then
-        UI.Color(row.label, UI.GOLD)
+        UI.Color(row.label, UI.look == "modern" and UI.COPPER or UI.GOLD)
     elseif o.selected then
         row.label:SetTextColor(1, 1, 1)
     else
@@ -337,7 +532,7 @@ function UI.Choice(parent, label, choices, onChange, width)
     b.text:SetPoint("LEFT", 6, 0)
     b.text:SetPoint("RIGHT", -16, 0)
     b.text:SetWordWrap(false)
-    local arrow = UI.Text(b, "GameFontNormalSmall", "v", UI.GOLD)
+    local arrow = UI.Text(b, "GameFontNormalSmall", "v", UI.look == "modern" and UI.COPPER or UI.GOLD)
     arrow:SetPoint("RIGHT", -5, 0)
     local hl = b:CreateTexture(nil, "HIGHLIGHT")
     hl:SetPoint("TOPLEFT", 1, -1); hl:SetPoint("BOTTOMRIGHT", -1, 1)
@@ -391,9 +586,23 @@ function UI.Tabs(parent, labels, onSelect)
         b.bg:SetPoint("TOPLEFT", 1, -1); b.bg:SetPoint("BOTTOMRIGHT", -1, 0)
         b.bgOff = b:CreateTexture(nil, "BACKGROUND")
         b.bgOff:SetPoint("TOPLEFT", 1, -1); b.bgOff:SetPoint("BOTTOMRIGHT", -1, 1)
-        fade(b.bg, { 0.16, 0.11, 0.07 }, { 0.32, 0.22, 0.12 })
-        fade(b.bgOff, { 0.06, 0.04, 0.03 }, { 0.15, 0.11, 0.08 })
+        if UI.look == "blizz" then
+            fade(b.bg, { 0.13, 0.13, 0.15 }, { 0.25, 0.25, 0.28 })
+            fade(b.bgOff, { 0.06, 0.06, 0.07 }, { 0.15, 0.15, 0.17 })
+        else
+            fade(b.bg, { 0.16, 0.11, 0.07 }, { 0.32, 0.22, 0.12 })
+            fade(b.bgOff, { 0.06, 0.04, 0.03 }, { 0.15, 0.11, 0.08 })
+        end
         b.edge = UI.Border(b, UI.COPPER, 0.8)
+        if UI.look == "modern" then
+            -- Modern: underlined words, no tab shapes
+            b.bg:SetAlpha(0); b.bgOff:SetAlpha(0)
+            for _, e in ipairs(b.edge) do e:SetAlpha(0) end
+            b.under = b:CreateTexture(nil, "ARTWORK")
+            b.under:SetPoint("BOTTOMLEFT", 6, 0); b.under:SetPoint("BOTTOMRIGHT", -6, 0)
+            b.under:SetHeight(2)
+            b.under:SetColorTexture(UI.COPPER[1], UI.COPPER[2], UI.COPPER[3], 1)
+        end
         local hl = b:CreateTexture(nil, "HIGHLIGHT")
         hl:SetPoint("TOPLEFT", 1, -1); hl:SetPoint("BOTTOMRIGHT", -1, 1)
         hl:SetColorTexture(1, 0.9, 0.6, 0.08)
@@ -415,14 +624,22 @@ function UI.Tabs(parent, labels, onSelect)
         self.selected = index
         for i, b in ipairs(self.tabs) do
             local on = i == index
-            b:SetHeight(on and 28 or 25)
+            local modern = UI.look == "modern"
+            b:SetHeight((on and not modern) and 28 or 25)
             b:ClearAllPoints()
             local left = 0
             for k = 1, i - 1 do left = left + self.tabs[k]:GetWidth() + 3 end
-            b:SetPoint("BOTTOMLEFT", left, on and -3 or 0)
+            b:SetPoint("BOTTOMLEFT", left, (on and not modern) and -3 or 0)
             b.bg:SetShown(on); b.bgOff:SetShown(not on)
             b.edge[2]:SetShown(not on) -- the picked tab opens into the frame below it
-            UI.Color(b.text, on and UI.GOLD or UI.DIM)
+            if b.under then b.under:SetShown(on) end
+            if modern then
+                UI.Color(b.text, on and { 1, 1, 1 } or UI.DIM)
+            elseif UI.look == "blizz" then
+                UI.Color(b.text, on and { 1, 1, 1 } or UI.GOLD)
+            else
+                UI.Color(b.text, on and UI.GOLD or UI.DIM)
+            end
         end
     end
     row:Select(1)
@@ -501,7 +718,8 @@ function UI.Table(parent, cols, opts)
         end
         local hl = r:CreateTexture(nil, "HIGHLIGHT")
         hl:SetAllPoints()
-        hl:SetColorTexture(UI.COPPER[1], UI.COPPER[2], UI.COPPER[3], 0.12)
+        if UI.look == "blizz" then hl:SetColorTexture(1, 0.82, 0, 0.14)
+        else hl:SetColorTexture(UI.COPPER[1], UI.COPPER[2], UI.COPPER[3], 0.12) end
         r.cells, r.icons = {}, {}
         local x = 0
         for k, c in ipairs(cols) do
@@ -528,7 +746,10 @@ function UI.Table(parent, cols, opts)
             r:SetScript("OnEnter", function(self)
                 if not self.data then return end
                 GameTooltip:SetOwner(self, "ANCHOR_CURSOR")
-                if opts.tooltip(self.data, GameTooltip) ~= false then GameTooltip:Show() end
+                if opts.tooltip(self.data, GameTooltip) ~= false then
+                    UI.StyleTooltip()
+                    GameTooltip:Show()
+                end
             end)
             r:SetScript("OnLeave", function() GameTooltip:Hide() end)
         end
@@ -559,7 +780,10 @@ function UI.Table(parent, cols, opts)
             return x < y
         end)
         for _, b in ipairs(heads) do
-            b.text:SetText(b.col.head .. ((b.col.key == key) and (desc and " v" or " ^") or ""))
+            local sorted = b.col.key == key
+            b.text:SetText(b.col.head .. (sorted and (desc and " v" or " ^") or ""))
+            -- Modern: quiet headings, the sorted column in copper
+            if UI.look == "modern" then UI.Color(b.text, sorted and UI.COPPER or UI.DIM) end
         end
         for i, e in ipairs(list) do
             local r = row(i)

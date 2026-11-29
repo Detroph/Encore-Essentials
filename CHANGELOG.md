@@ -2,6 +2,8 @@
 
 ## Next (not released yet)
 
+- New Look setting for every Encore window (Options > AddOns > Encore Essentials > Look, or /encore look encore | modern | blizz), applied after a reload. Encore is today's copper frame and stays the default. Modern has flat dark panels with thin edges, the module icon in a title bar, flat buttons that light copper on hover, underlined tabs and Encore tooltips with a copper edge (title font: Barlow Semi Condensed, SIL Open Font License). Blizzlike uses the game's own grey frame with red buttons, grey insets and tabs, and no copper.
+
 ## 0.2.9.1
 
 - The Encore window has an Options button (top right) that opens Options > AddOns > Encore Essentials, and Shift-right-click on the minimap button (round or large square) opens the same page. Plain right-click still opens the button's menu.
