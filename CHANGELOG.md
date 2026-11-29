@@ -9,6 +9,7 @@
 - Encore-DB PvP: your side's battleground factions, then the honor rewards, then the other side's, and a PvP sets group.
 - Encore-DB Collections: item sets are grouped by tier or source first (Raid sets: Zul'Gurub, Ruins and Temple of Ahn'Qiraj; PvP sets: Rare; Other sets: Crafted and Dropped), then by class, opening on your own class. A class shows its set pieces head to feet with where each comes from, a tick on pieces you have, "x of y collected", and the set bonuses from the item tooltip. The PvP tab's PvP sets open the same lists. Rogue poisons stay under Class skills; mounts, companions, tabards and legendaries are under Collectibles.
 - Encore-DB: the rare PvP sets no longer list Burning Crusade sets above level 60.
+- New Look setting for every Encore window (Options > AddOns > Encore Essentials > Look, or /encore look encore | modern | blizz), applied after a reload. Encore is today's copper frame and stays the default. Modern has flat dark panels with thin edges, the module icon in a title bar, flat buttons that light copper on hover, underlined tabs and Encore tooltips with a copper edge (title font: Barlow Semi Condensed, SIL Open Font License). Blizzlike uses the game's own grey frame with red buttons, grey insets and tabs, and no copper.
 
 ## 0.2.9.1
 

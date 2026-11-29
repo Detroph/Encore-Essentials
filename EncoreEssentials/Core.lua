@@ -37,6 +37,7 @@ local DEFAULTS = {
     schema = Encore.SCHEMA,
     settings = {
         showLoginMessage = false,
+        look = "encore", -- the look of every Encore window: "encore", "modern" or "blizz" (Kit.lua); applies on reload
         minimap = {
             hide = false,
             detached = false, -- false: on the minimap below the day/night indicator; true: free on screen
@@ -73,6 +74,30 @@ function Encore:InitDB()
     migrate(EncoreEssentialsDB)
     fillDefaults(EncoreEssentialsDB, DEFAULTS)
     self.db = EncoreEssentialsDB
+    -- The chosen look, before any Encore window is built (modules load after this)
+    if self.UI and self.UI.SetLook then self.UI.SetLook(self.db.settings.look) end
+end
+
+-- Saves a new look and offers a reload: windows that are already built keep the old look until then.
+StaticPopupDialogs["ENCORE_RELOAD_LOOK"] = {
+    text = L.LOOK_RELOAD,
+    button1 = RELOADUI or "Reload UI",
+    button2 = LATER or CANCEL,
+    OnAccept = function() ReloadUI() end,
+    timeout = 0,
+    whileDead = true,
+    hideOnEscape = true,
+}
+function Encore:SetLook(key)
+    local valid = false
+    for _, k in ipairs(self.UI.LOOKS) do if k == key then valid = true end end
+    if not valid then
+        self:Print(L.LOOK_USAGE)
+        return
+    end
+    if self.db.settings.look == key then return end
+    self.db.settings.look = key
+    StaticPopup_Show("ENCORE_RELOAD_LOOK")
 end
 
 -- Settings only. What Encore has learned is kept: quest rewards seen at quest givers (questRewards), login count
@@ -175,6 +200,7 @@ local function showHelp()
     DEFAULT_CHAT_FRAME:AddMessage(L.HELP_QOL)
     DEFAULT_CHAT_FRAME:AddMessage(L.HELP_MINIMAP)
     DEFAULT_CHAT_FRAME:AddMessage(L.HELP_OPTIONS)
+    DEFAULT_CHAT_FRAME:AddMessage(L.HELP_LOOK)
     DEFAULT_CHAT_FRAME:AddMessage(L.HELP_INFO)
     DEFAULT_CHAT_FRAME:AddMessage(L.HELP_RESET)
     DEFAULT_CHAT_FRAME:AddMessage(L.HELP_FORGET_QUESTS)
@@ -206,6 +232,9 @@ local COMMANDS = {
     stonks = function() Encore:ToggleStonks() end,
     qol = function() Encore:ToggleQoL() end,
     options = function() Encore:OpenOptions() end,
+    look = function(arg)
+        if arg == "" then Encore:Print(L.LOOK_USAGE) else Encore:SetLook(arg) end
+    end,
     config = function() Encore:OpenOptions() end,
     minimap = function()
         local show = Encore.db.settings.minimap.hide
@@ -216,9 +245,9 @@ local COMMANDS = {
 
 SLASH_ENCOREESSENTIALS1 = "/encore"
 SlashCmdList.ENCOREESSENTIALS = function(input)
-    local cmd = strtrim(input or ""):lower():match("^(%S*)")
+    local cmd, rest = strtrim(input or ""):lower():match("^(%S*)%s*(.-)$")
     local handler = COMMANDS[cmd]
-    if handler then handler() else Encore:Print(L.UNKNOWN, cmd) end
+    if handler then handler(rest or "") else Encore:Print(L.UNKNOWN, cmd) end
 end
 
 ---------------------------------------------------------------------------
