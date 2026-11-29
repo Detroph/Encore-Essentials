@@ -7,6 +7,12 @@ local L = ns.L
 -- Newest first. A version here is the tag without the leading v ("0.2.6.1-beta" is written "0.2.6.1").
 -- A full release (three numbers) sums up its betas: players updating to it see only that entry.
 local NOTES = {
+    { version = "0.2.9.1", lines = {
+        "Encore-Stonks: the 3, 7 and 14-day averages are now the plain average of the daily lows over the last 3, 7 and 14 days.",
+        "Encore-Stonks: the graph panel is easier to read, with the prices in labelled boxes and a legend for the trend.",
+        "Encore-Professions: the on/off button is bigger and sits just under the profession window's close button.",
+        "The Encore window has an Options button, and Shift-right-click on the minimap button opens the options.",
+    } },
     { version = "0.2.8", lines = {
         "Encore-Professions' description now says what it does: levelling routes and your most profitable crafts.",
     } },
