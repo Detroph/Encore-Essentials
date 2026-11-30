@@ -373,6 +373,7 @@ local function buildSingle()
         UI.Color(self.plate.text, UI.look == "encore" and UI.INK or (UI.look == "blizz" and UI.GOLD or UI.INK))
         self:SetWidth(math.max(110, self.plate:GetWidth()))
     end
+    function s:DrawList(list) self:Draw(list[1], list[1].left and list[1].left <= LATE) end
     return s
 end
 
@@ -479,7 +480,338 @@ local function buildList()
     return b
 end
 
-local BUILD = { single = buildSingle, list = buildList }
+---------------------------------------------------------------------------
+-- Shared bits for the cast bar and dial styles
+---------------------------------------------------------------------------
+local MODERN_EDGE = { 0.23, 0.19, 0.16 }
+-- The look's edge for small parts: copper (Encore), the quiet dark edge (Modern), grey (Blizzlike).
+local function edgeColour() return UI.look == "modern" and MODERN_EDGE or UI.COPPER end
+-- The other graveyards' fill, quieter than the leading one.
+local OTHER = { encore = { 0.69, 0.54, 0.29 }, modern = { 0.44, 0.39, 0.35 }, blizz = { 0.62, 0.55, 0.36 } }
+local function otherColour() return OTHER[UI.look] or OTHER.encore end
+local function pulse() return 0.55 + 0.45 * math.abs(math.sin(GetTime() * 6)) end
+
+-- "Resurrection" over a list: the look's title font, copper capitals in Modern.
+local function listTitle(parent)
+    local title = parent:CreateFontString(nil, "OVERLAY")
+    if UI.look == "modern" then
+        font(title, 11, true)
+        title:SetText("RESURRECTION")
+        UI.Color(title, UI.COPPER)
+    else
+        UI.TitleFont(title, 13)
+        title:SetText("Resurrection")
+    end
+    return title
+end
+
+local function pane(w, h)
+    local b = box(holder, w, h)
+    b:SetPoint("TOP")
+    UI.Gem(b, "TOPRIGHT", -1, -1)
+    return b
+end
+
+---------------------------------------------------------------------------
+-- Cast bars: each graveyard is a bar that fills up toward its next wave, like the game's cast bar, with a spark
+-- at the edge and a tick every 10 seconds. The graveyard you'd come back at gets the big bar.
+---------------------------------------------------------------------------
+local BAR_TEX = "Interface\\TargetingFrame\\UI-StatusBar"
+local SPARK_TEX = "Interface\\CastingBar\\UI-CastingBar-Spark"
+local BARS_W = 250
+local BIG_H, SMALL_H = 24, 16
+
+local function castBar(parent, h, big)
+    local r = CreateFrame("Frame", nil, parent)
+    r:SetSize(BARS_W - 16, h)
+    local icon = r:CreateTexture(nil, "ARTWORK")
+    icon:SetTexture(RES_ICON)
+    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    icon:SetPoint("TOPLEFT", 1, -1)
+    icon:SetSize(h - 2, h - 2)
+    r.icon = icon
+    r.iconEdge = CreateFrame("Frame", nil, r)
+    r.iconEdge:SetPoint("TOPLEFT")
+    r.iconEdge:SetSize(h, h)
+    UI.Border(r.iconEdge, edgeColour(), 1)
+    local track = CreateFrame("Frame", nil, r)
+    track:SetPoint("TOPLEFT", h - 1, 0)
+    track:SetPoint("BOTTOMRIGHT")
+    local bg = track:CreateTexture(nil, "BACKGROUND")
+    bg:SetPoint("TOPLEFT", 1, -1)
+    bg:SetPoint("BOTTOMRIGHT", -1, 1)
+    if UI.look == "modern" then bg:SetColorTexture(0.055, 0.047, 0.05, 0.95)
+    else UI.Fade(bg, "VERTICAL", 0.10, 0.08, 0.06, 0.95, 0, 0, 0, 0.95) end
+    UI.Border(track, edgeColour(), 1)
+    r.track = track
+    r.trackW = BARS_W - 16 - h - 1 - 2
+    local fill = track:CreateTexture(nil, "ARTWORK")
+    if UI.look == "modern" then fill:SetColorTexture(1, 1, 1, 1) else fill:SetTexture(BAR_TEX) end
+    fill:SetPoint("TOPLEFT", 1, -1)
+    fill:SetPoint("BOTTOMLEFT", 1, 1)
+    r.fill = fill
+    for i = 1, 2 do
+        local t = track:CreateTexture(nil, "ARTWORK", nil, 2)
+        t:SetColorTexture(0, 0, 0, 0.55)
+        t:SetSize(1, h - 2)
+        t:SetPoint("LEFT", 1 + math.floor(r.trackW * i / 3 + 0.5), 0)
+    end
+    if big then
+        local spark = track:CreateTexture(nil, "OVERLAY")
+        if UI.look == "modern" then
+            spark:SetColorTexture(1, 1, 1, 0.95)
+            spark:SetSize(2, h - 2)
+        else
+            spark:SetTexture(SPARK_TEX)
+            if spark.SetBlendMode then spark:SetBlendMode("ADD") end
+            spark:SetSize(16, h * 2.2)
+        end
+        r.spark = spark
+    end
+    r.name = track:CreateFontString(nil, "OVERLAY")
+    font(r.name, big and (UI.look == "modern" and 12 or 13) or 11, big and UI.look ~= "blizz")
+    r.name:SetPoint("LEFT", 6, 0)
+    r.name:SetWidth(r.trackW - 40)
+    r.name:SetJustifyH("LEFT")
+    r.name:SetWordWrap(false)
+    r.time = track:CreateFontString(nil, "OVERLAY")
+    font(r.time, big and 17 or 13, true)
+    r.time:SetPoint("RIGHT", -5, 0)
+    r.time:SetJustifyH("RIGHT")
+
+    function r:Draw(g)
+        local l = g.left
+        local late = l and l <= LATE
+        local p = l and (1 - l / WAVE) or 0
+        local c = late and RED or (big and (UI.look == "modern" and UI.COPPER or UI.GOLD) or otherColour())
+        self.fill:SetVertexColor(c[1], c[2], c[3], 1)
+        self.fill:SetWidth(math.max(0.01, self.trackW * p))
+        self.fill:SetShown(l ~= nil and p > 0.005)
+        if self.spark then
+            self.spark:SetShown(l ~= nil)
+            self.spark:ClearAllPoints()
+            self.spark:SetPoint("CENTER", self.track, "LEFT", 1 + self.trackW * p, 0)
+            self.spark:SetAlpha(late and pulse() or 1)
+        end
+        local edge = late and RED or edgeColour()
+        if self.track.SetBorderColor then self.track:SetBorderColor(edge, 1) end
+        if self.iconEdge.SetBorderColor then self.iconEdge:SetBorderColor(edge, 1) end
+        self.icon:SetDesaturated(l == nil)
+        self.icon:SetAlpha(l and 1 or 0.5)
+        self.name:SetText(UI.look == "modern" and g.name:upper() or g.name)
+        UI.Color(self.name, l and { 1, 1, 1 } or UI.DIM)
+        self.time:SetText(l and math.ceil(l) or "?")
+        UI.Color(self.time, (late and RED_TEXT) or (l and { 1, 1, 1 }) or UI.DIM)
+    end
+    return r
+end
+
+local function buildBars()
+    local b = pane(BARS_W, 60)
+    local title = listTitle(b)
+    title:SetPoint("TOPLEFT", 9, -7)
+    b.hint = b:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    b.hint:SetPoint("TOPRIGHT", -12, -8)
+    b.hint:SetText("Nearest first")
+    UI.Color(b.hint, UI.DIM)
+    b.big = castBar(b, BIG_H, true)
+    b.big:SetPoint("TOPLEFT", 8, -24)
+    b.rows = {}
+    for i = 1, MAX_LIST - 1 do
+        local r = castBar(b, SMALL_H, false)
+        r:SetPoint("TOPLEFT", 8, -24 - BIG_H - 5 - (i - 1) * (SMALL_H + 4))
+        r:Hide()
+        b.rows[i] = r
+    end
+    function b:DrawList(list)
+        self.big:Draw(list[1])
+        local n = math.min(#list, MAX_LIST)
+        for i = 1, MAX_LIST - 1 do
+            local g = list[i + 1]
+            if g and i + 1 <= n then self.rows[i]:Draw(g); self.rows[i]:Show() else self.rows[i]:Hide() end
+        end
+        self.hint:SetShown(n > 1)
+        self:SetHeight(24 + BIG_H + 8 + (n - 1) * (SMALL_H + 4))
+    end
+    return b
+end
+
+---------------------------------------------------------------------------
+-- Dial: thirty marks around a dark dial, one per second, going out as the wave comes; the last three turn red.
+---------------------------------------------------------------------------
+local PIP_OFF = { encore = { 0.35, 0.23, 0.11, 0.75 }, modern = { 1, 1, 1, 0.08 }, blizz = { 1, 1, 1, 0.13 } }
+
+local function dial(parent, size, withSec)
+    local d = CreateFrame("Frame", nil, parent)
+    d:SetSize(size + 8, size + 8)
+    local look = UI.look
+    if look == "modern" then
+        local edge = circle(d, "BACKGROUND", size + 2, 0)
+        edge:SetVertexColor(MODERN_EDGE[1], MODERN_EDGE[2], MODERN_EDGE[3], 1)
+    else
+        local r = RIM[look] or RIM.encore
+        local outer = circle(d, "BACKGROUND", size + 6, 0)
+        shade(outer, r.light, r.dark)
+        local black = circle(d, "BACKGROUND", size + 2, 1)
+        black:SetVertexColor(0, 0, 0, 1)
+    end
+    local disc = circle(d, "BORDER", size, 0)
+    if look == "modern" then disc:SetVertexColor(0.07, 0.063, 0.066, 0.96)
+    elseif look == "blizz" then shade(disc, { 0.17, 0.17, 0.17 }, { 0.02, 0.02, 0.02 })
+    else shade(disc, { 0.17, 0.12, 0.08 }, { 0.03, 0.02, 0.015 }) end
+    d.pips = {}
+    local radius = size / 2 - (size >= 100 and 9 or 7)
+    local len = size >= 100 and 11 or 8
+    local wid = look == "modern" and 2 or 3
+    for i = 1, WAVE do
+        local a = (i - 1) * 2 * math.pi / WAVE
+        local t = d:CreateTexture(nil, "ARTWORK")
+        t:SetColorTexture(1, 1, 1, 1)
+        t:SetSize(wid, len)
+        t:SetPoint("CENTER", d, "CENTER", radius * math.sin(a), radius * math.cos(a))
+        if t.SetRotation then t:SetRotation(-a) end
+        d.pips[i] = t
+    end
+    d.num = d:CreateFontString(nil, "OVERLAY")
+    font(d.num, math.floor(size * (look == "modern" and 0.36 or 0.31) + 0.5), true)
+    d.num:SetPoint("CENTER", 0, withSec and 4 or 0)
+    d.num:SetShadowOffset(1, -1)
+    d.num:SetShadowColor(0, 0, 0, 1)
+    if withSec then
+        d.sec = d:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        d.sec:SetPoint("TOP", d.num, "BOTTOM", 0, -2)
+        d.sec:SetText(look == "modern" and "SEC" or "sec")
+        UI.Color(d.sec, UI.DIM)
+        d.gem = UI.Gem(d, "BOTTOM", 0, 5)
+    end
+    function d:Draw(l)
+        local late = l and l <= LATE
+        local on = l and math.ceil(l) or 0
+        local lit = late and RED or (UI.look == "modern" and UI.COPPER or UI.GOLD)
+        local off = PIP_OFF[UI.look] or PIP_OFF.encore
+        local a = late and pulse() or 1
+        for i, t in ipairs(self.pips) do
+            if i <= on then t:SetVertexColor(lit[1], lit[2], lit[3], a) else t:SetVertexColor(off[1], off[2], off[3], off[4]) end
+        end
+        self.num:SetText(l and math.ceil(l) or "?")
+        UI.Color(self.num, (late and RED_TEXT) or (l and numColour()) or UI.DIM)
+    end
+    return d
+end
+
+-- One graveyard: a big dial with the graveyard's name under it.
+local function buildDialSingle()
+    local s = CreateFrame("Frame", nil, holder)
+    s:SetSize(126, 146)
+    s:SetPoint("TOP")
+    s.dial = dial(s, 118, true)
+    s.dial:SetPoint("TOP")
+    s.name = s:CreateFontString(nil, "OVERLAY")
+    font(s.name, UI.look == "modern" and 12 or 13, UI.look ~= "blizz")
+    s.name:SetPoint("TOP", s.dial, "BOTTOM", 0, 0)
+    s.name:SetWordWrap(false)
+    function s:DrawList(list)
+        local g = list[1]
+        self.dial:Draw(g.left)
+        self.name:SetText(UI.look == "modern" and g.name:upper() or g.name)
+        UI.Color(self.name, UI.look == "blizz" and UI.INK or (UI.look == "modern" and UI.INK or UI.GOLD))
+        self:SetWidth(math.max(126, self.name:GetStringWidth() + 8))
+    end
+    return s
+end
+
+-- Several graveyards: a smaller dial for yours beside a short list; each other graveyard gets a six-step bar
+-- (five seconds a step).
+local DIAL_W = 300
+local CHIP_H = 18
+local function buildDialList()
+    local b = pane(DIAL_W, 104)
+    b.dial = dial(b, 88, false)
+    b.dial:SetPoint("TOPLEFT", 6, -6)
+    local side = DIAL_W - 88 - 8 - 6 - 18
+    local title = listTitle(b)
+    title:SetPoint("TOPLEFT", b.dial, "TOPRIGHT", 8, -6)
+    b.first = b:CreateFontString(nil, "OVERLAY")
+    font(b.first, UI.look == "modern" and 12 or 13, UI.look ~= "blizz")
+    b.first:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -3)
+    b.first:SetWidth(side)
+    b.first:SetJustifyH("LEFT")
+    b.first:SetWordWrap(false)
+    b.sep = b:CreateTexture(nil, "ARTWORK")
+    local sc = UI.look == "modern" and { 0.16, 0.14, 0.13 } or UI.COPPER
+    b.sep:SetColorTexture(sc[1], sc[2], sc[3], UI.look == "modern" and 1 or 0.45)
+    b.sep:SetPoint("TOPLEFT", b.first, "BOTTOMLEFT", 0, -5)
+    b.sep:SetSize(side, 1)
+    b.rows = {}
+    for i = 1, MAX_LIST - 1 do
+        local r = CreateFrame("Frame", nil, b)
+        r:SetSize(side, CHIP_H)
+        r:SetPoint("TOPLEFT", b.sep, "BOTTOMLEFT", 0, -3 - (i - 1) * CHIP_H)
+        r.time = r:CreateFontString(nil, "OVERLAY")
+        font(r.time, 14, true)
+        r.time:SetPoint("RIGHT")
+        r.time:SetWidth(24)
+        r.time:SetJustifyH("RIGHT")
+        r.segs = {}
+        for k = 6, 1, -1 do
+            local t = r:CreateTexture(nil, "ARTWORK")
+            t:SetSize(5, 6)
+            t:SetPoint("RIGHT", -28 - (6 - k) * 6, 0)
+            r.segs[k] = t
+        end
+        r.name = r:CreateFontString(nil, "OVERLAY")
+        font(r.name, 12, false)
+        r.name:SetPoint("LEFT")
+        r.name:SetWidth(side - 28 - 36 - 4)
+        r.name:SetJustifyH("LEFT")
+        r.name:SetWordWrap(false)
+        r:Hide()
+        b.rows[i] = r
+    end
+    function b:DrawList(list)
+        local g1 = list[1]
+        self.dial:Draw(g1.left)
+        self.first:SetText(UI.look == "modern" and g1.name:upper() or g1.name)
+        local late1 = g1.left and g1.left <= LATE
+        UI.Color(self.first, late1 and RED_TEXT or (UI.look == "modern" and UI.INK or UI.GOLD))
+        local n = math.min(#list, MAX_LIST)
+        local oc, off = otherColour(), PIP_OFF[UI.look] or PIP_OFF.encore
+        for i = 1, MAX_LIST - 1 do
+            local r, g = self.rows[i], list[i + 1]
+            if g and i + 1 <= n then
+                local l = g.left
+                local late = l and l <= LATE
+                local steps = l and math.ceil(l / 5) or 0
+                for k, t in ipairs(r.segs) do
+                    if k <= steps then
+                        local c = late and RED or oc
+                        t:SetColorTexture(c[1], c[2], c[3], 1)
+                    else
+                        t:SetColorTexture(off[1], off[2], off[3], off[4])
+                    end
+                end
+                r.name:SetText(g.name)
+                UI.Color(r.name, l and UI.INK or UI.DIM)
+                r.time:SetText(l and math.ceil(l) or "?")
+                UI.Color(r.time, (late and RED_TEXT) or (l and numColour()) or UI.DIM)
+                r:Show()
+            else
+                r:Hide()
+            end
+        end
+        self.sep:SetShown(n > 1)
+        local rowsH = 6 + 13 + 3 + 16 + 6 + (n - 1) * CHIP_H + 6
+        self:SetHeight(math.max(104, rowsH))
+    end
+    return b
+end
+
+-- Every style answers DrawList(list); the "Single" ones show only the first graveyard.
+local BUILD = {
+    medallionSingle = buildSingle, medallionList = buildList,
+    barsSingle = buildBars, barsList = buildBars,
+    dialSingle = buildDialSingle, dialList = buildDialList,
+}
 
 local function savedPos()
     local t = Q.db.frames.resTimer
@@ -563,23 +895,25 @@ local previewAt
 
 f = Q.PvPScoped({
     id = "resTimer", tab = "pvp", section = "Battleground timers", name = "Resurrection timer",
-    desc = "Each graveyard's spirit healer brings the dead back every 30 seconds on its own clock. The graveyard you'd come back at (the nearest) shows as a medallion: the resurrection icon lights up clockwise as its wave comes, dead or alive. Your side's other graveyards are listed under it with their own countdown. Red in the last 3 seconds with a \"Die now\" box underneath. Clocks are learned at the spirit healer and shared with your battleground group; a graveyard nobody has waited at yet stays dark and shows \"?\". Follows the Look setting (Encore, Modern or Blizzlike).",
-    defaults = { scale = 100, dieNow = true, onlyDead = false, wsgRing = true, locked = false },
+    desc = "Each graveyard's spirit healer brings the dead back every 30 seconds on its own clock. The graveyard you'd come back at (the nearest) leads, dead or alive, with your side's other graveyards listed under it. Three styles: a medallion (the resurrection icon lights up clockwise as the wave comes), cast bars (each graveyard's bar fills up toward its wave) or a dial (one mark per second goes out). Red in the last 3 seconds with a \"Die now\" box underneath. Clocks are learned at the spirit healer and shared with your battleground group; a graveyard nobody has waited at yet stays dark and shows \"?\". Follows the Look setting (Encore, Modern or Blizzlike).",
+    defaults = { style = "medallion", scale = 100, dieNow = true, onlyDead = false, wsgRing = true, locked = false },
     detect = { { addon = "HighGround" } },
     options = {
         { kind = "group", text = "Look" },
+        { kind = "choice", key = "style", name = "Style", choices = { { "medallion", "Medallion" }, { "bars", "Cast bars" }, { "dial", "Dial" } },
+          tip = "Medallion: the resurrection icon lights up as the wave comes. Cast bars: each graveyard's bar fills up toward its wave. Dial: one mark per second goes out as the wave comes. All follow the Look setting." },
         { kind = "slider", key = "scale", name = "Size", min = 50, max = 200, step = 5, fmt = function(v) return v .. "%" end },
         { kind = "check", key = "dieNow", name = "\"Die now\" box in the last 3 seconds" },
         { kind = "check", key = "onlyDead", name = "Show only while I'm dead" },
         { kind = "group", text = "Warsong Gulch" },
-        { kind = "check", key = "wsgRing", name = "Medallion only, without the list" },
+        { kind = "check", key = "wsgRing", name = "Just the timer, without the panel" },
         { kind = "group", text = "Position" },
         { kind = "check", key = "locked", name = "Lock position" },
         { kind = "button", name = "Preview", always = true, onClick = function(self) self:Preview(not self.previewing) end },
         { kind = "button", name = "Reset position", always = true, onClick = function() savedPos().point = nil if holder then placeHolder() end end },
         { kind = "note", text = "Unlocked, drag the timer to move it. Right-click the timer to lock or unlock it. Preview shows the battleground picked above under Customize for each battleground (Warsong Gulch when that's off)." },
     },
-}, { "scale", "dieNow", "onlyDead" })
+}, { "style", "scale", "dieNow", "onlyDead" })
 
 local function show(name)
     for k, s in pairs(holder.styles) do if k ~= name then s:Hide() end end
@@ -615,15 +949,11 @@ function f:Draw()
 
     local first = list[1]
     local single = kind == "WSG" and self:Get("wsgRing")
-    local s
-    if single then
-        if not first.left then holder:Hide() return end
-        s = show("single")
-        s:Draw(first, first.left <= LATE)
-    else
-        s = show("list")
-        s:DrawList(list)
-    end
+    local style = self:Live("style")
+    if not BUILD[(style or "") .. "List"] then style = "medallion" end
+    if single and not first.left then holder:Hide() return end
+    local s = show(style .. (single and "Single" or "List"))
+    s:DrawList(list)
     holder:SetSize(s:GetWidth(), s:GetHeight())
     local scale = (tonumber(self:Live("scale")) or 100) / 100
     if math.abs(holder:GetScale() - scale) > 0.001 then holder:SetScale(scale) end
