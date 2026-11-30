@@ -20,6 +20,7 @@
   - Cast bars: each graveyard is a bar that fills up toward its wave, with a spark at the edge and a tick every 10 seconds. Yours is the big bar.
   - Dial: thirty marks around a dark dial, one per second, going out as the wave comes. The other graveyards get a six-step bar.
   The round or square background choice is gone, and "Round timer instead of the list" in Warsong Gulch is now "Just the timer, without the panel".
+- Encore-Stonks: fixed "script ran too long" about 20 seconds after login with a lot of price data. The login check of every item's saved summary now runs a few milliseconds per frame instead of all at once.
 
 ## 0.2.9.1
 

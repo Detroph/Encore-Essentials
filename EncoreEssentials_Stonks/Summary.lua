@@ -162,21 +162,34 @@ function Stonks:WhenSummariesDone(fn)
     listeners[#listeners + 1] = fn
 end
 
--- Warm-up: queue every item once, then drop saved summaries of items that are gone.
+-- Warm-up: check every item once (a few milliseconds per frame: checking 30,000+ items in one go ran past the
+-- game's script time limit, Det 2026-11-30), queue the out-of-date ones, then drop saved summaries of items that
+-- are gone.
+local warm
 function Stonks:WarmSummaries()
     local r = self.realmData
-    if not r then return end
+    if not r or warm then return end
     r.sum = r.sum or {}
     local keys = self:AllKeys()
-    local alive = {}
-    for _, key in ipairs(keys) do
-        alive[key] = true
-        if not savedFresh(key) then enqueue(key) end
-    end
-    for key in pairs(r.sum) do
-        if not alive[key] then r.sum[key] = nil; mem[key] = nil end
-    end
-    startWorker()
+    local alive, i = {}, 0
+    warm = C_Timer.NewTicker(0, function()
+        local t0 = debugprofilestop()
+        while i < #keys do
+            i = i + 1
+            local key = keys[i]
+            alive[key] = true
+            if not savedFresh(key) then enqueue(key) end
+            if i % 50 == 0 and debugprofilestop() - t0 > FRAME_BUDGET_MS then return end
+        end
+        warm:Cancel(); warm = nil
+        local sum = Stonks.realmData and Stonks.realmData.sum
+        if sum == r.sum then
+            for key in pairs(sum) do
+                if not alive[key] and not queued[key] then sum[key] = nil; mem[key] = nil end
+            end
+        end
+        startWorker()
+    end)
 end
 
 local events = CreateFrame("Frame")
