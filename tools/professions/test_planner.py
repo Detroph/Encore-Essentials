@@ -198,6 +198,8 @@ def progress_check(lua, ns):
         for _, x in ipairs(TABLES) do if x.list and x.list[1] and x.list[1].kind then t = x end end
         local first = t.list[1]
         o.at23 = (first.kind == "craft" and first.from == 23) and #(t.top or {}) == 0
+        show(50)
+        o.rank50 = t.list[1] and t.list[1].kind == "rank" and t.list[1].name or "-"
         show(60)
         o.top60 = #t.top
         o.head = t.top[1] and t.top[1].kind == "done" and t.top[1].count or 0
@@ -207,9 +209,10 @@ def progress_check(lua, ns):
         o.open60 = #t.top
         return o
     end""")(ns.P, ns)
+    print("  at 50/75 (not trained) the list starts with: %s" % out.rank50)
     print("Route progress, Alchemy: plan at 23 starts at 23: %s; at 60 Completed group of %d (%d rows folded, %d open), "
           "list starts at %d" % (out.at23, out.head, out.top60, out.open60, out.nowFrom))
-    ok = out.at23 and out.head > 0 and out.top60 == 1 and out.open60 == out.head + 1 and 23 <= out.nowFrom <= 60
+    ok = out.rank50 == "Journeyman" and out.at23 and out.head > 0 and out.top60 == 1 and out.open60 == out.head + 1 and 23 <= out.nowFrom <= 60
     if not ok:
         print("  route progress check failed")
     return 0 if ok else 1

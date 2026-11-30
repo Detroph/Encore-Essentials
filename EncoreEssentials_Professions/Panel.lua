@@ -639,6 +639,7 @@ local function showCraft(o)
         end
         for k = n + 1, #now.reag do now.reag[k]:Hide(); now.reag[k].item = nil end
         now.back:ClearAllPoints()
+        now.back:SetWordWrap(false)
         now.back:SetPoint("TOPLEFT", 8, -60 - n * 14)
         if st.sellTo and st.back then
             local back = st.back * left
@@ -649,6 +650,24 @@ local function showCraft(o)
         else
             now.back:SetText("|cffa39178Nothing to sell back from this step.|r")
         end
+    elseif st and st.kind == "rank" then
+        -- The skill has reached the cap: training the next rank is what to do now, before any craft.
+        v.nowStep = st
+        now:Show()
+        local r = st.rank
+        now.head:SetText(("NOW · AT %d"):format(st.at))
+        local tex = r.spell and C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(r.spell)
+        now.icon:SetTexture(tex or "Interface\\Icons\\INV_Misc_Book_11")
+        now.title:SetText(hex(UI().COPPER) .. ("Train %s|r"):format(st.name))
+        local how = r.how == "book" and "Read the book" or r.how == "quest" and "Quest" or "At a trainer"
+        now.sub:SetText(("%s · %s"):format(how, P.Coins(st.cost or 0)))
+        for k = 1, #now.reag do now.reag[k]:Hide(); now.reag[k].item = nil end
+        now.back:ClearAllPoints()
+        now.back:SetPoint("TOPLEFT", 8, -60)
+        now.back:SetWordWrap(true)
+        local nxt = route.steps[idx + 1]
+        now.back:SetText(("Your skill stops at %d until you do.%s"):format(o.max,
+            nxt and nxt.kind == "craft" and (" Then: " .. nxt.name .. ", " .. nxt.from .. " to " .. nxt.to .. ".") or ""))
     else
         v.nowStep = nil
         now:Hide()
