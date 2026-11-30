@@ -11,6 +11,11 @@
 - Encore-DB: the rare PvP sets no longer list Burning Crusade sets above level 60.
 - New Look setting for every Encore window (Options > AddOns > Encore Essentials > Look, or /encore look encore | modern | blizz), applied after a reload. Encore is today's copper frame and stays the default. Modern has flat dark panels with thin edges, the module icon in a title bar, flat buttons that light copper on hover, underlined tabs and Encore tooltips with a copper edge (title font: Barlow Semi Condensed, SIL Open Font License). Blizzlike uses the game's own grey frame with red buttons, grey insets and tabs, and no copper.
 
+- Encore-PvP enemy bars: the list is fixed instead of reordering by kill priority. It shows every enemy player, sorted by class and then name, in Warsong Gulch and Arathi Basin, and stays hidden in Alterac Valley. The "Show at most" setting is gone. The best kill target (healers, the flag carrier, low health, in range) glows instead of moving to the top.
+- Encore-PvP enemy bars: clicking a bar targets (left) or focuses (right) again. The buttons only listened for the mouse release while the game acts on the press by default, and while the bars were unlocked a drag cover lay over them; the drag handle now sits above the bars.
+- Encore-PvP enemy bars: players stay on the list while the scoreboard loads or is filtered to one side, names with a surname or realm match the nameplates, and health that the game hides from addons no longer stops the bars updating.
+- Encore-PvP: battlegrounds are also recognised by name, for clients that use other instance IDs.
+
 ## 0.2.9.1
 
 - The Encore window has an Options button (top right) that opens Options > AddOns > Encore Essentials, and Shift-right-click on the minimap button (round or large square) opens the same page. Plain right-click still opens the button's menu.
