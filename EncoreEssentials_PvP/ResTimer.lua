@@ -1,19 +1,19 @@
 -- Encore-QoL: resurrection timer. Every graveyard's spirit healer resurrects the dead waiting there in waves 30
 -- seconds apart, and each graveyard keeps its own beat. Encore learns a graveyard's beat when you (or a group
 -- member running Encore) wait at its spirit healer, and shares it with the group by graveyard name. You come back
--- at the nearest graveyard your side holds, so that one leads: as a single timer, a timer with the graveyard's
--- name, or a list of all your side's graveyards. In the last 3 seconds it turns red and a "Die now" box shows
--- underneath. Idea from HighGround (MIT); no HighGround code is used.
+-- at the nearest graveyard your side holds, so that one leads: as one medallion (the resurrection icon lighting up
+-- as the wave comes) with the graveyard's name, or with a list of all your side's graveyards under it. In the last
+-- 3 seconds it turns red and a "Die now" box shows underneath. Drawn with the shared Encore UI kit, so it follows
+-- the Look setting. Idea from HighGround (MIT); no HighGround code is used.
 local _, ns = ...
 local Q = _G.EncoreQoL -- Encore-PvP plugs its features into Encore-QoL (same window, same saved settings)
 local W = Q.W
+local UI = _G.EncoreEssentials.UI
 local BG = Q.BG
 
 local WAVE = 30
 local LATE = 3
 local CIRCLE = "Interface\\CHARACTERFRAME\\TempPortraitAlphaMask"
-local WHITE = "Interface\\Buttons\\WHITE8X8"
-local BOX_BG = { 0.08, 0.06, 0.04 }
 local RED = { 1, 0.29, 0.23 }
 local RED_TEXT = { 1, 0.54, 0.48 }
 
@@ -185,159 +185,301 @@ end
 ---------------------------------------------------------------------------
 -- Frame
 ---------------------------------------------------------------------------
+-- The medallion: the resurrection spell icon in a bevelled ring. A cooldown swipe darkens the part of the wave
+-- still to wait, so the icon lights up clockwise as the wave comes, like a spell coming off cooldown. The look
+-- follows the Encore Look setting (UI.look): copper ring and gem, a flat dark ring, or the game's grey metal ring.
 local holder, f
 
+local RES_ICON = "Interface\\Icons\\Spell_Holy_Resurrection"
+local RIM = {
+    encore = { light = { 0.98, 0.70, 0.34 }, dark = { 0.33, 0.19, 0.07 } },
+    modern = { light = { 0.23, 0.19, 0.16 }, dark = { 0.23, 0.19, 0.16 } },
+    blizz = { light = { 0.86, 0.81, 0.69 }, dark = { 0.29, 0.27, 0.24 } },
+}
+local RIM_LATE = { light = { 1, 0.42, 0.32 }, dark = { 0.36, 0.05, 0.03 } }
+
+local function rim() return RIM[UI.look] or RIM.encore end
+local function numColour() return UI.look == "modern" and UI.INK or UI.GOLD end
+
+-- Numbers and names in the look's own font: Marcellus SC (Encore), Barlow (Modern), the game font (Blizzlike).
 local function font(fs, size, title)
-    fs:SetFont(title and W.FONT_TITLE or (STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"), size, "OUTLINE")
+    local file = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
+    if title and UI.look == "modern" then file = UI.FONT_MODERN
+    elseif title and UI.look ~= "blizz" then file = UI.FONT_TITLE end
+    if not fs:SetFont(file, size, "OUTLINE") then fs:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", size, "OUTLINE") end
 end
 
-local function circle(parent, layer, size, c, a, sub)
+local function circle(parent, layer, size, sub)
     local t = parent:CreateTexture(nil, layer, nil, sub or 0)
     t:SetTexture(CIRCLE)
     t:SetSize(size, size)
     t:SetPoint("CENTER")
-    t:SetVertexColor(c[1], c[2], c[3], a or 1)
     return t
+end
+
+-- Light on top and dark below reads as a raised edge; the other way round as a sunken one.
+local function shade(t, top, bottom)
+    t:SetVertexColor(1, 1, 1, 1)
+    if t.SetGradient and CreateColor then
+        t:SetGradient("VERTICAL", CreateColor(bottom[1], bottom[2], bottom[3], 1), CreateColor(top[1], top[2], top[3], 1))
+    else
+        t:SetVertexColor((top[1] + bottom[1]) / 2, (top[2] + bottom[2]) / 2, (top[3] + bottom[3]) / 2, 1)
+    end
+end
+
+local function roundIcon(parent, size)
+    local icon = parent:CreateTexture(nil, "ARTWORK")
+    icon:SetTexture(RES_ICON)
+    icon:SetSize(size, size)
+    icon:SetPoint("CENTER")
+    if parent.CreateMaskTexture and icon.AddMaskTexture then
+        icon:SetTexCoord(0.07, 0.93, 0.07, 0.93)
+        local mask = parent:CreateMaskTexture()
+        mask:SetTexture(CIRCLE, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+        mask:SetAllPoints(icon)
+        icon:AddMaskTexture(mask)
+    else
+        icon:SetTexCoord(0.15, 0.85, 0.15, 0.85)
+    end
+    return icon
+end
+
+local function swipe(parent, size)
+    local cd = CreateFrame("Cooldown", nil, parent, "CooldownFrameTemplate")
+    cd:ClearAllPoints() -- the template fills its whole parent; keep the swipe on the icon
+    cd:SetSize(size, size)
+    cd:SetPoint("CENTER")
+    if cd.SetSwipeTexture then cd:SetSwipeTexture(CIRCLE) end
+    if cd.SetSwipeColor then cd:SetSwipeColor(0, 0, 0, 0.74) end
+    if cd.SetDrawEdge then cd:SetDrawEdge(size >= 40) end
+    if cd.SetDrawBling then cd:SetDrawBling(false) end
+    if cd.SetHideCountdownNumbers then cd:SetHideCountdownNumbers(true) end
+    cd.noCooldownCount = true -- keep OmniCC and the like from adding their own numbers
+    if cd.EnableMouse then cd:EnableMouse(false) end
+    return cd
+end
+
+-- size: the ring's outer size. Big medallions get a bevelled ring, a glow for the last seconds and a number on the
+-- icon; small ones (list rows) just a thin ring.
+local function medallion(parent, size, withNumber)
+    local m = CreateFrame("Frame", nil, parent)
+    m:SetSize(size, size)
+    local small = size < 40
+    local glow = circle(m, "BACKGROUND", size * 1.3, 0)
+    glow:SetVertexColor(1, 0.16, 0.08, 1)
+    if glow.SetBlendMode then glow:SetBlendMode("ADD") end
+    glow:Hide()
+    local outer = circle(m, "BORDER", size, 0)
+    local inner = not small and circle(m, "BORDER", math.floor(size * 0.92 + 0.5), 1)
+    local hole = circle(m, "BORDER", small and size - 2 or math.floor(size * 0.86 + 0.5), 2)
+    hole:SetVertexColor(0, 0, 0, 1)
+    local iconSize = small and size - 4 or math.floor(size * 0.8 + 0.5)
+    m.icon = roundIcon(m, iconSize)
+    -- Graveyards nobody has timed yet: the icon stays dark.
+    m.unknown = circle(m, "ARTWORK", iconSize, 2)
+    m.unknown:SetVertexColor(0, 0, 0, 0.74)
+    local over = CreateFrame("Frame", nil, m)
+    over:SetAllPoints()
+    over:SetFrameLevel(m:GetFrameLevel() + 1)
+    m.cd = swipe(over, iconSize)
+    m.cd:SetFrameLevel(over:GetFrameLevel())
+    if withNumber then
+        local top = CreateFrame("Frame", nil, m)
+        top:SetAllPoints()
+        top:SetFrameLevel(over:GetFrameLevel() + 3)
+        m.num = top:CreateFontString(nil, "OVERLAY")
+        font(m.num, math.floor(size * (UI.look == "modern" and 0.36 or 0.33) + 0.5), true)
+        m.num:SetPoint("CENTER", 0, -1)
+        m.num:SetShadowOffset(1, -1)
+        m.num:SetShadowColor(0, 0, 0, 1)
+        if not small and UI.Gem then m.gem = UI.Gem(top, "TOP", 0, -1) end
+    end
+
+    function m:Paint(late)
+        if self.paintedLate == late then return end
+        self.paintedLate = late
+        local r = late and RIM_LATE or rim()
+        shade(outer, r.light, r.dark)
+        if inner then shade(inner, r.dark, r.light) end
+        if self.num then UI.Color(self.num, late and RED_TEXT or numColour()) end
+    end
+
+    function m:Draw(l, late)
+        late = late and true or false
+        self:Paint(late)
+        if l then
+            local waveStart = GetTime() + l - WAVE
+            if not self.start or math.abs(self.start - waveStart) > 0.2 then
+                self.start = waveStart
+                self.cd:SetCooldown(waveStart, WAVE)
+            end
+            self.cd:Show()
+            self.unknown:Hide()
+            self.icon:SetDesaturated(false)
+        else
+            self.start = nil
+            self.cd:Hide()
+            self.unknown:Show()
+            self.icon:SetDesaturated(true)
+        end
+        if self.num then self.num:SetText(l and math.ceil(l) or "?") end
+        if late and not small then
+            glow:SetAlpha(0.35 + 0.4 * math.abs(math.sin(GetTime() * 6)))
+            glow:Show()
+        else
+            glow:Hide()
+        end
+    end
+    return m
 end
 
 local function box(parent, w, h)
     local b = CreateFrame("Frame", nil, parent)
     b:SetSize(w, h)
-    b.bg = b:CreateTexture(nil, "BACKGROUND")
-    b.bg:SetAllPoints()
-    b.bg:SetColorTexture(BOX_BG[1], BOX_BG[2], BOX_BG[3], 0.92)
-    W.Border(b, W.COPPER, 0.85)
+    UI.Panel(b, 0.92)
     return b
 end
 
-local function buildRing(square)
-    local r = CreateFrame("Frame", nil, holder)
-    r:SetSize(84, 84)
-    r:SetPoint("TOP")
-    -- A 3 px copper border around a dark background, round or square.
-    if square then
-        local edge = r:CreateTexture(nil, "BACKGROUND", nil, 0)
-        edge:SetColorTexture(W.COPPER[1], W.COPPER[2], W.COPPER[3], 0.95)
-        edge:SetSize(78, 78)
-        edge:SetPoint("CENTER")
-        local fill = r:CreateTexture(nil, "BACKGROUND", nil, 1)
-        fill:SetColorTexture(BOX_BG[1], BOX_BG[2], BOX_BG[3], 0.95)
-        fill:SetSize(72, 72)
-        fill:SetPoint("CENTER")
-    else
-        circle(r, "BACKGROUND", 82, W.COPPER, 0.95, 0)
-        circle(r, "BACKGROUND", 76, BOX_BG, 0.95, 1)
+-- One graveyard (Warsong Gulch): a big medallion with the graveyard's name on a plate under it.
+local function buildSingle()
+    local s = CreateFrame("Frame", nil, holder)
+    s:SetSize(110, 128)
+    s:SetPoint("TOP")
+    s.med = medallion(s, 104, true)
+    s.med:SetPoint("TOP", 0, -3)
+    local plate = box(s, 100, 20)
+    plate:SetPoint("TOP", s.med, "BOTTOM", 0, 8)
+    plate:SetFrameLevel(s.med:GetFrameLevel() + 6)
+    if UI.look == "modern" then
+        local line = plate:CreateTexture(nil, "ARTWORK")
+        line:SetColorTexture(UI.COPPER[1], UI.COPPER[2], UI.COPPER[3], 1)
+        line:SetPoint("BOTTOMLEFT", 1, 1)
+        line:SetPoint("BOTTOMRIGHT", -1, 1)
+        line:SetHeight(2)
     end
-    local track = CreateFrame("Frame", nil, r)
-    track:SetAllPoints()
-    track:SetFrameLevel(r:GetFrameLevel() + 2)
-    circle(track, "ARTWORK", 56, { 0, 0, 0 }, 0.65)
-    local cd = CreateFrame("Cooldown", nil, track, "CooldownFrameTemplate")
-    -- The template fills its whole parent; without this the swipe covers the border too.
-    cd:ClearAllPoints()
-    cd:SetSize(56, 56)
-    cd:SetPoint("CENTER")
-    if cd.SetSwipeTexture then cd:SetSwipeTexture(CIRCLE) end
-    if cd.SetDrawEdge then cd:SetDrawEdge(false) end
-    if cd.SetDrawBling then cd:SetDrawBling(false) end
-    if cd.SetHideCountdownNumbers then cd:SetHideCountdownNumbers(true) end
-    cd:SetFrameLevel(track:GetFrameLevel() + 1)
-    local top = CreateFrame("Frame", nil, r)
-    top:SetAllPoints()
-    top:SetFrameLevel(cd:GetFrameLevel() + 2)
-    circle(top, "ARTWORK", 49, BOX_BG, 1)
-    local num = top:CreateFontString(nil, "OVERLAY")
-    font(num, 18, true)
-    num:SetPoint("CENTER", 0, -1)
-    num:SetWidth(44)
-    num:SetJustifyH("CENTER")
-    r.cd, r.num = cd, num
-    function r:Draw(l, late)
-        local waveStart = GetTime() + l - WAVE
-        if not self.start or math.abs(self.start - waveStart) > 0.2 then
-            self.start = waveStart
-            self.cd:SetCooldown(waveStart, WAVE)
+    plate.text = plate:CreateFontString(nil, "OVERLAY")
+    font(plate.text, UI.look == "modern" and 11 or 12, UI.look ~= "blizz")
+    plate.text:SetPoint("CENTER", 0, UI.look == "modern" and 1 or 0)
+    plate.text:SetWordWrap(false)
+    s.plate = plate
+    function s:Draw(g, late)
+        self.med:Draw(g.left, late)
+        local name = UI.look == "modern" and g.name:upper() or g.name
+        if self.plate.name ~= name then
+            self.plate.name = name
+            self.plate.text:SetText(name)
+            self.plate:SetWidth(math.max(70, math.min(190, self.plate.text:GetStringWidth() + 26)))
         end
-        local c = late and RED or W.GOLD
-        if self.cd.SetSwipeColor then self.cd:SetSwipeColor(c[1], c[2], c[3], 1) end
-        self.num:SetText(math.ceil(l))
-        W.Color(self.num, late and RED_TEXT or W.GOLD)
+        UI.Color(self.plate.text, UI.look == "encore" and UI.INK or (UI.look == "blizz" and UI.GOLD or UI.INK))
+        self:SetWidth(math.max(110, self.plate:GetWidth()))
     end
-    return r
+    return s
 end
 
 local MAX_LIST = 10
-local ROW_H = 22
+local ROW_H = 26
+local LIST_W = 236
+local HEAD_H = 80
 
--- The graveyard list: your side's graveyards, the one you'd come back at on top in gold.
+-- Several graveyards: the one you'd come back at as a medallion with its name, the others as rows with a small
+-- medallion of their own.
 local function buildList()
-    local b = box(holder, 210, 30)
+    local b = box(holder, LIST_W, HEAD_H)
     b:SetPoint("TOP")
+    UI.Gem(b, "TOPRIGHT", -1, -1)
+    b.med = medallion(b, 64, true)
+    b.med:SetPoint("TOPLEFT", 8, -8)
     local title = b:CreateFontString(nil, "OVERLAY")
-    font(title, 13, true)
-    title:SetPoint("TOPLEFT", 8, -6)
-    title:SetText("Resurrection")
-    W.Color(title, W.GOLD)
+    if UI.look == "modern" then
+        font(title, 11, true)
+        title:SetText("RESURRECTION")
+        UI.Color(title, UI.COPPER)
+    else
+        UI.TitleFont(title, 13)
+        title:SetText("Resurrection")
+    end
+    title:SetPoint("TOPLEFT", b.med, "TOPRIGHT", 10, -8)
+    b.first = b:CreateFontString(nil, "OVERLAY")
+    font(b.first, 14, UI.look ~= "blizz")
+    b.first:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -4)
+    b.first:SetWidth(LIST_W - 64 - 30)
+    b.first:SetJustifyH("LEFT")
+    b.first:SetWordWrap(false)
+    b.hint = b:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    b.hint:SetPoint("TOPLEFT", b.first, "BOTTOMLEFT", 0, -3)
+    b.hint:SetText("Nearest graveyard")
+    UI.Color(b.hint, UI.DIM)
+    b.sep = b:CreateTexture(nil, "ARTWORK")
+    b.sep:SetPoint("TOPLEFT", 8, -HEAD_H + 4)
+    b.sep:SetPoint("TOPRIGHT", -8, -HEAD_H + 4)
+    b.sep:SetHeight(1)
+    local sc = UI.look == "modern" and { 0.16, 0.14, 0.13 } or UI.COPPER
+    if UI.look == "encore" and UI.Fade then
+        UI.Fade(b.sep, "HORIZONTAL", sc[1], sc[2], sc[3], 0, sc[1], sc[2], sc[3], 0.7)
+        -- Brightest in the middle: two halves fading out to the sides.
+        b.sep:ClearAllPoints()
+        b.sep:SetPoint("TOPLEFT", 8, -HEAD_H + 4)
+        b.sep:SetPoint("TOPRIGHT", b, "TOP", 0, -HEAD_H + 4)
+        b.sep2 = b:CreateTexture(nil, "ARTWORK")
+        b.sep2:SetPoint("TOPLEFT", b.sep, "TOPRIGHT")
+        b.sep2:SetPoint("TOPRIGHT", -8, -HEAD_H + 4)
+        b.sep2:SetHeight(1)
+        UI.Fade(b.sep2, "HORIZONTAL", sc[1], sc[2], sc[3], 0.7, sc[1], sc[2], sc[3], 0)
+    else
+        b.sep:SetColorTexture(sc[1], sc[2], sc[3], UI.look == "modern" and 1 or 0.5)
+    end
     b.rows = {}
-    for i = 1, MAX_LIST do
+    for i = 1, MAX_LIST - 1 do
         local r = CreateFrame("Frame", nil, b)
-        r:SetSize(194, ROW_H)
-        r:SetPoint("TOPLEFT", 8, -24 - (i - 1) * ROW_H)
-        r.mark = r:CreateFontString(nil, "OVERLAY")
-        font(r.mark, 11, false)
-        r.mark:SetPoint("TOPLEFT", 0, -3)
-        r.mark:SetText(">")
+        r:SetSize(LIST_W - 16, ROW_H)
+        r:SetPoint("TOPLEFT", 8, -HEAD_H + 1 - (i - 1) * ROW_H)
+        r.med = medallion(r, 22, false)
+        r.med:SetPoint("LEFT", 2, 0)
         r.name = r:CreateFontString(nil, "OVERLAY")
         font(r.name, 12, false)
-        r.name:SetPoint("TOPLEFT", 12, -3)
-        r.name:SetSize(146, 14)
+        r.name:SetPoint("LEFT", r.med, "RIGHT", 8, 0)
+        r.name:SetWidth(LIST_W - 16 - 22 - 10 - 36)
         r.name:SetJustifyH("LEFT")
         r.name:SetWordWrap(false)
         r.time = r:CreateFontString(nil, "OVERLAY")
-        font(r.time, 13, true)
-        r.time:SetPoint("TOPRIGHT", 0, -2)
-        r.time:SetSize(32, 15)
+        font(r.time, 15, true)
+        r.time:SetPoint("RIGHT", -2, 0)
+        r.time:SetWidth(32)
         r.time:SetJustifyH("RIGHT")
-        r.track = r:CreateTexture(nil, "ARTWORK")
-        r.track:SetColorTexture(0, 0, 0, 0.6)
-        r.track:SetPoint("BOTTOMLEFT", 12, 2)
-        r.track:SetPoint("BOTTOMRIGHT", -36, 2)
-        r.track:SetHeight(3)
-        r.fill = r:CreateTexture(nil, "ARTWORK", nil, 1)
-        r.fill:SetTexture(WHITE)
-        r.fill:SetPoint("TOPLEFT", r.track)
-        r.fill:SetPoint("BOTTOMLEFT", r.track)
         r:Hide()
         b.rows[i] = r
     end
     function b:DrawList(list)
+        local g1 = list[1]
+        local late1 = g1.left and g1.left <= LATE
+        self.med:Draw(g1.left, late1)
+        self.first:SetText(g1.name)
+        UI.Color(self.first, late1 and RED_TEXT or (UI.look == "modern" and UI.INK or UI.GOLD))
         local n = math.min(#list, MAX_LIST)
-        for i = 1, MAX_LIST do
-            local r, g = self.rows[i], list[i]
-            if i <= n then
+        for i = 1, MAX_LIST - 1 do
+            local r, g = self.rows[i], list[i + 1]
+            if g and i + 1 <= n then
                 local l = g.left
                 local late = l and l <= LATE
-                local c = (late and RED_TEXT) or (i == 1 and W.GOLD) or W.INK
-                r.mark:SetShown(i == 1)
-                W.Color(r.mark, W.GOLD)
+                r.med:Draw(l, late)
                 r.name:SetText(g.name)
-                W.Color(r.name, c)
+                UI.Color(r.name, l and UI.INK or UI.DIM)
                 r.time:SetText(l and math.ceil(l) or "?")
-                W.Color(r.time, (late and RED_TEXT) or (l and W.GOLD) or W.DIM)
-                local fc = late and RED or (i == 1 and W.GOLD) or { 0.64, 0.54, 0.32 }
-                r.fill:SetVertexColor(fc[1], fc[2], fc[3], 1)
-                r.fill:SetWidth(math.max(0.01, 146 * (l and (1 - l / WAVE) or 0)))
+                UI.Color(r.time, (late and RED_TEXT) or (l and numColour()) or UI.DIM)
                 r:Show()
             else
                 r:Hide()
             end
         end
-        self:SetHeight(28 + math.max(n, 1) * ROW_H)
+        local more = n > 1
+        self.sep:SetShown(more)
+        if self.sep2 then self.sep2:SetShown(more) end
+        self:SetHeight(HEAD_H + (more and ((n - 1) * ROW_H + 4) or -6))
     end
     return b
 end
 
-local BUILD = { round = function() return buildRing(false) end, square = function() return buildRing(true) end, list = buildList }
+local BUILD = { single = buildSingle, list = buildList }
 
 local function savedPos()
     local t = Q.db.frames.resTimer
@@ -385,13 +527,24 @@ local function makeHolder()
     tag:SetPoint("BOTTOM", holder.mover, "TOP", 0, 3)
     tag:SetText("Drag to move · right-click to lock")
 
-    holder.die = box(holder, 96, 24)
+    -- Red-edged in Encore and Blizzlike; Modern fills it red with white capitals.
+    holder.die = box(holder, 100, 24)
     holder.die:SetPoint("TOP", holder, "BOTTOM", 0, -6)
+    if holder.die.SetBorderColor then holder.die:SetBorderColor(RED, 1) end
     local dt = holder.die:CreateFontString(nil, "OVERLAY")
-    font(dt, 13, true)
+    font(dt, UI.look == "modern" and 12 or 14, true)
     dt:SetPoint("CENTER")
-    dt:SetText("Die now")
-    W.Color(dt, RED)
+    if UI.look == "modern" then
+        local fill = holder.die:CreateTexture(nil, "BACKGROUND", nil, 1)
+        fill:SetPoint("TOPLEFT", 1, -1)
+        fill:SetPoint("BOTTOMRIGHT", -1, 1)
+        fill:SetColorTexture(0.78, 0.15, 0.11, 1)
+        dt:SetText("DIE NOW")
+        UI.Color(dt, { 1, 1, 1 })
+    else
+        dt:SetText("Die now")
+        UI.Color(dt, RED)
+    end
     holder.die:Hide()
 
     holder:SetScript("OnUpdate", function(self, elapsed)
@@ -410,8 +563,8 @@ local previewAt
 
 f = Q.PvPScoped({
     id = "resTimer", tab = "pvp", section = "Battleground timers", name = "Resurrection timer",
-    desc = "Each graveyard's spirit healer brings the dead back every 30 seconds on its own clock. A list of your side's graveyards counts down to each one's next wave, dead or alive, with the one you'd come back at (the nearest) on top. Red in the last 3 seconds with a \"Die now\" box underneath. Clocks are learned at the spirit healer and shared with your battleground group; a graveyard nobody has waited at yet shows \"?\".",
-    defaults = { scale = 100, dieNow = true, onlyDead = false, wsgRing = true, ringBg = "round", locked = false },
+    desc = "Each graveyard's spirit healer brings the dead back every 30 seconds on its own clock. The graveyard you'd come back at (the nearest) shows as a medallion: the resurrection icon lights up clockwise as its wave comes, dead or alive. Your side's other graveyards are listed under it with their own countdown. Red in the last 3 seconds with a \"Die now\" box underneath. Clocks are learned at the spirit healer and shared with your battleground group; a graveyard nobody has waited at yet stays dark and shows \"?\". Follows the Look setting (Encore, Modern or Blizzlike).",
+    defaults = { scale = 100, dieNow = true, onlyDead = false, wsgRing = true, locked = false },
     detect = { { addon = "HighGround" } },
     options = {
         { kind = "group", text = "Look" },
@@ -419,8 +572,7 @@ f = Q.PvPScoped({
         { kind = "check", key = "dieNow", name = "\"Die now\" box in the last 3 seconds" },
         { kind = "check", key = "onlyDead", name = "Show only while I'm dead" },
         { kind = "group", text = "Warsong Gulch" },
-        { kind = "check", key = "wsgRing", name = "Round timer instead of the list" },
-        { kind = "choice", key = "ringBg", name = "Timer background", choices = { { "round", "Round" }, { "square", "Square" } } },
+        { kind = "check", key = "wsgRing", name = "Medallion only, without the list" },
         { kind = "group", text = "Position" },
         { kind = "check", key = "locked", name = "Lock position" },
         { kind = "button", name = "Preview", always = true, onClick = function(self) self:Preview(not self.previewing) end },
@@ -462,12 +614,12 @@ function f:Draw()
     end
 
     local first = list[1]
-    local ring = kind == "WSG" and self:Get("wsgRing")
+    local single = kind == "WSG" and self:Get("wsgRing")
     local s
-    if ring then
+    if single then
         if not first.left then holder:Hide() return end
-        s = show(self:Get("ringBg") == "square" and "square" or "round")
-        s:Draw(first.left, first.left <= LATE)
+        s = show("single")
+        s:Draw(first, first.left <= LATE)
     else
         s = show("list")
         s:DrawList(list)

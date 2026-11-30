@@ -15,6 +15,7 @@
 - Encore-PvP enemy bars: clicking a bar targets (left) or focuses (right) again. The buttons only listened for the mouse release while the game acts on the press by default, and while the bars were unlocked a drag cover lay over them; the drag handle now sits above the bars.
 - Encore-PvP enemy bars: players stay on the list while the scoreboard loads or is filtered to one side, names with a surname or realm match the nameplates, and health that the game hides from addons no longer stops the bars updating.
 - Encore-PvP: battlegrounds are also recognised by name, for clients that use other instance IDs.
+- Encore-PvP resurrection timer: new look. The graveyard you'd come back at is a medallion: the resurrection spell icon in a bevelled ring, lighting up clockwise as its wave comes, with the countdown on it and the graveyard's name on a plate underneath. In Arathi Basin and Alterac Valley your side's other graveyards are listed under it, each with a small medallion of its own; a graveyard nobody has timed yet stays dark with "?". In the last 3 seconds the ring turns red and glows. It follows the Look setting (Encore, Modern or Blizzlike). The round or square background choice is gone.
 
 ## 0.2.9.1
 
