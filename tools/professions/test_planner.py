@@ -145,6 +145,11 @@ def ui_check():
     load = lua.eval("function(src, name, ...) return assert(loadstring(src, name))(...) end")
     kit = open(os.path.join(ROOT, "EncoreEssentials", "UI", "Kit.lua"), encoding="utf-8").read()
     load(kit, "Kit.lua", "EncoreEssentials", lua.eval("{ Encore = EncoreEssentials }"))
+    # remember every kit table, so the route list can be read back
+    lua.execute("""TABLES = {}
+        local UI = EncoreEssentials.UI
+        local make = UI.Table
+        UI.Table = function(...) local t = make(...); TABLES[#TABLES + 1] = t; return t end""")
     ns = lua.eval("{}")
     for f in ("Data/Recipes.lua", "Data/World.lua", "Data/Selling.lua", "Core.lua", "Prices.lua", "Planner.lua",
               "RecipeList.lua", "Shopping.lua", "Gather.lua", "Selling.lua", "Panel.lua"):
@@ -170,8 +175,44 @@ def ui_check():
             except Exception as e:  # noqa: BLE001
                 errors += 1
                 print("UI error for", prof, tab, e)
+    errors += progress_check(lua, ns)
     errors += selling_check(lua, ns)
     return errors
+
+
+def progress_check(lua, ns):
+    """Alchemy planned at 23, then levelled to 60: the step in progress stays on the list and the steps done
+    sit in a folded Completed group that opens on click."""
+    out = lua.eval("""function(P, ns)
+        TRADE = {}
+        local o = {}
+        local function show(skill)
+            PROF = { professionName = "Alchemy", skillLevel = skill, maxSkillLevel = 75, skillModifier = 0 }
+            P:DB().tab = "level"
+            P:Refresh()
+        end
+        P:Char().routes.Alchemy = nil
+        P:DB().doneOpen = nil
+        show(23)
+        local t
+        for _, x in ipairs(TABLES) do if x.list and x.list[1] and x.list[1].kind then t = x end end
+        local first = t.list[1]
+        o.at23 = (first.kind == "craft" and first.from == 23) and #(t.top or {}) == 0
+        show(60)
+        o.top60 = #t.top
+        o.head = t.top[1] and t.top[1].kind == "done" and t.top[1].count or 0
+        o.nowFrom = t.list[1] and (t.list[1].from or t.list[1].at) or -1
+        P:DB().doneOpen = true
+        P:Refresh()
+        o.open60 = #t.top
+        return o
+    end""")(ns.P, ns)
+    print("Route progress, Alchemy: plan at 23 starts at 23: %s; at 60 Completed group of %d (%d rows folded, %d open), "
+          "list starts at %d" % (out.at23, out.head, out.top60, out.open60, out.nowFrom))
+    ok = out.at23 and out.head > 0 and out.top60 == 1 and out.open60 == out.head + 1 and 23 <= out.nowFrom <= 60
+    if not ok:
+        print("  route progress check failed")
+    return 0 if ok else 1
 
 
 def selling_check(lua, ns):

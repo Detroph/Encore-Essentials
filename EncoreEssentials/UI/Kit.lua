@@ -674,6 +674,8 @@ end
 -- cols = { { key, head, w, right, icon }, ... }. t:SetRows(rows, text(row, key) -> text [, colour [, icon texture]],
 -- value(row, key) -> sort value). A column with icon = true shows the icon text() gives before its text.
 -- opts.sort = { key, desc } (kept and changed in place), opts.rowHeight, opts.onRowClick(row, button).
+-- t:SetRows(rows, text, value, top): top is an optional list shown first, in its own order, whatever the sort
+-- (a folding "Completed" group, for example).
 function UI.Table(parent, cols, opts)
     opts = opts or {}
     local t = CreateFrame("Frame", nil, parent)
@@ -757,8 +759,8 @@ function UI.Table(parent, cols, opts)
         return r
     end
 
-    function t:SetRows(list, text, value)
-        self.list, self.text, self.value = list, text, value
+    function t:SetRows(list, text, value, top)
+        self.list, self.text, self.value, self.top = list, text, value, top
         self:Refresh()
     end
 
@@ -779,6 +781,12 @@ function UI.Table(parent, cols, opts)
             if desc then return x > y end
             return x < y
         end)
+        if self.top and #self.top > 0 then
+            local all = {}
+            for _, e in ipairs(self.top) do all[#all + 1] = e end
+            for _, e in ipairs(list) do all[#all + 1] = e end
+            list = all
+        end
         for _, b in ipairs(heads) do
             local sorted = b.col.key == key
             b.text:SetText(b.col.head .. (sorted and (desc and " v" or " ^") or ""))
