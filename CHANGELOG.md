@@ -1,6 +1,6 @@
 # Encore Essentials
 
-## Next (not released yet)
+## 0.2.9.2-beta
 
 - Encore-DB is laid out like AtlasLoot. The tabs are Dungeons & Raids, Crafting, Factions, PvP, Collections and Wishlist. Open World is gone as a tab: World Epics and World Rares are in Collections under World drops, by required level. A window saved on the old Open World tab opens there.
 - Encore-DB Dungeons & Raids: one list of dungeons by level instead of three level bands. In each dungeon the bosses come first in kill order, then rare spawns, then trash.
@@ -20,6 +20,7 @@
   - Cast bars: each graveyard is a bar that fills up toward its wave, with a spark at the edge and a tick every 10 seconds. Yours is the big bar.
   - Dial: thirty marks around a dark dial, one per second, going out as the wave comes. The other graveyards get a six-step bar.
   The round or square background choice is gone, and "Round timer instead of the list" in Warsong Gulch is now "Just the timer, without the panel".
+- Encore-QoL action bars: bars shown on mouseover (and custom rules with mouse over) get an "Alpha when not moused over" slider. It defaults to 0, hidden as before; hide-anyway rules still hide fully.
 - Encore-Stonks: fixed "script ran too long" about 20 seconds after login with a lot of price data. The login check of every item's saved summary now runs a few milliseconds per frame instead of all at once.
 
 ## 0.2.9.1
