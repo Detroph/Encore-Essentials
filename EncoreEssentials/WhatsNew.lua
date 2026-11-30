@@ -12,6 +12,10 @@ local NOTES = {
         "Encore-DB Collections: item sets by tier or source, then by class, with each piece's source, what you already have and the set bonuses. PvP sets are in Collections and the PvP tab.",
         "Encore-DB: one dungeon list by level, rare spawns below the bosses, and factions grouped into Classic, New in WoW Forever and Steamwheedle Cartel.",
         "Encore-PvP enemy bars: every enemy player in a fixed order (class, then name) in every battleground except Alterac Valley, and clicking a bar targets or focuses again.",
+        "Encore-PvP resurrection timer: three new styles, Medallion, Cast bars and Dial, under Look > Style.",
+        "New Look setting for every Encore window: Encore (default), Modern or Blizzlike (/encore look).",
+        "Encore-QoL: mouseover action bars can rest at a chosen transparency instead of hiding fully.",
+        "Encore-Stonks: fixed \"script ran too long\" shortly after login with a lot of price data.",
     } },
     { version = "0.2.9.1", lines = {
         "Encore-Stonks: the 3, 7 and 14-day averages are now the plain average of the daily lows over the last 3, 7 and 14 days.",
