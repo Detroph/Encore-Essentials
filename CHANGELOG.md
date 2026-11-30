@@ -1,5 +1,16 @@
 # Encore Essentials
 
+## 0.2.9
+
+Full release of everything in the 0.2.9.1 and 0.2.9.2 betas below. In short:
+
+- New Look setting for every Encore window: Encore (default), Modern or Blizzlike.
+- Encore-DB is laid out like AtlasLoot, with item sets by tier, then class, in Collections.
+- Encore-PvP: enemy bars list every enemy in a fixed order and clicks target or focus again; three new resurrection timer styles.
+- Encore-QoL: mouseover action bars can rest at a chosen transparency.
+- Encore-Stonks: plain 3, 7 and 14-day averages, an easier graph panel, and no more "script ran too long" after login.
+- The Encore window has an Options button; Shift-right-click on the minimap button opens the options.
+
 ## 0.2.9.2-beta
 
 - Encore-DB is laid out like AtlasLoot. The tabs are Dungeons & Raids, Crafting, Factions, PvP, Collections and Wishlist. Open World is gone as a tab: World Epics and World Rares are in Collections under World drops, by required level. A window saved on the old Open World tab opens there.
