@@ -1,10 +1,10 @@
--- Encore-QoL: enemy bars. Every enemy player in the battleground as a bar, sorted by kill priority. Left-click
--- targets, right-click focuses, also in combat. No panel behind the bars; enemies further than nameplate range
--- fade. Health shows in every battleground except Alterac Valley (too many players to keep it right).
+-- Encore-QoL: enemy bars. Every enemy player in the battleground as a bar, in a fixed order (class, then name),
+-- in every battleground except Alterac Valley (Det: a static list of all enemies; AV has too many players).
+-- Left-click targets, right-click focuses, also in combat. The best kill target (healers, the flag carrier, low
+-- health, in range) glows. No panel behind the bars; enemies further than nameplate range fade.
 --
--- The rows are secure buttons with /targetexact and /focus macros. Those can only be set up out of combat, so in
--- combat the order holds; health, range and the glow on the best target still update. Idea from HighGround (MIT);
--- no HighGround code is used.
+-- The rows are secure buttons with /targetexact and /focus macros. Those can only be set up out of combat, so a
+-- player who joins mid-fight gets a row once combat ends. Idea from HighGround (MIT); no HighGround code is used.
 local _, ns = ...
 local Q = _G.EncoreQoL -- Encore-PvP plugs its features into Encore-QoL (same window, same saved settings)
 local W = Q.W
@@ -45,8 +45,23 @@ end
 ---------------------------------------------------------------------------
 -- Who's out there
 ---------------------------------------------------------------------------
-local enemies = {}   -- name -> { name, class, spec, hp, hpAt, nearAt, dead }
-local flagCarrier    -- enemy name carrying our flag (Warsong Gulch)
+local enemies = {}   -- key -> { name, target, class, spec, hp, hpAt, nearAt, dead }
+local flagCarrier    -- key of the enemy carrying our flag (Warsong Gulch)
+
+-- One key per player however the game writes the name: "First Last", "First Last-Realm" or "First" with the
+-- surname apart (UnitName on Forever). Realms are dropped: Forever names are unique per region.
+local function keyOf(name)
+    if type(name) ~= "string" or name == "" then return nil end
+    if _G.issecretvalue and _G.issecretvalue(name) then return nil end
+    return (name:gsub("%-[^%-]*$", "")):lower()
+end
+
+local function enemyFor(name)
+    local k = keyOf(name)
+    return k and enemies[k], k
+end
+
+local CLASS_ORDER = { WARRIOR = 1, PALADIN = 2, HUNTER = 3, ROGUE = 4, PRIEST = 5, SHAMAN = 6, MAGE = 7, WARLOCK = 8, DRUID = 9, DEATHKNIGHT = 10, MONK = 11, DEMONHUNTER = 12, EVOKER = 13 }
 
 local function myFactionIndex()
     -- Score tables use 0 for Horde and 1 for Alliance.
@@ -72,56 +87,98 @@ local function scoreRow(i)
     return v[1], v[6], token, type(spec) == "string" and spec or nil
 end
 
-local function readScores()
-    if not GetNumBattlefieldScores then return end
-    local mine = myFactionIndex()
-    local seen = {}
-    for i = 1, GetNumBattlefieldScores() do
-        local name, faction, token, spec = scoreRow(i)
-        if name and faction ~= nil and faction ~= mine then
-            name = Ambiguate(name, "none")
-            seen[name] = true
-            local e = enemies[name]
-            if not e then e = { name = name }; enemies[name] = e end
-            e.class = token or e.class
-            if spec and spec ~= "" then e.spec = spec end
-        end
-    end
-    for name in pairs(enemies) do if not seen[name] then enemies[name] = nil end end
+local function addEnemy(name)
+    local e, k = enemyFor(name)
+    if not k then return nil end
+    if not e then e = { name = (name:gsub("%-[^%-]*$", "")), target = name }; enemies[k] = e end
+    return e
 end
 
-local function unitName(unit)
-    local n = Q.FullName(unit)
-    return n and Ambiguate(n, "none")
+-- The scoreboard lists everyone. A player stays on the list until the scoreboard has been read in full without
+-- them (a short or empty read, e.g. while it loads or the board is filtered to one side, removes nobody).
+local function readScores()
+    if not GetNumBattlefieldScores then return end
+    if SetBattlefieldScoreFaction and not (WorldStateScoreFrame and WorldStateScoreFrame:IsShown()) and not (PVPMatchScoreboard and PVPMatchScoreboard:IsShown()) then
+        SetBattlefieldScoreFaction(nil) -- both sides, unless the player is looking at a filtered board
+    end
+    local mine = myFactionIndex()
+    local seen, total, mineCount = {}, GetNumBattlefieldScores(), 0
+    for i = 1, total do
+        local name, faction, token, spec = scoreRow(i)
+        if type(name) == "string" and not (_G.issecretvalue and _G.issecretvalue(name)) and faction ~= nil then
+            if faction == mine then
+                mineCount = mineCount + 1
+            else
+                local short = Ambiguate(name, "none")
+                local e = addEnemy(short)
+                if e then
+                    seen[keyOf(short)] = true
+                    e.target = short
+                    e.class = token or e.class
+                    if spec and spec ~= "" then e.spec = spec end
+                end
+            end
+        end
+    end
+    if mineCount > 0 and total - mineCount > 0 then
+        for k in pairs(enemies) do if not seen[k] then enemies[k] = nil end end
+    end
+end
+
+-- The enemy behind a unit, found by "First Last" or by the first name alone (UnitName's second value is the
+-- surname on Forever, a realm elsewhere).
+local function unitEnemy(unit)
+    local name, second = UnitName(unit)
+    if type(name) ~= "string" or (_G.issecretvalue and _G.issecretvalue(name)) then return nil end
+    if type(second) == "string" and second ~= "" and not (_G.issecretvalue and _G.issecretvalue(second)) then
+        local e = enemyFor(name .. " " .. second) or enemyFor(name .. "-" .. second)
+        if e then return e end
+        if RegionalUniqueNamesEnabled and RegionalUniqueNamesEnabled() then return addEnemy(name .. " " .. second) end
+    end
+    return enemyFor(name) or addEnemy(name)
+end
+
+local function num(v)
+    if v == nil or (_G.issecretvalue and _G.issecretvalue(v)) then return nil end
+    return tonumber(v)
 end
 
 local function readUnit(unit, near)
     if not UnitExists(unit) or not UnitIsPlayer(unit) or not UnitIsEnemy("player", unit) then return end
-    local e = enemies[unitName(unit)]
+    local e = unitEnemy(unit)
     if not e then return end
     local now = GetTime()
-    local max = UnitHealthMax(unit)
-    e.dead = UnitIsDeadOrGhost(unit)
-    if max and max > 0 then
-        local cur = e.dead and 0 or UnitHealth(unit)
+    local dead = UnitIsDeadOrGhost(unit)
+    if not (_G.issecretvalue and _G.issecretvalue(dead)) then e.dead = dead and true or false end
+    local max, cur = num(UnitHealthMax(unit)), num(UnitHealth(unit))
+    if max and max > 0 and cur then
+        if e.dead then cur = 0 end
         e.hp = math.floor(cur / max * 100 + 0.5)
         e.hpCur, e.hpMax, e.hpAt = cur, max, now
     end
     local ptype, ptoken = UnitPowerType(unit)
-    local pmax = UnitPowerMax(unit, ptype)
-    if pmax and pmax > 0 then e.pp = e.dead and 0 or UnitPower(unit, ptype) / pmax; e.ptoken = ptoken end
+    local pmax, pcur = num(UnitPowerMax(unit, ptype)), num(UnitPower(unit, ptype))
+    if pmax and pmax > 0 and pcur then e.pp = e.dead and 0 or pcur / pmax; e.ptoken = ptoken end
     if near then e.nearAt = now end
-    if not e.class then e.class = select(2, UnitClass(unit)) end
+    if not e.class then
+        local _, token = UnitClass(unit)
+        if type(token) == "string" and not (_G.issecretvalue and _G.issecretvalue(token)) then e.class = token end
+    end
+end
+
+local function safeRead(unit, near)
+    local ok, err = pcall(readUnit, unit, near)
+    if not ok and Q.debug then geterrorhandler()(err) end
 end
 
 local function scanUnits()
     if C_NamePlate and C_NamePlate.GetNamePlates then
         for _, plate in ipairs(C_NamePlate.GetNamePlates() or {}) do
             local unit = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
-            if unit then readUnit(unit, true) end
+            if unit then safeRead(unit, true) end
         end
     end
-    for _, unit in ipairs({ "target", "focus", "mouseover" }) do readUnit(unit, false) end
+    for _, unit in ipairs({ "target", "focus", "mouseover" }) do safeRead(unit, false) end
 end
 
 local function onFlagMessage(_, msg)
@@ -129,14 +186,14 @@ local function onFlagMessage(_, msg)
     if type(msg) ~= "string" then return end
     local who = msg:match("[Ff]lag was picked up by (.+)!")
     if who then
-        who = Ambiguate(who, "none")
-        if enemies[who] then flagCarrier = who end
+        local e, k = enemyFor(Ambiguate(who, "none"))
+        if e then flagCarrier = k end
         return
     end
     if msg:find("dropped", 1, true) or msg:find("captured", 1, true) or msg:find("returned", 1, true) then
         -- Only clear when it's our flag's carrier that is named or the message names no one.
         local named = msg:match("by (.+)!")
-        if not named or (flagCarrier and Ambiguate(named, "none") == flagCarrier) then flagCarrier = nil end
+        if not named or (flagCarrier and keyOf(Ambiguate(named, "none")) == flagCarrier) then flagCarrier = nil end
     end
 end
 
@@ -150,7 +207,7 @@ local function priority(e, kind, now)
     elseif not e.spec and CAN_HEAL[e.class or ""] then
         s = s + 20; why[#why + 1] = "+20 can heal"
     end
-    if e.name == flagCarrier then s = s + 60; why[#why + 1] = "+60 carries the flag" end
+    if flagCarrier and keyOf(e.name) == flagCarrier then s = s + 60; why[#why + 1] = "+60 carries the flag" end
     if kind ~= "AV" and e.hp and e.hpAt and now - e.hpAt < 10 and e.hp < 50 and not e.dead then
         local p = math.floor((50 - e.hp) * 0.9 + 0.5)
         s = s + p; why[#why + 1] = ("+%d at %d%% health"):format(p, e.hp)
@@ -221,7 +278,9 @@ end
 
 local function makeRow(i)
     local b = CreateFrame("Button", "EncoreQoLEnemy" .. i, holder, "SecureActionButtonTemplate")
-    b:RegisterForClicks("AnyUp")
+    -- Both: the secure template acts on the press or the release, as the "cast on key down" setting says.
+    b:RegisterForClicks("AnyUp", "AnyDown")
+    b:SetAttribute("useOnKeyDown", false) -- act on the release only, so one click is one action
     b:Hide()
     local v = CreateFrame("Frame", nil, b)
     v:SetAllPoints()
@@ -367,10 +426,11 @@ local function bindRows(list, previewing)
                 b:SetAttribute("type1", nil)
                 b:SetAttribute("type2", nil)
             else
+                local target = e.target or e.name
                 b:SetAttribute("type1", "macro")
-                b:SetAttribute("macrotext1", "/targetexact " .. e.name)
+                b:SetAttribute("macrotext1", "/targetexact " .. target)
                 b:SetAttribute("type2", "macro")
-                b:SetAttribute("macrotext2", "/focus " .. e.name)
+                b:SetAttribute("macrotext2", "/focus " .. target)
             end
         end
     end
@@ -389,7 +449,7 @@ local function paint(b, e, rank, kind, now, cfg, best)
     W.Color(b.rank, W.GOLD)
     b.inRank:SetText(rank)
     local mark = ""
-    if e.name == flagCarrier then mark = FLAG_ICON:format(UnitFactionGroup("player") == "Horde" and "Horde" or "Alliance") end
+    if flagCarrier and keyOf(e.name) == flagCarrier then mark = FLAG_ICON:format(UnitFactionGroup("player") == "Horde" and "Horde" or "Alliance") end
     if (e.spec and HEALER_SPECS[e.spec]) then mark = mark .. "|cff40ff40+|r " end
     b.name:SetText(mark .. e.name)
     b.name:SetTextColor(1, 1, 1)
@@ -425,7 +485,7 @@ end
 
 local function config()
     return {
-        style = f:Live("style"), max = tonumber(f:Live("maxShown")) or 15,
+        style = f:Live("style"), max = MAX_ROWS, -- every enemy (Det: show all players)
         height = tonumber(f:Live("height")) or 20, width = tonumber(f:Live("width")) or 210, font = tonumber(f:Live("font")) or 12,
         icon = f:Live("icon") and true or false, split = f:Live("split") and true or false, perRow = tonumber(f:Live("perRow")) or 2,
         hpText = f:Live("hpText") or "pct",
@@ -433,15 +493,29 @@ local function config()
     }
 end
 
-local function ranked(now, kind)
+-- Fixed order: class, then name. Rows don't move as health or range change.
+local function byClass(a, b)
+    local ca, cb = CLASS_ORDER[a.class or ""] or 99, CLASS_ORDER[b.class or ""] or 99
+    if ca ~= cb then return ca < cb end
+    return a.name < b.name
+end
+
+local function ordered()
     local list = {}
     for _, e in pairs(enemies) do list[#list + 1] = e end
-    for _, e in ipairs(list) do e.score = priority(e, kind, now) end
-    table.sort(list, function(a, b)
-        if a.score ~= b.score then return a.score > b.score end
-        return a.name < b.name
-    end)
+    table.sort(list, byClass)
     return list
+end
+
+local function bestIndex(list, kind, now)
+    local best, bestScore
+    for i, e in ipairs(list) do
+        if not e.dead then
+            local s = priority(e, kind, now)
+            if s > 0 and (not bestScore or s > bestScore) then best, bestScore = i, s end
+        end
+    end
+    return best
 end
 
 local function update()
@@ -449,52 +523,52 @@ local function update()
     local now = GetTime()
     local live = f.active and inBattleground()
     local previewing = not live and f.previewing
-    if not live and not previewing then
+    local kind = BG.kind or (previewing and (f:Saved().editBG or "WSG")) or "other"
+    if (not live and not previewing) or (live and kind == "AV") then
         if not InCombatLockdown() then holder:Hide() end
         return
     end
-    local kind = BG.kind or (previewing and (f:Saved().editBG or "WSG")) or "other"
     local cfg = config()
     local list
     if live then
         f.fadeKnown = not (C_CVar and C_CVar.GetCVarBool and C_CVar.GetCVarBool("nameplateShowEnemies") == false)
-        list = ranked(now, kind)
+        list = ordered()
     else
         f.fadeKnown = true
-        list = sampleList(math.min(cfg.max, 20), now)
-        for _, e in ipairs(list) do e.score = priority(e, kind, now) end
-        table.sort(list, function(a, b) return a.score > b.score end)
+        list = sampleList(previewing and kind == "AV" and 10 or (kind == "WSG" and 10 or 15), now)
+        table.sort(list, byClass)
     end
-    local count = math.min(#list, cfg.max, MAX_ROWS)
+    local count = math.min(#list, MAX_ROWS)
 
     if not InCombatLockdown() then
-        -- Out of combat: rows follow the priority order.
         local key = table.concat({ count, cfg.style, cfg.height, cfg.width, cfg.font, tostring(cfg.icon), tostring(cfg.split), cfg.perRow, tostring(cfg.power), cfg.powerH, cfg.hpText }, ":")
         if key ~= layoutKey then
             layoutKey = key
             arrange(count, cfg)
         end
         bindRows(list, previewing)
-        for i = 1, count do paint(rows[i], list[i], i, kind, now, cfg, false) end
+        local best = bestIndex(list, kind, now)
+        for i = 1, count do paint(rows[i], list[i], i, kind, now, cfg, i == best) end
         holder.mover:SetShown(not f:Get("locked"))
         holder:Show()
     else
-        -- In combat: the rows keep their enemy; the best one glows.
-        local best, bestScore
+        -- In combat the rows keep their enemy (secure buttons); health, range and the glow still update.
+        local shown = {}
         for i = 1, count do
             local b = rows[i]
-            local e = b and b.who and (enemies[b.who] or (b.enemy and b.enemy.sample and b.enemy))
-            if e then
+            local e = b and b.who and b:IsShown() and (enemyFor(b.who) or (b.enemy and b.enemy.sample and b.enemy))
+            shown[i] = e or false
+        end
+        local best, bestScore
+        for i, e in ipairs(shown) do
+            if e and not e.dead then
                 local s = priority(e, kind, now)
-                if not bestScore or s > bestScore then best, bestScore = i, s end
+                if s > 0 and (not bestScore or s > bestScore) then best, bestScore = i, s end
             end
         end
-        for i = 1, count do
-            local b = rows[i]
-            local e = b and b.who and (enemies[b.who] or b.enemy)
-            if e and b:IsShown() then paint(b, e, i, kind, now, cfg, i == best and best ~= 1) end
+        for i, e in ipairs(shown) do
+            if e then paint(rows[i], e, i, kind, now, cfg, i == best) end
         end
-        holder.mover:Hide()
     end
 end
 
@@ -505,20 +579,22 @@ local function makeHolder()
     holder:SetClampedToScreen(true)
     holder:SetMovable(true)
     holder:Hide()
-    -- While unlocked a cover lies over the rows: drag it to move the bars (out of combat).
+    -- While unlocked a handle sits above the bars: drag it to move them (out of combat). It doesn't cover the
+    -- rows, so they stay clickable.
     local m = CreateFrame("Frame", nil, holder)
-    m:SetPoint("TOPLEFT", -4, 4)
-    m:SetPoint("BOTTOMRIGHT", 4, -4)
+    m:SetPoint("BOTTOMLEFT", holder, "TOPLEFT", 0, 2)
+    m:SetPoint("BOTTOMRIGHT", holder, "TOPRIGHT", 0, 2)
+    m:SetHeight(18)
     m:SetFrameLevel(holder:GetFrameLevel() + 30)
     m:EnableMouse(true)
     m:RegisterForDrag("LeftButton")
     local shade = m:CreateTexture(nil, "BACKGROUND")
     shade:SetAllPoints()
-    shade:SetColorTexture(1, 0.82, 0, 0.06)
+    shade:SetColorTexture(0, 0, 0, 0.55)
     W.Border(m, W.GOLD, 0.9, "OVERLAY")
     local tag = m:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    tag:SetPoint("BOTTOM", m, "TOP", 0, 3)
-    tag:SetText("Drag to move · lock it in Encore-QoL options")
+    tag:SetPoint("CENTER")
+    tag:SetText("Drag to move · lock in options")
     m:SetScript("OnDragStart", function() if not InCombatLockdown() then holder:StartMoving() end end)
     m:SetScript("OnDragStop", function()
         holder:StopMovingOrSizing()
@@ -535,13 +611,12 @@ end
 ---------------------------------------------------------------------------
 f = Q.PvPScoped({
     id = "enemyBars", tab = "pvp", section = "Enemies", name = "Enemy bars",
-    desc = "Every enemy as a class-coloured bar, best kill first: healers, the flag carrier and low health go up, enemies in range a little. Left-click targets, right-click focuses, also in combat (the order then holds and the new best target glows). Enemies out of nameplate range fade; health shows everywhere except Alterac Valley.",
+    desc = "Every enemy player as a class-coloured bar in a fixed order (class, then name), in every battleground except Alterac Valley. Left-click targets, right-click focuses, also in combat. The best kill target glows: healers, the flag carrier, low health and enemies in range count. Enemies out of nameplate range fade.",
     defaults = { style = "class", maxShown = 15, height = 20, width = 210, font = 12, icon = true, split = false, perRow = 2, power = true, powerH = 4, hpText = "pct", locked = false },
     detect = { { addon = "HighGround" } },
     options = {
         { kind = "group", text = "Look" },
         { kind = "choice", key = "style", name = "Style", choices = { { "class", "Class bars" }, { "five", "Columns of five" } } },
-        { kind = "slider", key = "maxShown", name = "Show at most", min = 5, max = 40, step = 1, fmt = function(v) return v .. " enemies" end },
         { kind = "slider", key = "height", name = "Bar height", min = 10, max = 32, step = 1, fmt = function(v) return v .. " px" end },
         { kind = "slider", key = "width", name = "Bar width", min = 80, max = 280, step = 5, fmt = function(v) return v .. " px" end },
         { kind = "slider", key = "font", name = "Font size", min = 8, max = 18, step = 1, fmt = function(v) return v .. " pt" end },
@@ -557,9 +632,9 @@ f = Q.PvPScoped({
         { kind = "check", key = "locked", name = "Lock position" },
         { kind = "button", name = "Preview", always = true, onClick = function(self) self:Preview(not self.previewing) end },
         { kind = "button", name = "Reset position", always = true, onClick = function() savedPos().point = nil if holder and not InCombatLockdown() then placeHolder() end end },
-        { kind = "note", text = "Unlocked, drag the bars to move them (out of combat). Right-click on a bar is focus, so lock them here." },
+        { kind = "note", text = "Unlocked, drag the handle above the bars to move them (out of combat)." },
     },
-}, { "style", "maxShown", "height", "width", "font", "icon", "split", "perRow", "power", "powerH", "hpText" })
+}, { "style", "height", "width", "font", "icon", "split", "perRow", "power", "powerH", "hpText" })
 
 function f:Preview(on)
     if InCombatLockdown() then Q:Print("Enemy bars: preview after combat.") return end
@@ -620,4 +695,4 @@ end
 Q:Feature(f)
 
 -- For tests.
-Q.EnemyData = { enemies = enemies, readScores = readScores, priority = priority, onFlag = onFlagMessage, flag = function() return flagCarrier end }
+Q.EnemyData = { enemies = enemies, readScores = readScores, priority = priority, onFlag = onFlagMessage, flag = function() return flagCarrier end, ordered = ordered, keyOf = keyOf }

@@ -23,6 +23,16 @@ BG.CAP_TIME = { AB = 60, AV = 240 }
 -- instanceID -> battleground
 local INSTANCES = { [529] = "AB", [30] = "AV", [489] = "WSG", [2107] = "AB", [2245] = "AV" }
 
+-- Fallback when a client uses another instance ID: the battleground's name (English, German, French, Spanish).
+local NAMES = { { "AV", { "alterac" } }, { "AB", { "arathi" } }, { "WSG", { "warsong", "kriegshymnen", "chanteguerre", "grito de guerra" } } }
+function BG.KindByName(name)
+    if type(name) ~= "string" then return nil end
+    local low = name:lower()
+    for _, e in ipairs(NAMES) do
+        for _, word in ipairs(e[2]) do if low:find(word, 1, true) then return e[1] end end
+    end
+end
+
 local AB_NODES = { "Stables", "Farm", "Blacksmith", "Lumber Mill", "Gold Mine" }
 BG.AB_NODES = AB_NODES
 
@@ -501,8 +511,8 @@ local handles = {}
 local ticker
 
 local function zoneCheck()
-    local _, kind, _, _, _, _, _, instanceID = GetInstanceInfo()
-    local bg = kind == "pvp" and INSTANCES[instanceID] or nil
+    local name, kind, _, _, _, _, _, instanceID = GetInstanceInfo()
+    local bg = kind == "pvp" and (INSTANCES[instanceID] or BG.KindByName(name)) or nil
     if bg ~= BG.kind then
         BG.kind = bg
         resetNodes(bg)
