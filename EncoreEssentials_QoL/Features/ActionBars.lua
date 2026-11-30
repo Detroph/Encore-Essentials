@@ -103,10 +103,18 @@ local function wantedAlpha(f, frame)
     elseif not shown and f.lingerUntil and GetTime() < f.lingerUntil then
         shown = true
     end
+    local hidden = false
     for _, key in ipairs({ "fishing", "mounted", "taxi", "vehicle" }) do
-        if f:Get("hide_" .. key) and CONDITIONS[key]() then shown = false break end
+        if f:Get("hide_" .. key) and CONDITIONS[key]() then hidden = true break end
     end
-    if not shown then return 0 end
+    if hidden then return 0 end
+    if not shown then
+        -- Mouseover bars rest at their own alpha instead of vanishing (0 = fully hidden).
+        if mode == "mouseover" or mode == "custom" and f:Get("show_mouse") then
+            return (f:Get("alphaRest") or 0) / 100
+        end
+        return 0
+    end
     return (inCombat and f:Get("alphaIn") or f:Get("alphaOut")) / 100
 end
 
@@ -149,7 +157,7 @@ for _, bar in ipairs(BARS) do
         name = bar.name .. (bar.note and (" (" .. bar.note .. ")") or ""),
         desc = "When this bar shows, and how see-through it is in and out of combat.",
         defaults = {
-            mode = "mouseover", alphaIn = 100, alphaOut = 100, fade = 0.2, linger = 0.5,
+            mode = "mouseover", alphaIn = 100, alphaOut = 100, alphaRest = 0, fade = 0.2, linger = 0.5,
             show_mouse = true, show_combat = true, hide_fishing = false, hide_mounted = false, hide_taxi = true, hide_vehicle = true,
         },
         options = {
@@ -171,6 +179,9 @@ for _, bar in ipairs(BARS) do
             { kind = "group", text = "See-through and fade" },
             { kind = "slider", key = "alphaIn", name = "Alpha in combat", min = 0, max = 100, step = 5, fmt = function(v) return v .. "%" end },
             { kind = "slider", key = "alphaOut", name = "Alpha out of combat", min = 0, max = 100, step = 5, fmt = function(v) return v .. "%" end },
+            { kind = "group", text = "When the mouse is not over the bar", when = function(f) local m = f:Get("mode") return m == "mouseover" or m == "custom" and f:Get("show_mouse") end },
+            { kind = "slider", key = "alphaRest", name = "Alpha when not moused over", min = 0, max = 100, step = 5, fmt = function(v) return v == 0 and "Hidden" or v .. "%" end },
+            { kind = "group", text = "Fade" },
             { kind = "slider", key = "fade", name = "Fade time", min = 0, max = 2, step = 0.1, fmt = function(v) return ("%.1f s"):format(v) end },
             { kind = "slider", key = "linger", name = "Stays after the mouse leaves", min = 0, max = 5, step = 0.5, fmt = function(v) return ("%.1f s"):format(v) end },
         },
