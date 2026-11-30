@@ -650,8 +650,21 @@ function Deals.OpenBuy(rows, mode)
             capText:SetText(("Limit: at least %d%% under the %d-day average, so up to %s each."):format(s.pct, s.avg, coin(items[1].limit)))
         end
     else
-        titleText:SetText(("Buy all under vendor price (%d items)"):format(#items))
-        capText:SetText("Limit: below each item's vendor price. Items are searched one after the other.")
+        local sameItem = true
+        for _, it in ipairs(items) do if it.itemID ~= items[1].itemID then sameItem = false end end
+        if sameItem then
+            -- one item with several random suffixes (a group row of the Deals list)
+            titleText:SetText(("Buy %s (%d kinds)"):format(items[1].baseName or items[1].name or "?", #items))
+        elseif mode == "vendor" then
+            titleText:SetText(("Buy all under vendor price (%d items)"):format(#items))
+        else
+            titleText:SetText(("Buy %d items under market price"):format(#items))
+        end
+        if mode == "vendor" then
+            capText:SetText("Limit: below each item's vendor price. Items are searched one after the other.")
+        else
+            capText:SetText(("Limit: at least %d%% under each one's %d-day average. They are searched one after the other."):format(s.pct, s.avg))
+        end
     end
     dlg.gainHead:SetText(mode == "vendor" and "Profit each" or "Saving each")
     message("")

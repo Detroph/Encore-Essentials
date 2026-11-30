@@ -443,19 +443,20 @@ end
 local tab, results, overlay, heads, modeButtons, avgButtons = nil, nil, nil, {}, {}, {}
 local ctrl, searchBoxes = {}, {}
 local statusText, sumText, scanText, cdText, scanButton, buyAllButton, slider, pctText
-local shownRows = {}
+local shownRows, shownListings = {}, {}
+Deals.expanded = {} -- [itemID] = true while that item's group shows its listings
 
 local COLS = {
     vendor = {
-        { id = "qty", label = "Qty", width = 50, desc = true, tip = "How many are listed at this price." },
-        { id = "unit", label = "Buyout each", width = 92, tip = "Buyout price per item." },
+        { id = "qty", label = "Qty", width = 50, desc = true, tip = "How many are listed (at all prices, on an item's row)." },
+        { id = "unit", label = "Buyout each", width = 92, tip = "Buyout price per item (the cheapest, on an item's row)." },
         { id = "vendor", label = "Vendor each", width = 92, desc = true, tip = "What a vendor pays for one." },
         { id = "profit", label = "Profit each", width = 88, desc = true, tip = "Vendor price minus buyout, per item." },
         { id = "total", label = "Total profit", width = 96, desc = true, tip = "Profit if you buy all listed at this price and sell them to a vendor." },
     },
     market = {
-        { id = "qty", label = "Qty", width = 46, desc = true, tip = "How many are listed at this price." },
-        { id = "unit", label = "Buyout each", width = 92, tip = "Buyout price per item." },
+        { id = "qty", label = "Qty", width = 46, desc = true, tip = "How many are listed (at all prices, on an item's row)." },
+        { id = "unit", label = "Buyout each", width = 92, tip = "Buyout price per item (the cheapest, on an item's row)." },
         { id = "avg", label = "Market", width = 92, desc = true, tip = "Stonks average over the chosen days, from the days before today. Launch week (4-11 Nov) is left out." },
         { id = "under", label = "Under", width = 56, desc = true, tip = "How far the buyout is below the market average." },
         { id = "save", label = "Saving each", width = 88, desc = true, tip = "Market average minus buyout, per item." },
@@ -469,11 +470,34 @@ for _, cols in pairs(COLS) do
         cols[i].point, cols[i].x = "RIGHT", x
         x = x - cols[i].width - 8
     end
-    table.insert(cols, 1, { id = "name", label = "Item", point = "LEFT", x = 30, width = 200, tip = "Item name, coloured by quality." })
+    table.insert(cols, 1, { id = "name", label = "Item", point = "LEFT", x = 42, width = 200, tip = "Item name, coloured by quality." })
+end
+
+-- One list row per item (Det, 2026-11-30): every price of an item, and every random suffix of a weapon or armour
+-- piece ("Knightly Longsword of the ..."), sits in one group row. Clicking the group shows its listings under it.
+-- A group of one listing stands for that listing. Group fields: qty (all listed), unit (cheapest), best (the
+-- listing furthest under its average, whose average and days the group shows), total/save/under from all of them.
+local function solo(row)
+    if row.isGroup and #row.children == 1 then return row.children[1] end
+    return row
 end
 
 local function value(row, id)
     local s = S()
+    row = solo(row)
+    if row.isGroup then
+        if id == "name" then return row.name or "" end
+        if id == "qty" then return row.qty end
+        if id == "unit" then return row.unit end
+        if id == "vendor" then return row.vendor end
+        if id == "profit" then return row.vendor and (row.vendor - row.unit) end
+        if id == "total" then return row.total end
+        if id == "avg" then return row.best.avg and row.best.avg[s.avg] end
+        if id == "under" then return under(row.best, s.avg) end
+        if id == "save" then return row.save end
+        if id == "days" then return row.best.days end
+        return nil
+    end
     if id == "name" then return row.name or "" end
     if id == "qty" then return row.qty end
     if id == "unit" then return row.unit end
@@ -489,6 +513,22 @@ Deals.Value = value
 
 local function cellText(row, id)
     local s = S()
+    row = solo(row)
+    if row.isGroup then
+        local v = value(row, id)
+        if id == "qty" then return tostring(row.qty) end
+        if id == "unit" then return "|cff9a8a72from|r " .. coinShort(row.unit) end
+        if id == "vendor" then return coinShort(row.vendor) end
+        if id == "profit" or id == "total" then return v and ("|cff7ad1cc" .. coinShort(v) .. "|r") or "-" end
+        if id == "avg" then return v and coinShort(v) or "-" end
+        if id == "under" then return v and ("|cff7ad1cc-%d%%|r"):format(floor(v + 0.5)) or "-" end
+        if id == "save" then return v and coinShort(v) or "-" end
+        if id == "days" then
+            local d = v or 0
+            return d < MIN_DAYS and ("|cffeb9339" .. d .. "|r") or tostring(d)
+        end
+        return ""
+    end
     if id == "qty" then return tostring(row.qty) end
     if id == "unit" then return coinShort(row.unit) end
     if id == "vendor" then return coinShort(row.vendor) end
@@ -504,9 +544,36 @@ local function cellText(row, id)
     return ""
 end
 
+local function groupTooltip(tt, g)
+    local first = g.children[1]
+    if g.kinds == 1 and first.link then tt:SetHyperlink(first.link)
+    elseif g.itemID then tt:SetItemByID(g.itemID) else tt:SetText(g.name or "?") end
+    local auctions = 0
+    for _, c in ipairs(g.children) do auctions = auctions + (c.auctions or 1) end
+    tt:AddLine(" ")
+    tt:AddDoubleLine(("%d listed (%d auction%s)"):format(g.qty, auctions, auctions == 1 and "" or "s"),
+        "from " .. coin(g.unit) .. " each", 1, 1, 1, 1, 1, 1)
+    if g.kinds > 1 then
+        tt:AddLine(("%d kinds (random suffixes), %d prices"):format(g.kinds, #g.children), DIM[1], DIM[2], DIM[3])
+    else
+        tt:AddLine(("%d different prices"):format(#g.children), DIM[1], DIM[2], DIM[3])
+    end
+    if S().mode == "vendor" then
+        tt:AddDoubleLine("Profit for all " .. g.qty, coin(g.total), TEAL_SOFT[1], TEAL_SOFT[2], TEAL_SOFT[3], 1, 1, 1)
+    else
+        local s = S()
+        local u = under(g.best, s.avg)
+        if u then tt:AddLine(("Up to %d%% under the %d-day average"):format(floor(u + 0.5), s.avg), TEAL_SOFT[1], TEAL_SOFT[2], TEAL_SOFT[3]) end
+    end
+    tt:AddLine((g.open and "Click to hide the listings." or "Click to show the listings."), DIM[1], DIM[2], DIM[3])
+    tt:AddLine("Right-click to buy them all.", DIM[1], DIM[2], DIM[3])
+    tt:AddLine("Shift-click to link it in chat.", DIM[1], DIM[2], DIM[3])
+end
+
 local function rowTooltip(tt, self)
-    local row = self.row
+    local row = self.row and solo(self.row)
     if not row then return end
+    if row.isGroup then return groupTooltip(tt, row) end
     if row.link then tt:SetHyperlink(row.link) elseif row.itemID then tt:SetItemByID(row.itemID) else tt:SetText(row.name or "?") end
     local mode = S().mode
     tt:AddLine(" ")
@@ -540,9 +607,12 @@ local function initRow(btn)
     local hl = btn:CreateTexture(nil, "HIGHLIGHT")
     hl:SetAllPoints()
     hl:SetColorTexture(1, 0.9, 0.6, 0.08)
+    btn.expand = btn:CreateTexture(nil, "ARTWORK")
+    btn.expand:SetSize(12, 12)
+    btn.expand:SetPoint("LEFT", 4, 0)
     btn.icon = btn:CreateTexture(nil, "ARTWORK")
     btn.icon:SetSize(18, 18)
-    btn.icon:SetPoint("LEFT", 6, 0)
+    btn.icon:SetPoint("LEFT", 18, 0)
     btn.name = btn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     btn.name:SetPoint("LEFT", btn.icon, "RIGHT", 6, 0)
     btn.name:SetJustifyH("LEFT")
@@ -555,16 +625,27 @@ local function initRow(btn)
         btn.cells[i] = fs
     end
     btn:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    btn:SetScript("OnClick", safe(function(self)
-        local row = self.row
+    btn:SetScript("OnClick", safe(function(self, mouse)
+        local row = self.row and solo(self.row)
         if not row then return end
-        local link = row.link or (row.itemID and select(2, GetItemInfo(row.itemID)))
+        local first = row.isGroup and row.children[1] or row
+        local link = (not row.isGroup or row.kinds == 1) and first.link or nil
+        link = link or (row.itemID and select(2, GetItemInfo(row.itemID)))
         if IsModifiedClick("CHATLINK") and link then
             if ChatEdit_InsertLink then ChatEdit_InsertLink(link) end
             return
         end
         if Stonks.ShowItem and (Stonks:Settings().dockAH ~= false or (Stonks.PanelShown and Stonks:PanelShown())) then
-            Stonks:ShowItem(row.key, { follow = true })
+            Stonks:ShowItem(first.key, { follow = true })
+        end
+        if row.isGroup then
+            if mouse == "RightButton" then
+                if Deals.OpenBuy then Deals.OpenBuy(row.children, S().mode) end
+            else
+                Deals.expanded[row.id] = not Deals.expanded[row.id] or nil
+                if Deals.Refresh then Deals.Refresh() end
+            end
+            return
         end
         if Deals.OpenBuy then Deals.OpenBuy({ row }, S().mode) end
     end))
@@ -603,16 +684,43 @@ function Deals.RowName(row)
     return "|cff808080Loading...|r"
 end
 
+-- The group's name: the item's own name without a random suffix when it has several kinds.
+function Deals.GroupName(g)
+    local first = g.children[1]
+    if g.kinds == 1 then return Deals.RowName(first) end
+    local name = C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(g.itemID)
+    if not name and g.itemID then name = GetItemInfo(g.itemID) end
+    if not name then return Deals.RowName(first) end
+    return name .. " |cff9a8a72of the ...|r"
+end
+
 local function fillRow(btn, row)
     initRow(btn)
     btn.row = row
     local mode = S().mode
     local cols = COLS[mode]
     btn.stripe:SetShown(row.index % 2 == 0)
-    btn.icon:SetTexture(row.icon or U.itemIcon(row.key))
-    btn.name:SetText(Deals.RowName(row))
+    local shown = solo(row)
+    local child = row.parent ~= nil
+    local multi = row.isGroup and #row.children > 1
+    btn.expand:SetShown(multi)
+    if multi then
+        btn.expand:SetTexture(Deals.expanded[row.id] and "Interface\\Buttons\\UI-MinusButton-Up" or "Interface\\Buttons\\UI-PlusButton-Up")
+    end
+    btn.icon:ClearAllPoints()
+    btn.icon:SetPoint("LEFT", child and 34 or 18, 0)
+    btn.icon:SetSize(child and 14 or 18, child and 14 or 18)
+    local first = shown.isGroup and shown.children[1] or shown
+    btn.icon:SetTexture(first.icon or U.itemIcon(first.key))
+    if shown.isGroup then
+        btn.name:SetText(Deals.GroupName(shown) .. ("  |cff9a8a72(%d)|r"):format(#shown.children))
+    elseif child and row.parent.kinds == 1 then
+        btn.name:SetText(("|cffc8bca8%d auction%s|r"):format(row.auctions or 1, (row.auctions or 1) == 1 and "" or "s"))
+    else
+        btn.name:SetText(Deals.RowName(shown))
+    end
     local r, g, b = 1, 1, 1
-    local q = row.quality
+    local q = first.quality
     if type(q) == "number" and q >= 0 and C_Item and C_Item.GetItemQualityColor then
         local ok, qr, qg, qb = pcall(C_Item.GetItemQualityColor, q)
         if ok and qr then r, g, b = qr, qg, qb end
@@ -726,19 +834,66 @@ local function render()
 
     local fresh = Deals.Fresh()
     local counts = { vendor = 0, market = 0 }
+    local seen = { vendor = {}, market = {} }
     wipe(shownRows)
+    wipe(shownListings)
+    local groups = {}
     if fresh then
         local search = {}
         for m, box in pairs(searchBoxes) do search[m] = (box:GetText() or ""):lower() end
+        local byId = {}
         for _, row in ipairs(scan.rows) do
             for m in pairs(counts) do
                 if Deals.Matches(row, m, search[m]) then
-                    counts[m] = counts[m] + 1
-                    if m == mode then shownRows[#shownRows + 1] = row end
+                    local id = row.itemID or row.key
+                    if not seen[m][id] then seen[m][id] = true; counts[m] = counts[m] + 1 end
+                    if m == mode then
+                        shownListings[#shownListings + 1] = row
+                        local g = byId[id]
+                        if not g then
+                            g = { isGroup = true, id = id, itemID = row.itemID, key = row.key, children = {}, keys = {}, kinds = 0 }
+                            byId[id] = g
+                            groups[#groups + 1] = g
+                        end
+                        g.children[#g.children + 1] = row
+                        if not g.keys[row.key] then g.keys[row.key] = true; g.kinds = g.kinds + 1 end
+                    end
                 end
             end
         end
-        U.SortRows(shownRows, s["sort" .. mode], value)
+        for _, g in ipairs(groups) do
+            local qty, total, unit, best, bestU, save = 0, 0, nil, nil, nil, nil
+            for _, c in ipairs(g.children) do
+                c.parent = g
+                qty = qty + c.qty
+                if not unit or c.unit < unit then unit = c.unit end
+                if c.vendor then total = total + (c.vendor - c.unit) * c.qty end
+                local u = under(c, s.avg)
+                if u and (not bestU or u > bestU) then best, bestU = c, u end
+                local a = c.avg and c.avg[s.avg]
+                if a and (not save or a - c.unit > save) then save = a - c.unit end
+            end
+            g.qty, g.total, g.unit, g.save = qty, total, unit, save
+            g.best = best or g.children[1]
+            g.vendor, g.quality, g.classID = g.children[1].vendor, g.children[1].quality, g.children[1].classID
+            g.name = g.children[1].name
+            if g.kinds > 1 then
+                local base = C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(g.itemID)
+                g.name = base or g.name
+            end
+            g.open = Deals.expanded[g.id] and #g.children > 1 or nil
+        end
+        local sort = s["sort" .. mode]
+        U.SortRows(groups, sort, value)
+        for _, g in ipairs(groups) do
+            shownRows[#shownRows + 1] = g
+            if g.open then
+                local kids = {}
+                for i, c in ipairs(g.children) do kids[i] = c end
+                U.SortRows(kids, sort, value)
+                for _, c in ipairs(kids) do shownRows[#shownRows + 1] = c end
+            end
+        end
         for i, row in ipairs(shownRows) do row.index = i end
     end
     modeButtons.vendor.text:SetText(("Under vendor price  |cffffe7b0%s|r"):format(fresh and counts.vendor or "-"))
@@ -749,13 +904,13 @@ local function render()
     if mode == "vendor" then
         tab.empty:SetText("No listings below vendor price in the last full scan.")
         local cost, profit = 0, 0
-        for _, r in ipairs(shownRows) do cost = cost + r.unit * r.qty; profit = profit + (r.vendor - r.unit) * r.qty end
-        sumText:SetText(#shownRows > 0 and ("Buy all: %s   Profit: |cff7ad1cc%s|r"):format(coin(cost), coin(profit)) or "")
+        for _, r in ipairs(shownListings) do cost = cost + r.unit * r.qty; profit = profit + (r.vendor - r.unit) * r.qty end
+        sumText:SetText(#shownListings > 0 and ("Buy all: %s   Profit: |cff7ad1cc%s|r"):format(coin(cost), coin(profit)) or "")
     else
         tab.empty:SetText(("Nothing listed %d%% or more under the %d-day average. Move the slider left to see more."):format(s.pct, s.avg))
-        sumText:SetText(#shownRows > 0 and ("%d listings %d%%+ under the %d-day average"):format(#shownRows, s.pct, s.avg) or "")
+        sumText:SetText(#groups > 0 and ("%d items (%d prices) %d%%+ under the %d-day average"):format(#groups, #shownListings, s.pct, s.avg) or "")
     end
-    buyAllButton:SetEnabled(fresh and mode == "vendor" and #shownRows > 0)
+    buyAllButton:SetEnabled(fresh and mode == "vendor" and #shownListings > 0)
     updateOverlay()
     updateScanLine()
 end
@@ -968,7 +1123,7 @@ local function build()
         buyAllButton:SetPoint("RIGHT", 0, 0)
         buyAllButton:SetText("Buy all under vendor price")
         buyAllButton:SetScript("OnClick", safe(function()
-            if Deals.Fresh() and #shownRows > 0 and Deals.OpenBuy then Deals.OpenBuy(shownRows, "vendor") end
+            if Deals.Fresh() and #shownListings > 0 and Deals.OpenBuy then Deals.OpenBuy(shownListings, "vendor") end
         end))
         U.tooltip(buyAllButton, function(tt)
             tt:SetText("Buy all under vendor price")
