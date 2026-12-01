@@ -343,6 +343,20 @@ local function cellFromInfo(id, info, extra)
         for k, v in pairs(c.sortv or {}) do sv[k] = v end
         sv.ah, c.sortv, c.ah = ah, sv, ns.LootData.CoinShort(ah)
     end
+    -- Price column (redesign B): what a vendor pays on top, the auction average under it (none for bind on pickup).
+    -- Not on vendor pages, whose Price column is what the item costs.
+    if not (extra and (extra.cost or extra.noPrice)) and ns.LootData and ns.LootData.CoinShort then
+        local _, _, _, _, _, _, _, _, _, _, sell, _, _, bind = GetItemInfo(id)
+        if (sell and sell > 0) or ah then
+            local sv = {}
+            for k, v in pairs(c.sortv or {}) do sv[k] = v end
+            sv.price, c.sortv = sell or 0, sv
+            c.price = (sell and sell > 0) and ns.LootData.CoinShort(sell) or "|cff9d9d9d-|r"
+            c.price2 = (bind == 1 or bind == 4) and "|cff9d9d9dBind on pickup|r"
+                or ("|cff9d9d9dAH|r " .. (ah and ns.LootData.CoinShort(ah) or "|cff9d9d9d-|r"))
+            c.ah = nil -- shown under the vendor price instead
+        end
+    end
     return c
 end
 
@@ -453,7 +467,7 @@ local function recipeCell(r, prof)
     local c
     if makes then
         local info = itemInfo(makes)
-        c = cellFromInfo(makes, info)
+        c = cellFromInfo(makes, info, { noPrice = true }) -- recipes keep their AH and Profit columns
         c.info = info
         if c.icon == TEX.questionMark and GetSpellTexture then c.icon = GetSpellTexture(r[1]) or c.icon end
     else
@@ -1206,7 +1220,7 @@ local function lootBlocks()
                 local info = itemInfo(e[1])
                 if passesInfo(info) then
                     cells[#cells + 1] = cellFromInfo(e[1], info, {
-                        cost = e[3] and coin(e[3]),
+                        cost = e[3] and coin(e[3]), noPrice = true,
                         standing = (state.standing == nil and e[2] ~= nil) and standingText(e[2]) or nil,
                         from = e[4],
                         sortv = { cost = e[3], standing = type(e[2]) == "number" and e[2] or e[2] == "q" and 9 or tonumber(tostring(e[2]):match("%d+") or "") },
@@ -1251,6 +1265,7 @@ local COLUMNS = {
     { key = "type", w = 82, head = "Type" },
     { key = "standing", w = 76, head = "Needs" },
     { key = "cost", w = 92, head = "Price", right = true },
+    { key = "price", w = 92, head = "Price", right = true, two = "price2" }, -- vendor pays, AH average under it
     { key = "ah", w = 92, head = "AH", right = true },
     { key = "profit", w = 92, head = "Profit", right = true },
     { key = "chance", w = 46, head = "Chance", right = true },
@@ -2014,8 +2029,28 @@ local function fillCell(c, d, L)
         fs:SetWidth(col.w)
         fs:SetJustifyH(col.right and "RIGHT" or "LEFT")
         fs:SetText(d[col.key] or "")
-        if col.key == "chance" or col.key == "cost" then setColor(fs, INK) else setColor(fs, DIM) end
+        if col.key == "chance" or col.key == "cost" or col.key == "price" then setColor(fs, INK) else setColor(fs, DIM) end
         fs:Show()
+        -- a second line under it (the auction price under the vendor price), when the row is tall enough
+        if col.two then
+            local key2 = col.key .. "2"
+            local fs2 = c.colText[key2]
+            if not fs2 then
+                fs2 = c:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+                fs2:SetWordWrap(false)
+                c.colText[key2] = fs2
+            end
+            local both = L.cellH >= 30 and d[col.two] ~= nil
+            fs:ClearAllPoints()
+            fs:SetPoint("LEFT", c, "LEFT", col.x, both and 7 or 0)
+            fs2:ClearAllPoints()
+            fs2:SetPoint("LEFT", c, "LEFT", col.x, -7)
+            fs2:SetWidth(col.w)
+            fs2:SetJustifyH("RIGHT")
+            fs2:SetText(d[col.two] or "")
+            setColor(fs2, DIM)
+            fs2:SetShown(both)
+        end
     end
     local mark = highlightOn() and (d.isNew or d.changed)
     c.tint:SetShown(mark); c.stripe:SetShown(mark); c.gem:SetShown(mark)
