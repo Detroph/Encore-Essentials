@@ -49,11 +49,21 @@ function Encore:ShowWishlist()
 end
 
 local function alertsOn() return not (Encore.db and Encore.db.settings.wishAlerts == false) end
+-- Each kind of alert ("loot", "roll", "chat", "ah") can be turned off on its own (Encore-DB's Wishlist tab).
+function Encore:WishAlertOn(kind)
+    local off = self.db and self.db.settings.wishAlertOff
+    return not (type(off) == "table" and off[kind])
+end
+function Encore:SetWishAlert(kind, on)
+    local s = self.db.settings
+    if type(s.wishAlertOff) ~= "table" then s.wishAlertOff = {} end
+    s.wishAlertOff[kind] = (not on) or nil
+end
 
 -- One alert per item per place a minute at most (chat links and AH scans repeat).
 local lastAlert = {}
 local function alert(kind, id, text, loud)
-    if not alertsOn() then return end
+    if not (alertsOn() and Encore:WishAlertOn(kind)) then return end
     local key = kind .. id
     if lastAlert[key] and GetTime() - lastAlert[key] < 60 then return end
     lastAlert[key] = GetTime()
