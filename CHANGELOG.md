@@ -3,6 +3,9 @@
 ## 0.2.9.3-beta
 
 - Encore-DB Collections: the Zul'Gurub, Ruins of Ahn'Qiraj and Temple of Ahn'Qiraj sets and 10 of the 15 Other sets show again. The check that hides Burning Crusade PvP sets read the item level as a required level and hid every set above item level 60; it now only applies to PvP sets.
+- Encore-DB Collections: new Tier 0 group under Tier sets with the nine Dungeon Set 1 sets (Wildheart, Beaststalker, Magister's, Lightforge, Devout, Shadowcraft, The Elements, Dreadmist, Valor), all eight pieces each as Wowhead Forever lists them. They drop in Blackrock Depths, Lower and Upper Blackrock Spire, Scholomance and Stratholme. Tier 1 to 3 stay out until WoW Forever opens a raid.
+- Encore-DB Collections: the Zul'Gurub and Ahn'Qiraj sets say they drop in that raid once WoW Forever opens it.
+- Encore-DB data: every item now knows whether it binds when picked up (from Wowhead Forever), ready for the new item lists.
 
 ## 0.2.9.2-beta
 

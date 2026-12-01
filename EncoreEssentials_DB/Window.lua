@@ -101,7 +101,7 @@ function ns.SetLevelBadge(row, level, rare)
     end
 end
 
--- Item flags in Loot.lua
+-- Item flags in Loot.lua (16 = binds when picked up: ns.LootData.BindOnPickup)
 local F_NEW, F_RECIPE, F_QUEST, F_CHANGED = 1, 2, 4, 8
 
 -- Colours from the mock-up

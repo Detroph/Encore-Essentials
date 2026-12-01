@@ -8,6 +8,8 @@
 //                                                                           (build-recipes.mjs, check-recipes.mjs)
 //   extras       PvP and reputation rewards, collections, item sets, rogue poisons: Wowhead Forever data for the
 //                items AtlasLoot Continued lists (leads only, never copied)  (atlasloot-extras.mjs, build-extras.mjs)
+//   After loot and extras, apply-wowhead-tooltips.mjs adds what Wowhead Forever's tooltips say: the bind-on-pickup flag,
+//   boss levels Loot.lua lacks, the Tier 0 sets and the "raid not open yet" mark on the ZG and AQ set groups.
 // Settings: tools/refresh.config.json (copy refresh.config.example.json). See tools/README.md, "Refreshing the data".
 //
 // Usage: node tools/refresh.mjs <step> [--download]
@@ -73,12 +75,15 @@ const steps = {
       if (src.has('foreverchanges')) run('loot/fc-dungeons.mjs');
       if (src.has('wowtbc')) run('loot/wowtbc.mjs');
       run('loot/wowhead-items.mjs', '--missing');
+      run('loot/wowhead-items.mjs', '--encore', '--missing');
+      run('loot/wowhead-npcs.mjs');
     }
     if (!fs.existsSync(path.join(DIR, 'out', 'wowhead-drops.json')))
       console.log('\nNo tools/out/wowhead-drops.json yet: building without Wowhead boss pages. Run "node tools/refresh.mjs wowhead-script" for them.');
     run('loot/build-loot.mjs');
     if (src.has('atlasloot') || src.has('atlasloot-check')) run('loot/atlasloot-additions.mjs');
     run('loot/faction-quest-rewards.mjs');
+    run('loot/apply-wowhead-tooltips.mjs');
   },
   professions() {
     if (download) run('loot/foreverdb-files.mjs');
@@ -92,6 +97,7 @@ const steps = {
       return;
     }
     run('loot/build-extras.mjs');
+    run('loot/apply-wowhead-tooltips.mjs');
   },
   'extras-script'() {
     run('loot/atlasloot-extras.mjs');

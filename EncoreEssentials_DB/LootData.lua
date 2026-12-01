@@ -1,11 +1,18 @@
 -- Encore-DB: one place to ask the loot data questions other files need, without reaching into Window.lua.
 -- ns.LootData.Where(itemID)  -> list of { text, chance, tab, inst, boss / vendor / world }, every place it comes from
 -- ns.LootData.Price(itemID)  -> 7-day auction average in copper from Encore-Stonks, or nil
+-- ns.LootData.BindOnPickup(itemID) -> true when Wowhead Forever says the item binds when picked up (Loot.lua flag 16)
 local _, ns = ...
 local Encore = _G.EncoreEssentials
 local Loot = ns.Loot
 local D = {}
 ns.LootData = D
+
+function D.BindOnPickup(id)
+    local it = Loot and Loot.items and Loot.items[id]
+    local flags = it and it[8]
+    return flags ~= nil and bit.band(flags, 16) ~= 0
+end
 
 local function entryOf(e)
     if type(e) == "table" then return e[1], e[2] end

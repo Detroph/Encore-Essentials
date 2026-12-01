@@ -599,13 +599,13 @@ L.push(`-- Built ${new Date().toISOString().slice(0, 10)}.`);
 L.push('local _, ns = ...');
 L.push('ns.Loot = {}');
 L.push('-- Item: { name, quality, icon, slot, type, itemLevel, requiredLevel, flags }');
-L.push('--   flags: 1 = new in Forever, 2 = recipe, 4 = quest item, 8 = changed in Forever.');
+L.push('--   flags: 1 = new in Forever, 2 = recipe, 4 = quest item, 8 = changed in Forever, 16 = binds when picked up.');
 L.push('-- Missing details (nil) come from the game client at run time.');
 L.push('ns.Loot.items = {');
 const nil = (v, f = (x) => x) => (v == null || v === '' ? 'nil' : f(v));
 for (const id of Object.keys(items).map(Number).sort((a, b) => a - b)) {
   const w = items[id];
-  const flags = (w.newDrop || w.newItem ? 1 : 0) | (w.recipe ? 2 : 0) | (w.bind === 'Quest Item' ? 4 : 0) | (w.changed ? 8 : 0);
+  const flags = (w.newDrop || w.newItem ? 1 : 0) | (w.recipe ? 2 : 0) | (w.bind === 'Quest Item' ? 4 : 0) | (w.changed ? 8 : 0) | (w.bind === 'Binds when picked up' ? 16 : 0);
   L.push(`  [${id}] = { ${q(w.name)}, ${nil(w.quality)}, ${nil(w.icon, q)}, ${nil(w.slot, q)}, ${nil(w.type, q)}, ${nil(w.ilvl)}, ${nil(w.req)}, ${flags} },`);
 }
 L.push('}');
