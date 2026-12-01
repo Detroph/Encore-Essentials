@@ -186,6 +186,7 @@ function W.Edit(parent, label, onChange)
     e:SetSize(160, 20)
     e:SetPoint("RIGHT", -4, 0)
     e:SetAutoFocus(false)
+    f.box = e
     local function commit(self)
         self:ClearFocus()
         if onChange then onChange(self:GetText()) end
