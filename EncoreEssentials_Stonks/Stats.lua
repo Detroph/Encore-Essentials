@@ -372,6 +372,7 @@ function Stonks:ItemStats(key, points, beforeDay)
     local r = self.realmData
     local st = Stonks.ParseStat(r and r.stat[key]) -- a fresh table every call, safe to change
     local last, win
+    local seenDays = 0 -- days with a price, even ones the running numbers below skip as far off
     local lastDay = beforeDay and beforeDay - 1 or Stonks.DayNumber(time())
     if points then
         local lows, dayList, byDay = Stonks.DailyLows(points), {}, {}
@@ -379,6 +380,7 @@ function Stonks:ItemStats(key, points, beforeDay)
             if not (beforeDay and d.day >= beforeDay) then
                 Stonks.StatAdd(st, d.day, d.p)
                 last = d.p
+                seenDays = seenDays + 1
                 dayList[#dayList + 1] = d.day
                 byDay[d.day] = d.p
             end
@@ -390,6 +392,7 @@ function Stonks:ItemStats(key, points, beforeDay)
             if beforeDay and d >= beforeDay then break end -- lowDays is sorted
             Stonks.StatAdd(st, d, lowPrice[d])
             last = lowPrice[d]
+            seenDays = seenDays + 1
         end
         win = windowAverages(lowDays, function(d) return lowPrice[d] end, lastDay)
     end
@@ -403,7 +406,10 @@ function Stonks:ItemStats(key, points, beforeDay)
         mean = st.m, sd = math.sqrt(math.max(0, st.v)),
         median = histPercentile(st.hist, histBins, total, 0.5), q25 = histPercentile(st.hist, histBins, total, 0.25),
         q75 = histPercentile(st.hist, histBins, total, 0.75),
-        days = st.n, last = last,
+        -- Days with a price. st.n counts only the days the running numbers took: once its first price is far
+        -- off (one 2g sale of an item that sells for copper), every later day was left out, so an item with
+        -- ten days of prices showed 1 and the guild baseline outweighed your own scans (Det, 2026-11-30).
+        days = math.max(st.n, seenDays), last = last,
     }
 end
 
