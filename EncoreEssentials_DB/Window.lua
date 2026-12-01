@@ -144,6 +144,7 @@ local state = {
     randomOpen = {}, -- [instance/boss] = true or false once the player opens or closes its random drops
     recipesOpen = {}, -- [instance] = true or false once the player opens or closes its shared recipe drops
     band = 1, worldQuality = 4, -- World drops: level range and category shown (4 = World Epics, 3 = World Rares)
+    lookIn = "all", pick = nil, -- Search all: what to look in ("all", "items", "recipes") and the result shown in detail
     pvpSet = nil, pvpPart = nil, -- PvP tab: the PvP set group shown instead of a vendor (CollectionsView.lua), and its class
 }
 
@@ -544,7 +545,11 @@ local function selectTab(key)
     state.tab = key
     state.standing = nil
     settings().tab = key
-    clearSearch()
+    if key == "search" then
+        if searchBox then searchBox:SetFocus() end
+    else
+        clearSearch()
+    end
     renderAll()
 end
 
@@ -702,6 +707,8 @@ end
 -- The tabs follow AtlasLoot's modules. Keys stay as before so saved settings and links keep working:
 -- "professions" is Crafting and "reputations" is Factions. World drops moved into Collections (old "world" key).
 local TABS = {
+    -- Search all: every item and recipe, with a detail pane (SearchView.lua); typing in the search box opens it
+    { key = "search", text = "Search all", icon = "Interface\\Common\\UI-Searchbox-Icon", coords = { 0.1, 0.9, 0.1, 0.9 } },
     { key = "dungeons", text = "Dungeons & Raids", icon = ICONS .. "INV_Misc_Head_Dragon_01" },
     { key = "professions", text = "Crafting", icon = ICONS .. "Trade_BlackSmithing" },
     { key = "reputations", text = "Factions", vendorKind = "faction", icon = ICONS .. "INV_Shirt_GuildTabard_01" },
@@ -770,7 +777,24 @@ local function treeRows()
         renderAll()
     end
 
-    if state.tab == "dungeons" then
+    if state.tab == "search" then
+        local counts = state.searchCounts or {}
+        local look = {}
+        for _, o in ipairs({ { "all", "Everything" }, { "items", "Items" }, { "recipes", "Recipes" } }) do
+            local n = state.search ~= "" and counts[o[1]] or nil
+            look[#look + 1] = { kind = "leaf", text = o[2], right = n and tostring(n), selected = state.lookIn == o[1],
+                onClick = function() state.lookIn = o[1]; renderAll() end }
+        end
+        group("lookIn", "Look in", look)
+        local recent = {}
+        for _, text in ipairs(settings().recent or {}) do
+            recent[#recent + 1] = { kind = "leaf", text = "|cffa39178" .. text .. "|r", onClick = function()
+                if searchBox then searchBox:SetText(text) end
+            end }
+        end
+        group("recent", "Recent searches", recent)
+        return rows
+    elseif state.tab == "dungeons" then
         for _, g in ipairs(DUNGEON_GROUPS) do
             local entries = {}
             for i, inst in ipairs(Loot.instances or {}) do
@@ -1030,17 +1054,22 @@ local function searchBlocks()
             end
         end
     end
-    blocks[#blocks + 1] = heading(("Items (%d)"):format(#cells) .. (#cells >= MAX and ", first " .. MAX .. " shown" or ""))
-    if #cells > 0 then
-        blocks[#blocks + 1] = grid(cells, { from = "Found in" })
-    else
-        blocks[#blocks + 1] = textLine("|cff9d9d9dNo items match.|r")
+    state.searchCounts = { all = #cells + #recipeCells, items = #cells, recipes = #recipeCells }
+    if state.lookIn ~= "recipes" then
+        blocks[#blocks + 1] = heading(("Items (%d)"):format(#cells) .. (#cells >= MAX and ", first " .. MAX .. " shown" or ""))
+        if #cells > 0 then
+            blocks[#blocks + 1] = grid(cells, { from = "Found in" })
+        else
+            blocks[#blocks + 1] = textLine("|cff9d9d9dNo items match.|r")
+        end
     end
-    blocks[#blocks + 1] = heading(("Recipes (%d)"):format(#recipeCells) .. (#recipeCells >= MAX and ", first " .. MAX .. " shown" or ""))
-    if #recipeCells > 0 then
-        blocks[#blocks + 1] = grid(recipeCells, { from = "Profession" })
-    else
-        blocks[#blocks + 1] = textLine("|cff9d9d9dNo recipes match.|r")
+    if state.lookIn ~= "items" then
+        blocks[#blocks + 1] = heading(("Recipes (%d)"):format(#recipeCells) .. (#recipeCells >= MAX and ", first " .. MAX .. " shown" or ""))
+        if #recipeCells > 0 then
+            blocks[#blocks + 1] = grid(recipeCells, { from = "Profession" })
+        else
+            blocks[#blocks + 1] = textLine("|cff9d9d9dNo recipes match.|r")
+        end
     end
     return blocks, ("Search: %d items, %d recipes"):format(#cells, #recipeCells)
 end
@@ -1049,7 +1078,7 @@ local FILTERED = "Nothing here matches the filters. Press Reset to show everythi
 
 local function lootBlocks()
     local blocks = {}
-    if state.search ~= "" then return searchBlocks() end
+    if state.search ~= "" or state.tab == "search" then return searchBlocks() end
     local tab = TAB_BY_KEY[state.tab]
     if state.tab == "collections" and ns.CollectionsView and not World.on() then return ns.CollectionsView.blocks() end
     if state.tab == "pvp" and state.pvpSet and ns.CollectionsView then return ns.CollectionsView.blocks("pvp") end
@@ -1868,6 +1897,8 @@ local function cellClick(self)
     end
     if d.recipe then
         togglePopup(self, d.recipe)
+    elseif state.tab == "search" and d.id and ns.SearchView then
+        ns.SearchView.pick(d)
     elseif d.where then
         goTo(d.where)
     end
@@ -2328,7 +2359,7 @@ function renderLoot(keepScroll)
     local blocks, status = lootBlocks()
     local rows = packRows(blocks)
     -- The picked entry's heading (instance, profession, faction, set) tops the item list
-    if state.search == "" then
+    if state.search == "" and state.tab ~= "search" then
         local head = sectionRows()[1]
         if head and head.kind == "head" then table.insert(rows, 1, head) end
     end
@@ -2358,8 +2389,16 @@ function renderAll()
     end
     updateTabs()
     updateLegend()
-    renderSections()
-    renderLoot()
+    local searching = state.tab == "search"
+    frame.lootPane:SetPoint("BOTTOMRIGHT", searching and -(12 + 316) or -12, PANE_BOTTOM)
+    if ns.SearchView then ns.SearchView.show(searching) end
+    if searching then
+        renderLoot() -- first: it counts the results the Look in list shows
+        renderSections()
+    else
+        renderSections()
+        renderLoot()
+    end
 end
 
 ---------------------------------------------------------------------------
@@ -2622,12 +2661,21 @@ local function createWindow()
     local treePane = well(12, TREE_W)
     local lootLeft = 12 + TREE_W + 6
     local lootPane = well(lootLeft, nil, PANE_TOP - 30)
+    frame.lootPane = lootPane
+    if ns.SearchView then
+        local detail = well(0, 310)
+        detail:ClearAllPoints()
+        detail:SetPoint("TOPRIGHT", -12, PANE_TOP - 30)
+        detail:SetPoint("BOTTOMRIGHT", -12, PANE_BOTTOM)
+        detail:SetWidth(310)
+        ns.SearchView.create(detail)
+    end
 
     searchBox = CreateFrame("EditBox", "EncoreDBSearchBox", treePane, "SearchBoxTemplate")
     searchBox:SetSize(TREE_W - 22, 20)
     searchBox:SetPoint("TOPLEFT", 14, -8)
     searchBox:SetAutoFocus(false)
-    if searchBox.Instructions then searchBox.Instructions:SetText("Search loot and recipes") end
+    if searchBox.Instructions then searchBox.Instructions:SetText("Search every item and recipe") end
     -- Searches a moment after typing stops, so each letter doesn't ask the game for every matching item.
     searchBox:HookScript("OnTextChanged", function(self)
         local text = strtrim(self:GetText() or "")
@@ -2636,7 +2684,24 @@ local function createWindow()
         local apply = function()
             if strtrim(self:GetText() or "") ~= text then return end
             state.search = text
-            renderLoot()
+            if text ~= "" and state.tab ~= "search" then
+                state.tab = "search"
+                settings().tab = "search"
+            end
+            renderAll()
+            if #text >= 3 then
+                -- remembered once typing has stopped for a while: the last six searches
+                local token = self.typed
+                C_Timer.After(2, function()
+                    if token ~= self.typed or state.search ~= text then return end
+                    local s = settings()
+                    local list = { text }
+                    for _, old in ipairs(s.recent or {}) do
+                        if old:lower() ~= text:lower() and #list < 6 then list[#list + 1] = old end
+                    end
+                    s.recent = list
+                end)
+            end
         end
         if text == "" then apply() return end
         local token = self.typed
@@ -2784,6 +2849,8 @@ ns.UI = {
     setColor = setColor, gradient = gradient, addBorder = addBorder, onRowClick = onRowClick,
     colors = { TEAL = TEAL, TEAL_SOFT = TEAL_SOFT, COPPER = COPPER, GOLD = GOLD, INK = INK, DIM = DIM, TEAL_HEX = TEAL_HEX },
     world = World, storedForever = storedForever,
+    goTo = function(w) goTo(w) end, linkItem = function(id) linkItem(id) end, qualityColor = qualityColor,
+    tabText = function(key) return TAB_BY_KEY[key] and TAB_BY_KEY[key].text end,
     renderLoot = function(keepScroll) renderLoot(keepScroll) end,
     renderAll = function() renderAll() end,
     clearSearch = function() clearSearch() end,

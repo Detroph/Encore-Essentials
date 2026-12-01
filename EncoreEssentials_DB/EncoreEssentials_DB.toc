@@ -23,6 +23,7 @@ QuestieLive.lua
 Templates.xml
 Layout.lua
 Window.lua
+SearchView.lua
 QuestView.lua
 CollectionsView.lua
 WishlistView.lua
