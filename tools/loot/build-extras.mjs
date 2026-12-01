@@ -176,6 +176,9 @@ for (const sid of leads.setIds) {
   if (pieces.length < 2) continue;
   pieces.forEach(useItem);
   const pvp = PVP_NOTE.has(set.note) || pvpSetIds.has(sid);
+  // PvP sets above item level 60 are Burning Crusade sets (not in WoW Forever). Raid sets (ZG, AQ) stay: their
+  // item levels are above 60 too, so the level is only a filter for PvP sets.
+  if (pvp && (set.maxlevel || set.minlevel || 0) > 60) continue;
   const group = pvp ? (set.quality >= 4 ? 'PvP sets (epic)' : 'PvP sets (rare)') : NOTE[set.note] || 'Other sets';
   const side = SIDE[set.side] || SIDE[W.items[pieces[0]].side] || null;
   (setGroups[group] ||= []).push({ id: sid, name: set.name, cls: CLASS[set.reqclass] || null, side, quality: set.quality, level: set.maxlevel || set.minlevel || null, pieces });

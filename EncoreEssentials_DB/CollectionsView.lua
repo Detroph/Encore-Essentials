@@ -109,12 +109,13 @@ local function setGroups()
     if groupsCache and groupsSource == src then return groupsCache end
     local out = {}
     for _, gIn in ipairs(src) do
-        -- Sets above level 60 (a few Burning Crusade PvP sets in the data) are not in WoW Forever.
+        -- s.level is the set's ITEM level, so only PvP sets are filtered on it: the PvP sets above 60 are Burning
+        -- Crusade sets (not in WoW Forever). Raid and other sets have item levels above 60 and always show.
         local g = { key = gIn.key, text = gIn.text, cat = gIn.cat, raid = gIn.raid, sets = {} }
-        for _, s in ipairs(gIn.sets) do
-            if not (s.level and s.level > 60) then g.sets[#g.sets + 1] = s end
-        end
         local cat = catOf(g)
+        for _, s in ipairs(gIn.sets) do
+            if not (cat == "pvp" and s.level and s.level > 60) then g.sets[#g.sets + 1] = s end
+        end
         if cat == "other" then
             local made, dropped = {}, {}
             for _, s in ipairs(g.sets) do
