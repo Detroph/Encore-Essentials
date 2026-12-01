@@ -1,9 +1,10 @@
--- Encore-QoL: "Who rolled what". A small window beside each group loot roll that lists who picked Need, Greed,
--- Disenchant or Pass, the number each one rolled and who won. It reads the game's own loot roll chat lines (with
--- the client's own text, so any language works) and stays on screen a little while after the roll ends.
+-- Encore-QoL: "Who rolled what". Puts a count on the Need, Greed, Pass (and Disenchant or Transmog) buttons of
+-- the game's group loot roll frames, and hovering a button lists who picked it, what each rolled and who won.
+-- The game closes its frame when you pick, so a copy can stay in its place until the roll ends. It reads the
+-- game's loot history where there is one and the loot roll chat lines otherwise (with the client's own text, so
+-- any language works).
 local _, ns = ...
 local Q = ns.QoL
-local W = Q.W
 
 local CHOICE = {
     need = { text = "Need", icon = "Interface\\Buttons\\UI-GroupLoot-Dice-Up", color = { 0.25, 0.9, 0.3 }, order = 1 },
@@ -146,316 +147,482 @@ local function rollFor(link, who)
 end
 
 ---------------------------------------------------------------------------
--- The window
+-- Counts on the game's roll buttons, and a tooltip on each that lists who picked it
 ---------------------------------------------------------------------------
-local pool = {}
-local layout -- set further down
-local updateCounts -- set further down
-local WIDTH, ROW = 230, 18
+local UI = _G.EncoreEssentials.UI
+local CIRCLE = "Interface\\CHARACTERFRAME\\TempPortraitAlphaMask"
+local feature
 
-local function lootFrameFor(rollID)
+local function me() return Q.FullName("player") end
+
+-- Every group loot roll frame the game has made so far.
+local function eachLootFrame(fn)
+    local seen = {}
     local container = _G.GroupLootContainer
     if type(container) == "table" and type(container.rollFrames) == "table" then
         for _, fr in pairs(container.rollFrames) do
-            if fr and fr.rollID == rollID and fr:IsShown() then return fr end
+            if type(fr) == "table" and fr.IsShown and not seen[fr] then seen[fr] = true fn(fr) end
         end
     end
     for i = 1, tonumber(NUM_GROUP_LOOT_FRAMES) or 4 do
         local fr = _G["GroupLootFrame" .. i]
-        if fr and fr.rollID == rollID and fr:IsShown() then return fr end
+        if type(fr) == "table" and fr.IsShown and not seen[fr] then seen[fr] = true fn(fr) end
     end
 end
 
-local function newWindow()
-    local w = CreateFrame("Frame", nil, UIParent)
-    w:SetSize(WIDTH, 60)
-    w:SetFrameStrata("HIGH")
-    W.Panel(w, 0.92)
-    w:EnableMouse(true)
-    w:SetMovable(true)
-    w:RegisterForDrag("LeftButton")
-    w:SetScript("OnDragStart", w.StartMoving)
-    w:SetScript("OnDragStop", function(self) self:StopMovingOrSizing() self.moved = true end)
-
-    w.icon = CreateFrame("Button", nil, w)
-    w.icon:SetSize(22, 22)
-    w.icon:SetPoint("TOPLEFT", 6, -6)
-    w.icon.tex = w.icon:CreateTexture(nil, "ARTWORK")
-    w.icon.tex:SetAllPoints()
-    w.icon:SetScript("OnEnter", function(self)
-        if not w.roll then return end
-        GameTooltip:SetOwner(self, "ANCHOR_CURSOR")
-        GameTooltip:SetHyperlink(w.roll.link)
-        GameTooltip:Show()
+local function lootFrameFor(rollID)
+    local found
+    eachLootFrame(function(fr)
+        if not found and fr.rollID == rollID and fr:IsShown() then found = fr end
     end)
-    w.icon:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    w.title = W.Text(w, "GameFontNormalSmall", "")
-    w.title:SetPoint("TOPLEFT", w.icon, "TOPRIGHT", 6, -1)
-    w.title:SetPoint("RIGHT", -24, 0)
-    w.title:SetWordWrap(false)
-    w.status = W.Text(w, "GameFontHighlightSmall", "", W.DIM)
-    w.status:SetPoint("TOPLEFT", w.title, "BOTTOMLEFT", 0, -2)
-    w.status:SetPoint("RIGHT", -8, 0)
-    w.status:SetWordWrap(false)
-    w.close = CreateFrame("Button", nil, w, "UIPanelCloseButton")
-    w.close:SetSize(20, 20)
-    w.close:SetPoint("TOPRIGHT", 0, 0)
-    w.close:SetScript("OnClick", function() if w.roll then w.roll.dismissed = true end w:Hide() layout() end)
-    w.rows = {}
-    return w
+    return found
 end
 
-local function rowFor(w, i)
-    local r = w.rows[i]
-    if r then return r end
-    r = CreateFrame("Frame", nil, w)
-    r:SetSize(WIDTH - 12, ROW)
-    r.bg = r:CreateTexture(nil, "BACKGROUND")
-    r.bg:SetAllPoints()
-    r.icon = r:CreateTexture(nil, "ARTWORK")
-    r.icon:SetSize(14, 14)
-    r.icon:SetPoint("LEFT", 2, 0)
-    r.name = W.Text(r, "GameFontHighlightSmall", "")
-    r.name:SetPoint("LEFT", 20, 0)
-    r.name:SetPoint("RIGHT", -70, 0)
-    r.name:SetWordWrap(false)
-    r.choice = W.Text(r, "GameFontHighlightSmall", "")
-    r.choice:SetPoint("RIGHT", -30, 0)
-    r.roll = W.Text(r, "GameFontNormal", "", W.GOLD)
-    r.roll:SetPoint("RIGHT", -2, 0)
-    r.roll:SetJustifyH("RIGHT")
-    r:EnableMouse(true)
-    r:SetScript("OnEnter", function(self)
-        if not self.tip then return end
-        GameTooltip:SetOwner(self, "ANCHOR_CURSOR")
-        GameTooltip:SetText(self.tip[1], 1, 0.82, 0)
-        for i = 2, #self.tip do GameTooltip:AddLine(self.tip[i], 0.95, 0.9, 0.81, true) end
-        GameTooltip:Show()
-    end)
-    r:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    w.rows[i] = r
-    return r
-end
-
-local function classColor(class)
-    local c = class and (CUSTOM_CLASS_COLORS or RAID_CLASS_COLORS)[class]
-    return c and { c.r, c.g, c.b } or W.INK
-end
-
-local feature
-
--- All windows that weren't dragged sit in one column beside the game's loot roll frames, oldest at the bottom,
--- each right on top of the one before, so they never land on the minimap or overlap each other.
-function layout()
-    if feature and feature:Get("hover") then return end -- hover mode: the window sits beside the hovered roll frame
-    local container = _G.GroupLootContainer
-    local prev
-    for _, r in ipairs(order) do
-        local w = r.window
-        if w and w:IsShown() and not w.moved then
-            w:ClearAllPoints()
-            if prev then
-                w:SetPoint("BOTTOMLEFT", prev, "TOPLEFT", 0, 4)
-            elseif container and container.GetRight and container:GetRight() then
-                w:SetPoint("BOTTOMLEFT", container, "BOTTOMRIGHT", 6, 0)
-            else
-                w:SetPoint("BOTTOMLEFT", UIParent, "BOTTOM", 160, 220)
-            end
-            prev = w
-        end
-    end
-end
-
-local function draw(r)
-    local w = r.window
-    if not w then
-        w = table.remove(pool) or newWindow()
-        r.window, w.roll, w.moved = w, r, false
-    end
-    local name, _, quality = Q.GetItemInfo(r.link)
-    local qualityColor = (C_Item and C_Item.GetItemQualityColor) or _G.GetItemQualityColor
-    local hex = qualityColor and select(4, qualityColor(quality or 1))
-    w.icon.tex:SetTexture(r.texture or (C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(r.itemID)) or 134400)
-    w.title:SetText((hex and ("|c" .. hex) or "") .. (name or r.link or "?") .. "|r")
-
-    local list, members = {}, roster()
-    for who, p in pairs(r.players) do list[#list + 1] = { who = who, p = p } end
-    table.sort(list, function(a, b)
-        if a.p.won ~= b.p.won then return a.p.won == true end
-        local ca, cb = CHOICE[a.p.choice].order, CHOICE[b.p.choice].order
-        if ca ~= cb then return ca < cb end
-        if (a.p.roll or -1) ~= (b.p.roll or -1) then return (a.p.roll or -1) > (b.p.roll or -1) end
-        return a.who < b.who
-    end)
-    local waiting = {}
-    if feature:Get("waiting") and not r.over then
-        if r.history then
-            for who in pairs(r.waiting or {}) do waiting[#waiting + 1] = who end
-        else
-            for who in pairs(members) do if not r.players[who] then waiting[#waiting + 1] = who end end
-        end
-        table.sort(waiting)
-    end
-
-    if r.winner then
-        w.status:SetText((r.winner == Q.FullName("player") and "You won" or (r.winner .. " won")))
-        W.Color(w.status, W.GOLD)
-    elseif r.allPassed then
-        w.status:SetText("Everyone passed")
-        W.Color(w.status, W.DIM)
-    else
-        local left = r.ends and math.max(0, math.floor(r.ends - GetTime())) or nil
-        w.status:SetText((#waiting > 0 and (#waiting .. " still choosing") or "Waiting for the rolls") .. (left and not r.over and ("  ·  " .. left .. " s") or ""))
-        W.Color(w.status, W.DIM)
-    end
-
-    local y = -34
-    local n = 0
-    for _, e in ipairs(list) do
-        n = n + 1
-        local row = rowFor(w, n)
-        local c = CHOICE[e.p.choice]
-        row:ClearAllPoints()
-        row:SetPoint("TOPLEFT", 6, y)
-        row.icon:SetTexture(c.icon)
-        row.icon:SetDesaturated(false)
-        row.name:SetText(e.who == Q.FullName("player") and (e.who .. " (you)") or e.who)
-        W.Color(row.name, classColor(e.p.class or members[e.who]))
-        row.choice:SetText(c.text)
-        W.Color(row.choice, c.color)
-        row.roll:SetText(e.p.roll and tostring(e.p.roll) or (e.p.choice == "pass" and "" or "…"))
-        row.bg:SetColorTexture(1, 0.82, 0, e.p.won and 0.18 or 0)
-        row.tip = { e.who, c.text .. (e.p.roll and (", rolled " .. e.p.roll) or ""), e.p.won and "Won the item." or nil }
-        row:Show()
-        y = y - ROW
-    end
-    for _, who in ipairs(waiting) do
-        n = n + 1
-        local row = rowFor(w, n)
-        row:ClearAllPoints()
-        row:SetPoint("TOPLEFT", 6, y)
-        row.icon:SetTexture("Interface\\Buttons\\UI-GroupLoot-Dice-Up")
-        row.icon:SetDesaturated(true)
-        row.name:SetText(who)
-        W.Color(row.name, W.DIM)
-        row.choice:SetText("choosing")
-        W.Color(row.choice, W.DIM)
-        row.roll:SetText("")
-        row.bg:SetColorTexture(0, 0, 0, 0)
-        row.tip = { who, "Hasn't picked Need, Greed or Pass yet." }
-        row:Show()
-        y = y - ROW
-    end
-    for i = n + 1, #w.rows do w.rows[i]:Hide() end
-    w:SetHeight(-y + 6)
-    updateCounts(r)
-    if feature:Get("hover") then
-        -- Only while the mouse is on this roll's Need or Greed button, beside its loot frame.
-        local fr = r.hovered
-        if fr and fr:IsShown() then
-            w:ClearAllPoints()
-            w:SetPoint("BOTTOMRIGHT", fr, "BOTTOMLEFT", -6, 0)
-            w:SetClampedToScreen(true)
-            w:Show()
-        else
-            w:Hide()
-        end
-        return
-    end
-    w:Show()
-    if not w.moved then layout() end
-end
-
--- Hover mode: hook the Need and Greed buttons of each game loot roll frame once.
-local hookedFrames = {}
--- Each roll button with the choice it stands for.
+-- Each roll button of a game frame with the choice it stands for. Clients name them differently, and any of
+-- them can be missing.
 local function rollButtons(fr)
     local name = fr.GetName and fr:GetName()
-    local list = {}
-    local candidates = {
-        { fr.NeedButton, "need" }, { fr.GreedButton, "greed" },
-        { name and _G[name .. "RollButton"], "need" }, { name and _G[name .. "NeedButton"], "need" },
-        { name and _G[name .. "GreedButton"], "greed" },
-    }
-    for i = 1, #candidates do -- any of them can be missing
-        local b, choice = candidates[i][1], candidates[i][2]
-        if type(b) == "table" and b.HookScript then list[b] = choice end
+    local list, seen = {}, {}
+    local function add(b, choice)
+        if type(b) == "table" and b.HookScript and not seen[b] then
+            seen[b] = true
+            list[#list + 1] = { b = b, choice = choice }
+        end
+    end
+    add(fr.NeedButton, "need")
+    add(fr.GreedButton, "greed")
+    add(fr.DisenchantButton, "de")
+    add(fr.TransmogButton, "transmog")
+    add(fr.PassButton, "pass")
+    if name then
+        add(_G[name .. "RollButton"], "need")
+        add(_G[name .. "NeedButton"], "need")
+        add(_G[name .. "GreedButton"], "greed")
+        add(_G[name .. "DisenchantButton"], "de")
+        add(_G[name .. "PassButton"], "pass")
     end
     return list
 end
 
--- A small number under each Need and Greed button: how many picked it so far.
-function updateCounts(r)
-    local fr = lootFrameFor(r.id)
-    if not fr then return end
-    local n = { need = 0, greed = 0 }
-    for _, p in pairs(r.players or {}) do
-        if n[p.choice] then n[p.choice] = n[p.choice] + 1 end
+local function tally(r)
+    local n = {}
+    for _, p in pairs(r.players) do
+        if p.choice then n[p.choice] = (n[p.choice] or 0) + 1 end
     end
-    for b, choice in pairs(rollButtons(fr)) do
-        if not b.encoreCount then
-            b.encoreCount = b:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-            b.encoreCount:SetPoint("TOP", b, "BOTTOM", 0, 1)
+    return n
+end
+
+-- Group members who haven't picked yet (empty once the roll is decided).
+local function waitingFor(r)
+    local list = {}
+    if r.over or r.winner or r.allPassed then return list end
+    if r.history then
+        for who in pairs(r.waiting or {}) do list[#list + 1] = who end
+    else
+        for who in pairs(roster()) do if not r.players[who] then list[#list + 1] = who end end
+    end
+    table.sort(list)
+    return list
+end
+
+local function classColor(class)
+    local c = class and (CUSTOM_CLASS_COLORS or RAID_CLASS_COLORS)[class]
+    return c and { c.r, c.g, c.b } or UI.INK
+end
+
+-- The copper count badge on a button's bottom-right corner. Hidden at 0.
+local function badge(b)
+    if b.encoreBadge then return b.encoreBadge end
+    local f = CreateFrame("Frame", nil, b)
+    f:SetFrameLevel(b:GetFrameLevel() + 5)
+    f:SetPoint("CENTER", b, "BOTTOMRIGHT", -3, 4)
+    f.edge = f:CreateTexture(nil, "BACKGROUND")
+    f.edge:SetPoint("CENTER")
+    f.edge:SetColorTexture(0.12, 0.06, 0.02, 1)
+    f.fill = f:CreateTexture(nil, "ARTWORK")
+    f.fill:SetPoint("CENTER")
+    local c = UI.COPPER
+    UI.Fade(f.fill, "VERTICAL", c[1] * 0.8, c[2] * 0.7, c[3] * 0.5, 1,
+        math.min(1, c[1] * 1.05), math.min(1, c[2] * 1.2), math.min(1, c[3] * 1.6), 1)
+    if f.CreateMaskTexture and f.fill.AddMaskTexture then
+        for _, t in ipairs({ f.edge, f.fill }) do
+            local m = f:CreateMaskTexture()
+            m:SetTexture(CIRCLE, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+            m:SetAllPoints(t)
+            t:AddMaskTexture(m)
         end
-        local c = n[choice] or 0
-        b.encoreCount:SetText(c > 0 and tostring(c) or "")
-        b.encoreCount:SetShown(feature and feature.active and true or false)
     end
+    f.text = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    f.text:SetPoint("CENTER", 0.5, 0)
+    f.text:SetTextColor(0.1, 0.05, 0.01)
+    f.text:SetShadowOffset(0, 0)
+    b.encoreBadge = f
+    return f
+end
+
+local function setBadge(b, n)
+    if not n or n <= 0 then
+        if b.encoreBadge then b.encoreBadge:Hide() end
+        return
+    end
+    local f = badge(b)
+    local size = n >= 10 and 19 or 16
+    f:SetSize(size, size)
+    f.edge:SetSize(size, size)
+    f.fill:SetSize(size - 2, size - 2)
+    f.text:SetText(tostring(n))
+    f:Show()
+end
+
+-- Tooltip for one button: who picked it (class coloured), their roll, the winner, and who is still choosing.
+local function showTip(owner, r, choice)
+    local c = CHOICE[choice]
+    if not c then return end
+    local list = {}
+    for who, p in pairs(r.players) do
+        if p.choice == choice then list[#list + 1] = { who = who, p = p } end
+    end
+    table.sort(list, function(a, b)
+        if (a.p.won == true) ~= (b.p.won == true) then return a.p.won == true end
+        local ra, rb = a.p.roll or -1, b.p.roll or -1
+        if ra ~= rb then return ra > rb end
+        return a.who < b.who
+    end)
+    local G, I, D = UI.GOLD, UI.INK, UI.DIM
+    GameTooltip:SetOwner(owner, "ANCHOR_CURSOR")
+    GameTooltip:AddDoubleLine(c.text, tostring(#list), G[1], G[2], G[3], G[1], G[2], G[3])
+    if #list == 0 then GameTooltip:AddLine("Nobody yet", D[1], D[2], D[3]) end
+    local members, self = roster(), me()
+    for _, e in ipairs(list) do
+        local col = classColor(e.p.class or members[e.who])
+        local right, rc = "", I
+        if e.p.won then
+            right, rc = "Won" .. (e.p.roll and (" · " .. e.p.roll) or ""), G
+        elseif e.p.roll then
+            right = tostring(e.p.roll)
+        end
+        GameTooltip:AddDoubleLine(e.who == self and (e.who .. " (you)") or e.who, right, col[1], col[2], col[3], rc[1], rc[2], rc[3])
+    end
+    if feature:Get("waiting") then
+        local wait = waitingFor(r)
+        if #wait > 0 then
+            for i, who in ipairs(wait) do if who == self then wait[i] = "you" end end
+            GameTooltip:AddLine("Still choosing: " .. table.concat(wait, ", "), D[1], D[2], D[3], true)
+        end
+    end
+    UI.StyleTooltip()
+    GameTooltip:Show()
+end
+
+local function tip(owner, r, choice)
+    if not (r and feature and feature.active) then return end
+    local ok, err = pcall(showTip, owner, r, choice)
+    if not ok then geterrorhandler()(err) end
+end
+
+---------------------------------------------------------------------------
+-- The copy: the game closes its roll frame when you pick. This puts a frame of the same size, with the same
+-- buttons, counts and tooltips, in its place until the roll ends.
+---------------------------------------------------------------------------
+local ghostPool = {}
+local layoutGhosts, release -- set further down
+
+-- Where a game frame sits and where its buttons are, in its own units, so the copy can match it.
+local function capture(r, fr)
+    local left, bottom, w, h = fr:GetLeft(), fr:GetBottom(), fr:GetWidth(), fr:GetHeight()
+    if not (left and bottom and w and h and w > 0 and h > 0) then return end
+    local scale = fr:GetEffectiveScale()
+    local shape = { scale = scale / UIParent:GetEffectiveScale(), left = left, bottom = bottom, w = w, h = h, buttons = {} }
+    for _, e in ipairs(rollButtons(fr)) do
+        local b = e.b
+        local bl, bt = b:GetLeft(), b:GetTop()
+        if b:IsShown() and bl and bt then
+            local k = b:GetEffectiveScale() / scale
+            local t = b.GetNormalTexture and b:GetNormalTexture()
+            local atlas = t and t.GetAtlas and t:GetAtlas()
+            shape.buttons[#shape.buttons + 1] = {
+                choice = e.choice, x = bl * k - left, y = bt * k - (bottom + h),
+                w = b:GetWidth() * k, h = b:GetHeight() * k,
+                atlas = (atlas and atlas ~= "") and atlas or nil,
+                tex = t and t.GetTexture and t:GetTexture() or CHOICE[e.choice].icon,
+            }
+        end
+    end
+    if #shape.buttons > 0 then r.shape = shape end
+end
+
+local function dismiss(g)
+    local r = g.roll
+    if r then r.dismissed = true end
+    g:Hide()
+    if layoutGhosts then layoutGhosts() end
+end
+
+local function ghostButton(g, i)
+    local b = g.buttons[i]
+    if b then return b end
+    b = CreateFrame("Button", nil, g)
+    b.ring = b:CreateTexture(nil, "BACKGROUND")
+    b.ring:SetPoint("CENTER")
+    b.ring:SetColorTexture(UI.COPPER[1], UI.COPPER[2], UI.COPPER[3], 0.9)
+    if b.CreateMaskTexture and b.ring.AddMaskTexture then
+        local m = b:CreateMaskTexture()
+        m:SetTexture(CIRCLE, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+        m:SetAllPoints(b.ring)
+        b.ring:AddMaskTexture(m)
+    end
+    b.tex = b:CreateTexture(nil, "ARTWORK")
+    b.tex:SetAllPoints()
+    b:RegisterForClicks("RightButtonUp")
+    b:SetScript("OnClick", function() dismiss(g) end)
+    b:SetScript("OnEnter", function(self) tip(self, g.roll, self.choice) end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    g.buttons[i] = b
+    return b
+end
+
+local function newGhost()
+    local g = CreateFrame("Frame", nil, UIParent)
+    g:SetFrameStrata("HIGH")
+    g:SetClampedToScreen(true)
+    g:EnableMouse(true)
+    UI.Panel(g, 0.94)
+    g:SetScript("OnMouseUp", function(self, button) if button == "RightButton" then dismiss(self) end end)
+
+    g.icon = CreateFrame("Button", nil, g)
+    g.icon:SetPoint("TOPLEFT", 8, -8)
+    g.icon.tex = g.icon:CreateTexture(nil, "ARTWORK")
+    g.icon.tex:SetAllPoints()
+    UI.Border(g.icon, { 0, 0, 0 }, 1)
+    g.icon:RegisterForClicks("RightButtonUp")
+    g.icon:SetScript("OnClick", function() dismiss(g) end)
+    g.icon:SetScript("OnEnter", function(self)
+        if not (g.roll and g.roll.link) then return end
+        GameTooltip:SetOwner(self, "ANCHOR_CURSOR")
+        GameTooltip:SetHyperlink(g.roll.link)
+        GameTooltip:AddLine("Right-click to close this copy.", UI.DIM[1], UI.DIM[2], UI.DIM[3])
+        GameTooltip:Show()
+    end)
+    g.icon:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+    g.title = UI.Text(g, "GameFontNormal", "")
+    g.title:SetPoint("TOPLEFT", g.icon, "TOPRIGHT", 7, -2)
+    g.title:SetWordWrap(false)
+    g.title:SetJustifyH("LEFT")
+    g.status = UI.Text(g, "GameFontHighlightSmall", "", UI.DIM)
+    g.status:SetPoint("TOPLEFT", g.title, "BOTTOMLEFT", 0, -4)
+    g.status:SetWordWrap(false)
+    g.status:SetJustifyH("LEFT")
+
+    g.bar = CreateFrame("StatusBar", nil, g)
+    g.bar:SetPoint("BOTTOMLEFT", 8, 6)
+    g.bar:SetHeight(5)
+    g.bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
+    g.bar:SetStatusBarColor(UI.COPPER[1], UI.COPPER[2], UI.COPPER[3])
+    g.bar:SetMinMaxValues(0, 1)
+    local track = g.bar:CreateTexture(nil, "BACKGROUND")
+    track:SetAllPoints()
+    track:SetColorTexture(0, 0, 0, 0.8)
+
+    g.buttons = {}
+    return g
+end
+
+local function statusText(r)
+    local self = me()
+    if r.winner then
+        local p = r.players[r.winner]
+        local roll = p and p.roll and (" · " .. p.roll) or ""
+        return (r.winner == self and "You won" or (r.winner .. " won")) .. roll, UI.GOLD
+    end
+    if r.allPassed then return "Everyone passed", UI.DIM end
+    local parts = {}
+    local mine = r.players[self]
+    if mine and mine.choice and CHOICE[mine.choice] then parts[#parts + 1] = "You: " .. CHOICE[mine.choice].text end
+    if feature:Get("waiting") then
+        local n = #waitingFor(r)
+        if n > 0 then parts[#parts + 1] = n .. " choosing" end
+    end
+    local left = r.ends and not r.over and math.max(0, math.ceil(r.ends - GetTime())) or nil
+    if left then parts[#parts + 1] = string.format("%d:%02d", math.floor(left / 60), left % 60) end
+    if #parts == 0 then return "Waiting for the rolls", UI.DIM end
+    return table.concat(parts, "  ·  "), UI.DIM
+end
+
+local function drawGhost(g)
+    local r = g.roll
+    if not r then return end
+    local name, _, quality = Q.GetItemInfo(r.link)
+    local qualityColor = (C_Item and C_Item.GetItemQualityColor) or _G.GetItemQualityColor
+    local hex = qualityColor and quality and select(4, qualityColor(quality))
+    g.title:SetText((hex and ("|c" .. hex) or "") .. (name or r.link or "?") .. (hex and "|r" or ""))
+    local text, colour = statusText(r)
+    g.status:SetText(text)
+    UI.Color(g.status, colour)
+    local n = tally(r)
+    local mine = r.players[me()]
+    for _, b in ipairs(g.buttons) do
+        if b:IsShown() then
+            setBadge(b, n[b.choice])
+            b.ring:SetShown(mine ~= nil and mine.choice == b.choice)
+        end
+    end
+    if r.ends and r.total and r.total > 0 and not r.over then
+        g.bar:SetValue(math.max(0, math.min(1, (r.ends - GetTime()) / r.total)))
+        g.bar:Show()
+    else
+        g.bar:Hide()
+    end
+end
+
+local function showGhost(r)
+    if r.dismissed or not r.shape or not feature:Get("keepAfterPick") then return end
+    local g = r.ghost
+    if not g then
+        g = table.remove(ghostPool) or newGhost()
+        r.ghost, g.roll = g, r
+    end
+    local sh = r.shape
+    g:SetScale(sh.scale)
+    g:SetSize(sh.w, sh.h)
+    local iconSize = math.max(20, math.min(36, sh.h - 22))
+    g.icon:SetSize(iconSize, iconSize)
+    g.icon.tex:SetTexture(r.texture or (C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(r.itemID)) or 134400)
+    local minX = sh.w
+    for i, sb in ipairs(sh.buttons) do
+        local b = ghostButton(g, i)
+        b.choice = sb.choice
+        b:SetSize(sb.w, sb.h)
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", g, "TOPLEFT", sb.x, sb.y)
+        b.ring:SetSize(sb.w + 6, sb.h + 6)
+        if sb.atlas and b.tex.SetAtlas then b.tex:SetAtlas(sb.atlas) else b.tex:SetTexture(sb.tex) end
+        b:Show()
+        minX = math.min(minX, sb.x)
+    end
+    for i = #sh.buttons + 1, #g.buttons do g.buttons[i]:Hide() end
+    g.title:SetPoint("RIGHT", g, "LEFT", minX - 6, 0)
+    g.status:SetPoint("RIGHT", g, "LEFT", minX - 6, 0)
+    g.bar:SetPoint("RIGHT", g, "LEFT", minX - 6, 0)
+    g.elapsed = 0
+    g:SetScript("OnUpdate", function(self, elapsed)
+        self.elapsed = (self.elapsed or 0) + elapsed
+        if self.elapsed < 0.25 then return end
+        self.elapsed = 0
+        local ok, err = pcall(drawGhost, self)
+        if not ok then self:SetScript("OnUpdate", nil) geterrorhandler()(err) end
+    end)
+    drawGhost(g)
+    g:Show()
+    layoutGhosts()
+end
+
+-- Copies stack above the game's roll frames that are still open; with none open, the oldest copy sits where its
+-- game frame was.
+function layoutGhosts()
+    local anchor, top
+    eachLootFrame(function(fr)
+        if fr:IsShown() then
+            local t = fr:GetTop()
+            if t then
+                t = t * fr:GetEffectiveScale()
+                if not top or t > top then top, anchor = t, fr end
+            end
+        end
+    end)
+    local prev
+    for _, r in ipairs(order) do
+        local g = r.ghost
+        if g and g:IsShown() then
+            g:ClearAllPoints()
+            if prev then
+                g:SetPoint("BOTTOMLEFT", prev, "TOPLEFT", 0, 4)
+            elseif anchor then
+                g:SetPoint("BOTTOMLEFT", anchor, "TOPLEFT", 0, 4)
+            else
+                g:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", r.shape.left, r.shape.bottom)
+            end
+            prev = g
+        end
+    end
+end
+
+-- Counts on the game frame showing this roll (if it's open) and on its copy.
+local function redraw(r)
+    local fr = lootFrameFor(r.id)
+    if fr then
+        capture(r, fr)
+        local n = tally(r)
+        for _, e in ipairs(rollButtons(fr)) do setBadge(e.b, n[e.choice]) end
+    end
+    if r.ghost and r.ghost:IsShown() then drawGhost(r.ghost) end
+end
+
+local function safeRedraw(r)
+    local ok, err = pcall(redraw, r)
+    if not ok then geterrorhandler()(err) end
+end
+
+local hookedFrames = {}
+local function rollOf(fr)
+    local id = fr.rollID
+    return id and rolls[id]
 end
 
 local function hookLootFrame(fr)
-    if not fr or hookedFrames[fr] then return end
+    if hookedFrames[fr] then return end
     hookedFrames[fr] = true
-    for b in pairs(rollButtons(fr)) do
-        b:HookScript("OnEnter", function()
-            if not (feature and feature.active and feature:Get("hover")) then return end
-            local r = fr.rollID and rolls[fr.rollID]
-            if not r or r.dismissed then return end
-            r.hovered = fr
-            local ok, err = pcall(draw, r)
+    for _, e in ipairs(rollButtons(fr)) do
+        local choice = e.choice
+        e.b:HookScript("OnEnter", function(b) tip(b, rollOf(fr), choice) end)
+        e.b:HookScript("OnLeave", function(b) if GameTooltip:IsOwned(b) then GameTooltip:Hide() end end)
+    end
+    fr:HookScript("OnShow", function(self)
+        if not (feature and feature.active) then return end
+        -- A frame is reused for the next roll: clear the old counts until this roll's are drawn.
+        for _, e in ipairs(rollButtons(self)) do setBadge(e.b, 0) end
+        C_Timer.After(0, function()
+            local r = rollOf(self)
+            if r then safeRedraw(r) end
+            layoutGhosts()
+        end)
+    end)
+    fr:HookScript("OnHide", function(self)
+        if not (feature and feature.active) then return end
+        for _, e in ipairs(rollButtons(self)) do setBadge(e.b, 0) end
+        local r = rollOf(self)
+        if r and rolls[r.id] == r then
+            pcall(capture, r, self) -- still placed while it hides
+            local ok, err = pcall(showGhost, r)
             if not ok then geterrorhandler()(err) end
-        end)
-        b:HookScript("OnLeave", function()
-            local r = fr.rollID and rolls[fr.rollID]
-            if r then r.hovered = nil if r.window and feature:Get("hover") then r.window:Hide() end end
-        end)
-    end
+        end
+        C_Timer.After(0, layoutGhosts)
+    end)
 end
 
-local function hookAllLootFrames()
-    local container = _G.GroupLootContainer
-    if type(container) == "table" and type(container.rollFrames) == "table" then
-        for _, fr in pairs(container.rollFrames) do hookLootFrame(fr) end
-    end
-    for i = 1, tonumber(NUM_GROUP_LOOT_FRAMES) or 4 do hookLootFrame(_G["GroupLootFrame" .. i]) end
-end
+local function hookAllLootFrames() eachLootFrame(hookLootFrame) end
 
-local function release(r)
-    if r.window then
-        r.window:Hide()
-        r.window.roll = nil
-        pool[#pool + 1] = r.window
-        r.window = nil
+function release(r)
+    local g = r.ghost
+    if g then
+        g:Hide()
+        g:SetScript("OnUpdate", nil)
+        g.roll = nil
+        ghostPool[#ghostPool + 1] = g
+        r.ghost = nil
     end
     rolls[r.id] = nil
     for i, o in ipairs(order) do if o == r then table.remove(order, i) break end end
-    layout()
+    layoutGhosts()
 end
 
 local function finish(r)
     if r.over then return end
     r.over = true
-    local keep = feature:Get("keep") or 5
-    r.doneAt = GetTime()
-    C_Timer.After(keep, function()
+    safeRedraw(r)
+    C_Timer.After(feature:Get("keep") or 5, function()
         if rolls[r.id] == r then release(r) end
     end)
-end
-
-local function redraw(r)
-    if r.dismissed then return end
-    local ok, err = pcall(draw, r)
-    if not ok then geterrorhandler()(err) end
 end
 
 ---------------------------------------------------------------------------
@@ -513,7 +680,7 @@ local function syncDrop(encounterID, lootListID)
             C_Timer.After(keep, function() if rolls[r.id] == r then release(r) end end)
         end
     end
-    redraw(r)
+    safeRedraw(r)
 end
 
 local function syncEncounter(encounterID)
@@ -532,29 +699,33 @@ local function syncLatest()
     if last and last.encounterID then syncEncounter(last.encounterID) end
 end
 
+
 feature = Q:Feature{
     id = "whoRolled", tab = "qol", section = "Loot and bags", name = "Who rolled what",
-    desc = "A small window next to each group loot roll: who picked Need, Greed or Pass, what each one rolled, who won, and who is still choosing.",
-    defaults = { keep = 5, waiting = true, hover = true },
+    desc = "Counts on the Need, Greed and Pass buttons of each group loot roll. Hover a button to see who picked it, what they rolled and who won.",
+    defaults = { keep = 5, waiting = true, keepAfterPick = true },
     options = {
-        { kind = "check", key = "hover", name = "Only while hovering Need or Greed", tip = "Shows the window only while the mouse is on a roll's Need or Greed button, next to that roll. Off: a window opens for every roll and stays until a few seconds after it ends." },
-        { kind = "check", key = "waiting", name = "Show who is still choosing" },
+        { kind = "check", key = "waiting", name = "Show who is still choosing", tip = "Lists them at the bottom of each button's tooltip." },
+        { kind = "check", key = "keepAfterPick", name = "Keep the roll in view after I pick", tip = "The game closes its roll frame when you click. This puts a copy with the same buttons, counts and tooltips in its place until the roll ends. Right-click the copy to close it." },
         { kind = "slider", key = "keep", name = "Stays after the roll ends", min = 1, max = 60, step = 1, fmt = function(v) return v .. " s" end },
-        { kind = "note", text = "Drag a window to move it; the cross closes it. Hover the item for its tooltip." },
     },
     detect = { { addon = "RollTracker" }, { addon = "RollTrackerClassic" }, { addon = "LootRollTracker" } },
     Enable = function(f)
+        hookAllLootFrames()
         f:On("START_LOOT_ROLL", function(_, rollID, rollTime)
             local link = GetLootRollItemLink and GetLootRollItemLink(rollID)
             if not link then return end
             local texture = GetLootRollItemInfo and GetLootRollItemInfo(rollID)
-            local r = { id = rollID, link = link, itemID = itemID(link), texture = texture, players = {}, ends = rollTime and (GetTime() + rollTime / 1000) or nil }
+            local total = rollTime and rollTime / 1000 or nil
+            local r = { id = rollID, link = link, itemID = itemID(link), texture = texture, players = {},
+                ends = total and (GetTime() + total) or nil, total = total }
             rolls[rollID] = r
             order[#order + 1] = r
             -- The game places its frame a moment later.
             C_Timer.After(0.05, function()
                 hookAllLootFrames()
-                if rolls[rollID] == r then redraw(r) syncLatest() end
+                if rolls[rollID] == r then safeRedraw(r) syncLatest() end
+                layoutGhosts()
             end)
         end)
         f:On("LOOT_HISTORY_UPDATE_DROP", function(_, encounterID, lootListID) syncDrop(encounterID, lootListID) end)
@@ -562,7 +733,7 @@ feature = Q:Feature{
         f:On("CANCEL_LOOT_ROLL", function(_, rollID)
             local r = rolls[rollID]
             if r then
-                -- Results keep arriving for a few seconds; the window stays put.
+                -- Results keep arriving for a few seconds after the game closes the roll.
                 C_Timer.After(8, function() if rolls[rollID] == r then finish(r) end end)
             end
         end)
@@ -575,15 +746,7 @@ feature = Q:Feature{
             end
             if not m or not m.item then return end
             local r = rollFor(m.item, (m.kind ~= "rolled" and m.kind ~= "won") and m.who or nil)
-            if not r and m.kind ~= "allpassed" and m.kind ~= "won" then
-                -- A roll the game didn't announce to us (not eligible, or it started before a /reload).
-                local id = "chat:" .. (itemID(m.item) or m.item) .. ":" .. math.floor(GetTime())
-                r = { id = id, link = m.item, itemID = itemID(m.item), players = {}, chat = true }
-                rolls[id] = r
-                order[#order + 1] = r
-                C_Timer.After(90, function() if rolls[id] == r then finish(r) end end)
-            end
-            if not r or r.history then return end
+            if not r or r.history then return end -- no roll frame of ours for it, or the loot history has it
             if m.kind == "allpassed" then
                 r.allPassed = true
                 finish(r)
@@ -602,16 +765,21 @@ feature = Q:Feature{
                 p.choice = m.kind
                 r.players[m.who] = p
             end
-            redraw(r)
+            safeRedraw(r)
         end)
-        f:Ticker(1, function()
-            for _, r in ipairs(order) do
-                if not r.over and r.window and r.window:IsShown() then redraw(r) end
-            end
-        end)
+    end,
+    OnOption = function(_, key, value)
+        if key == "keepAfterPick" and not value then
+            for _, r in ipairs(order) do if r.ghost then r.ghost:Hide() end end
+            layoutGhosts()
+        end
+        for _, r in ipairs(order) do safeRedraw(r) end
     end,
     Disable = function()
         for i = #order, 1, -1 do release(order[i]) end
+        eachLootFrame(function(fr)
+            for _, e in ipairs(rollButtons(fr)) do setBadge(e.b, 0) end
+        end)
     end,
 }
 
