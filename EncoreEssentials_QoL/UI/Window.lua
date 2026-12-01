@@ -164,7 +164,6 @@ local function lockControl(f, c)
 end
 
 -- Back to the feature's defaults (asks first).
-StaticPopupDialogs = StaticPopupDialogs or {}
 StaticPopupDialogs.ENCORE_QOL_RESET_FEATURE = {
     text = "Set every setting of %s back to its default?",
     button1 = YES or "Yes", button2 = NO or "No",
