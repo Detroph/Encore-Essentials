@@ -89,6 +89,7 @@ StaticPopupDialogs["ENCORE_RELOAD_LOOK"] = {
     hideOnEscape = true,
 }
 function Encore:SetLook(key)
+    if key == "soft" then key = "modern" end -- Soft replaced Modern; its saved key stays "modern"
     local valid = false
     for _, k in ipairs(self.UI.LOOKS) do if k == key then valid = true end end
     if not valid then

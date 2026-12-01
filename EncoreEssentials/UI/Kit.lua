@@ -4,8 +4,11 @@
 --
 -- Three looks, picked in Options and applied to every Encore window after a reload (UI.look):
 --   encore  the copper-tinted portrait frame described above (the default)
---   modern  flat dark panels with thin edges, the module icon in a title bar, underlined tabs
+--   modern  shown as "Soft" (it replaced Modern, Det 2026-12-01; the saved key stays "modern"): warm dark panels
+--           with rounded corners and hairline edges, the module icon and an upper-case title in a title bar,
+--           underlined tabs, calmer colours
 --   blizz   the game's own grey frame, red buttons, grey insets and tabs, no copper
+-- Every large window (700 x 420 or more) also gets the Encore mark, the corner medallion at 5%, in every look.
 -- UI.SetLook runs once the saved settings are loaded (Core.lua). It changes UI.COPPER, UI.INK, UI.DIM and UI.BG in
 -- place, so code that keeps a reference to those tables gets the chosen look's colours too.
 local _, ns = ...
@@ -28,12 +31,18 @@ UI.FONT_MODERN = "Interface\\AddOns\\EncoreEssentials\\Media\\BarlowSemiCondense
 UI.LOOKS = { "encore", "modern", "blizz" }
 UI.look = "encore"
 local LOOK_COLOURS = {
-    encore = { COPPER = { 0.92, 0.58, 0.22 }, INK = { 0.95, 0.90, 0.81 }, DIM = { 0.64, 0.57, 0.47 }, BG = { 0.08, 0.06, 0.04 } },
-    modern = { COPPER = { 0.92, 0.58, 0.22 }, INK = { 0.93, 0.89, 0.84 }, DIM = { 0.56, 0.51, 0.45 }, BG = { 0.07, 0.063, 0.066 } },
-    blizz = { COPPER = { 0.60, 0.57, 0.52 }, INK = { 1, 1, 1 }, DIM = { 0.62, 0.62, 0.62 }, BG = { 0.06, 0.06, 0.07 } },
+    encore = { COPPER = { 0.92, 0.58, 0.22 }, GOLD = { 1, 0.82, 0 }, INK = { 0.95, 0.90, 0.81 }, DIM = { 0.64, 0.57, 0.47 },
+        BG = { 0.08, 0.06, 0.04 }, RED = { 0.78, 0.15, 0.11 }, TEAL = { 0.07, 0.78, 0.78 } },
+    -- Soft: sand instead of copper, a pale gold, warm ink, a muted red and teal
+    modern = { COPPER = { 0.84, 0.67, 0.49 }, GOLD = { 0.96, 0.82, 0.50 }, INK = { 0.93, 0.89, 0.85 }, DIM = { 0.62, 0.57, 0.51 },
+        BG = { 0.118, 0.094, 0.078 }, RED = { 0.80, 0.38, 0.34 }, TEAL = { 0.43, 0.77, 0.75 } },
+    blizz = { COPPER = { 0.60, 0.57, 0.52 }, GOLD = { 1, 0.82, 0 }, INK = { 1, 1, 1 }, DIM = { 0.62, 0.62, 0.62 },
+        BG = { 0.06, 0.06, 0.07 }, RED = { 0.78, 0.15, 0.11 }, TEAL = { 0.07, 0.78, 0.78 } },
 }
--- Modern's quiet edge for buttons, panels and dropdowns (copper is kept for hover and accents).
-local MODERN_EDGE = { 0.23, 0.19, 0.16 }
+-- Soft's hairline: a pale sand edge at low alpha (SOFT_EDGE_A), for buttons, panels, wells and dropdowns.
+local MODERN_EDGE = { 0.92, 0.75, 0.57 }
+local SOFT_EDGE_A = 0.14
+function UI.IsSoft() return UI.look == "modern" end
 
 function UI.SetLook(key)
     if not LOOK_COLOURS[key] then key = "encore" end
@@ -74,7 +83,7 @@ function UI.TitleFont(fs, size)
     local modern = UI.look == "modern"
     local ok = fs:SetFont(modern and UI.FONT_MODERN or UI.FONT_TITLE, size or 16, "")
     if not ok then fs:SetFontObject(GameFontNormalLarge) end
-    UI.Color(fs, modern and UI.INK or UI.GOLD)
+    UI.Color(fs, UI.GOLD)
 end
 
 -- A 1-unit edge on all four sides, kept at least one real screen pixel at small UI scales.
@@ -123,11 +132,91 @@ local function paint(t, c, a)
     for _, x in ipairs(t) do x:SetColorTexture(c[1], c[2], c[3], a or 1) end
 end
 
+---------------------------------------------------------------------------
+-- Rounded shapes for the Soft look. UI.Round fills a frame with rounded corners (a quarter of a white disc in each
+-- corner, three bands between them); UI.RoundEdge draws a hairline round it (quarter rings and four thin lines).
+-- Both return an object with :SetColor(r, g, b, a), :SetShown(shown), :SetAlpha(a) and .parts (the textures).
+---------------------------------------------------------------------------
+local CORNER, RING = nil, nil -- set below once UI.MEDIA exists
+local QUADS = { { "TOPLEFT", 0, 0.5, 0, 0.5 }, { "TOPRIGHT", 0.5, 1, 0, 0.5 }, { "BOTTOMLEFT", 0, 0.5, 0.5, 1 }, { "BOTTOMRIGHT", 0.5, 1, 0.5, 1 } }
+local function shape(parts)
+    local o = { parts = parts }
+    function o:SetColor(r, g, b, a) for _, t in ipairs(self.parts) do t:SetVertexColor(r, g, b, a or 1) end end
+    function o:SetShown(shown) for _, t in ipairs(self.parts) do t:SetShown(shown) end end
+    function o:SetAlpha(a) for _, t in ipairs(self.parts) do t:SetAlpha(a) end end
+    function o:Show() self:SetShown(true) end
+    function o:Hide() self:SetShown(false) end
+    return o
+end
+local function plain(f, layer, sub)
+    local t = f:CreateTexture(nil, layer, nil, sub)
+    t:SetColorTexture(1, 1, 1, 1)
+    if t.SetSnapToPixelGrid then t:SetSnapToPixelGrid(false); t:SetTexelSnappingBias(0) end
+    return t
+end
+-- inset: distance from the frame's edges (default 0); r: corner radius
+function UI.Round(f, r, colour, layer, sub, inset)
+    layer, sub, inset, r = layer or "BACKGROUND", sub or 0, inset or 0, r or 8
+    local parts = {}
+    for i, q in ipairs(QUADS) do
+        local t = f:CreateTexture(nil, layer, nil, sub)
+        t:SetTexture(CORNER)
+        t:SetTexCoord(q[2], q[3], q[4], q[5])
+        t:SetSize(r, r)
+        local dx = q[1]:find("LEFT") and inset or -inset
+        local dy = q[1]:find("TOP") and -inset or inset
+        t:SetPoint(q[1], dx, dy)
+        parts[i] = t
+    end
+    local top = plain(f, layer, sub)
+    top:SetPoint("TOPLEFT", parts[1], "TOPRIGHT"); top:SetPoint("BOTTOMRIGHT", parts[2], "BOTTOMLEFT")
+    local bottom = plain(f, layer, sub)
+    bottom:SetPoint("TOPLEFT", parts[3], "TOPRIGHT"); bottom:SetPoint("BOTTOMRIGHT", parts[4], "BOTTOMLEFT")
+    local mid = plain(f, layer, sub)
+    mid:SetPoint("TOPLEFT", parts[1], "BOTTOMLEFT"); mid:SetPoint("BOTTOMRIGHT", parts[4], "TOPRIGHT")
+    parts[5], parts[6], parts[7] = top, bottom, mid
+    local o = shape(parts)
+    if colour then o:SetColor(colour[1], colour[2], colour[3], colour[4]) end
+    return o
+end
+function UI.RoundEdge(f, r, colour, layer, sub, inset)
+    layer, sub, inset, r = layer or "BORDER", sub or 0, inset or 0, r or 8
+    local parts, w = {}, r / 8 -- the ring texture's line is an eighth of its radius
+    for i, q in ipairs(QUADS) do
+        local t = f:CreateTexture(nil, layer, nil, sub)
+        t:SetTexture(RING)
+        t:SetTexCoord(q[2], q[3], q[4], q[5])
+        t:SetSize(r, r)
+        t:SetPoint(q[1], q[1]:find("LEFT") and inset or -inset, q[1]:find("TOP") and -inset or inset)
+        parts[i] = t
+    end
+    -- top, bottom, left, right
+    local top = plain(f, layer, sub); top:SetPoint("TOPLEFT", parts[1], "TOPRIGHT"); top:SetPoint("TOPRIGHT", parts[2], "TOPLEFT"); top:SetHeight(w)
+    local bottom = plain(f, layer, sub); bottom:SetPoint("BOTTOMLEFT", parts[3], "BOTTOMRIGHT"); bottom:SetPoint("BOTTOMRIGHT", parts[4], "BOTTOMLEFT"); bottom:SetHeight(w)
+    local left = plain(f, layer, sub); left:SetPoint("TOPLEFT", parts[1], "BOTTOMLEFT"); left:SetPoint("BOTTOMLEFT", parts[3], "TOPLEFT"); left:SetWidth(w)
+    local right = plain(f, layer, sub); right:SetPoint("TOPRIGHT", parts[2], "BOTTOMRIGHT"); right:SetPoint("BOTTOMRIGHT", parts[4], "TOPRIGHT"); right:SetWidth(w)
+    parts[5], parts[6], parts[7], parts[8] = top, bottom, left, right
+    local o = shape(parts)
+    if colour then o:SetColor(colour[1], colour[2], colour[3], colour[4]) end
+    return o
+end
+-- A Soft pane: rounded fill and hairline, with f:SetBorderColor(c, a) like UI.Border gives
+local function softPane(f, r, fill, edgeA)
+    local bg = UI.Round(f, r, fill, "BACKGROUND", 0)
+    local edge = UI.RoundEdge(f, r, { MODERN_EDGE[1], MODERN_EDGE[2], MODERN_EDGE[3], edgeA or SOFT_EDGE_A }, "BORDER", 0)
+    function f:SetBorderColor(c, a) edge:SetColor(c[1], c[2], c[3], a or 1) end
+    return bg, edge
+end
+
 function UI.Panel(f, alpha)
+    if UI.look == "modern" then
+        local bg = softPane(f, 6, { UI.BG[1], UI.BG[2], UI.BG[3], alpha or 0.94 })
+        return bg
+    end
     local bg = f:CreateTexture(nil, "BACKGROUND")
     bg:SetAllPoints()
     bg:SetColorTexture(UI.BG[1], UI.BG[2], UI.BG[3], alpha or 0.94)
-    if UI.look == "modern" then UI.Border(f, MODERN_EDGE, 1) else UI.Border(f, UI.COPPER, 0.8) end
+    UI.Border(f, UI.COPPER, 0.8)
     return bg
 end
 
@@ -157,8 +246,8 @@ function UI.StyleTooltip(tip)
     local nine = tip.NineSlice
     if not (nine and nine.SetBorderColor) then return end
     if pcall(function()
-        nine:SetBorderColor(UI.COPPER[1], UI.COPPER[2], UI.COPPER[3], 0.75)
-        if nine.SetCenterColor then nine:SetCenterColor(0.06, 0.05, 0.047, 0.96) end
+        nine:SetBorderColor(UI.COPPER[1], UI.COPPER[2], UI.COPPER[3], 0.45)
+        if nine.SetCenterColor then nine:SetCenterColor(0.125, 0.10, 0.082, 0.97) end
     end) then tipStyled = true end
 end
 if GameTooltip and GameTooltip.HookScript then
@@ -204,15 +293,53 @@ end
 -- Blizzlike: the game's red button with gold text; the picked one is pressed in with a gold edge.
 local BUTTON = {
     encore = { off = { { 0.09, 0.06, 0.04 }, { 0.17, 0.13, 0.09 } }, on = { { 0.23, 0.01, 0 }, { 0.76, 0.08, 0.05 } } },
-    modern = { off = { { 0.118, 0.102, 0.09 }, { 0.118, 0.102, 0.09 } }, on = { { 0.55, 0.11, 0.07 }, { 0.55, 0.11, 0.07 } },
-        edge = MODERN_EDGE, onEdge = { 0.71, 0.22, 0.16 } },
+    -- Soft: a faint sand wash with a hairline and rounded corners; picked = muted red (drawn by softButton)
+    modern = { off = { { 0.92, 0.75, 0.57 } }, offA = 0.07, on = { { 0.69, 0.29, 0.25 } }, edge = MODERN_EDGE, edgeA = SOFT_EDGE_A,
+        onEdge = { 0.80, 0.38, 0.34 }, hoverEdge = { 0.84, 0.67, 0.49 }, hoverA = 0.6 },
     blizz = { off = { { 0.30, 0.04, 0.02 }, { 0.64, 0.11, 0.07 } }, on = { { 0.56, 0.09, 0.05 }, { 0.27, 0.03, 0.01 } },
         edge = { 0, 0, 0 }, onEdge = { 0.79, 0.65, 0.25 }, rim = { 0.65, 0.54, 0.30 } },
 }
+local function softButton(b, look)
+    b.bgOn = UI.Round(b, 5, { look.on[1][1], look.on[1][2], look.on[1][3], 1 }, "BACKGROUND", 0)
+    b.bgOff = UI.Round(b, 5, { look.off[1][1], look.off[1][2], look.off[1][3], look.offA }, "BACKGROUND", 0)
+    local edge = UI.RoundEdge(b, 5, nil, "BORDER", 0)
+    local hl = UI.Round(b, 5, { 1, 0.95, 0.85, 0.06 }, "HIGHLIGHT", 0)
+    local function paintEdge(self)
+        if self.on then edge:SetColor(look.onEdge[1], look.onEdge[2], look.onEdge[3], 1)
+        elseif self.hover then edge:SetColor(look.hoverEdge[1], look.hoverEdge[2], look.hoverEdge[3], look.hoverA)
+        else edge:SetColor(look.edge[1], look.edge[2], look.edge[3], look.edgeA) end
+    end
+    return paintEdge, hl
+end
 function UI.Button(parent, text, onClick, width, style)
     local look = BUTTON[UI.look] or BUTTON.encore
     local b = CreateFrame("Button", nil, parent)
     b:SetSize(width or 120, 22)
+    if UI.look == "modern" then
+        local paintEdge = softButton(b, look)
+        local fs = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        fs:SetPoint("LEFT", 4, 0); fs:SetPoint("RIGHT", -4, 0)
+        fs:SetWordWrap(false)
+        b:SetFontString(fs)
+        b:SetNormalFontObject(GameFontHighlightSmall)
+        b:SetHighlightFontObject(GameFontHighlightSmall)
+        b:SetDisabledFontObject(GameFontDisableSmall)
+        b:SetPushedTextOffset(1, -1)
+        function b:SetOn(on)
+            self.on = on and true or false
+            self.bgOn:SetShown(self.on)
+            self.bgOff:SetShown(not self.on)
+            paintEdge(self)
+        end
+        b:HookScript("OnEnter", function(self) self.hover = true; paintEdge(self) end)
+        b:HookScript("OnLeave", function(self) self.hover = nil; paintEdge(self) end)
+        b:SetScript("OnEnable", function(self) self.bgOn:SetAlpha(1); self.bgOff:SetAlpha(1) end)
+        b:SetScript("OnDisable", function(self) self.bgOn:SetAlpha(0.4); self.bgOff:SetAlpha(0.6) end)
+        b:SetOn(style == "on")
+        b:SetText(text or "")
+        b:SetScript("OnClick", function(self, button) if onClick then onClick(self, button) end end)
+        return b
+    end
     b.bgOn = b:CreateTexture(nil, "BACKGROUND")
     b.bgOn:SetPoint("TOPLEFT", 1, -1); b.bgOn:SetPoint("BOTTOMRIGHT", -1, 1)
     fade(b.bgOn, look.on[1], look.on[2])
@@ -265,8 +392,8 @@ function UI.Well(parent)
     local bg = f:CreateTexture(nil, "BACKGROUND")
     bg:SetAllPoints()
     if UI.look == "modern" then
-        bg:SetColorTexture(0.043, 0.039, 0.039, 0.92)
-        UI.Border(f, { 0.14, 0.118, 0.10 }, 1)
+        bg:Hide()
+        softPane(f, 6, { 0.047, 0.031, 0.02, 0.30 }, 0.07)
     elseif UI.look == "blizz" then
         bg:SetColorTexture(0, 0, 0, 0.5)
         UI.Border(f, { 0, 0, 0 }, 1)
@@ -286,7 +413,7 @@ function UI.Gem(parent, point, x, y)
     f:SetSize(18, 18)
     f:SetPoint("CENTER", parent, point, x, y)
     f:SetFrameLevel(parent:GetFrameLevel() + 30)
-    if UI.look == "blizz" then
+    if UI.look == "blizz" or UI.look == "modern" then -- Soft has no gem either
         f:Hide()
         return f
     end
@@ -310,6 +437,107 @@ end
 
 UI.MEDIA = "Interface\\AddOns\\EncoreEssentials\\Media\\"
 UI.CREST = UI.MEDIA .. "encore-crest"
+CORNER, RING = UI.MEDIA .. "soft-corner", UI.MEDIA .. "soft-ring"
+
+---------------------------------------------------------------------------
+-- The Encore mark: the corner medallion (ring, four points, the ribbon infinity) at 5%, in the bottom right of
+-- every large window and cut by its edge (Det 2026-12-01). It sits on top of the window's background layer, so the
+-- Encore and Blizzlike background textures still show, and under everything else. Shown while the window is at
+-- least 700 x 420; it follows the window's size.
+---------------------------------------------------------------------------
+UI.MARK = UI.MEDIA .. "encore-mark"
+local MARK_W, MARK_H, MARK_A = 700, 420, 0.05
+function UI.Mark(f, inset)
+    if f.encoreMark then return f.encoreMark end
+    inset = inset or 3
+    local t = f:CreateTexture(nil, "BACKGROUND", nil, 7)
+    t:SetTexture(UI.MARK)
+    t:SetVertexColor(UI.GOLD[1], UI.GOLD[2], UI.GOLD[3], MARK_A)
+    t:SetPoint("BOTTOMRIGHT", -inset, inset)
+    f.encoreMark = t
+    local function place()
+        local w, h = f:GetWidth() or 0, f:GetHeight() or 0
+        if w < MARK_W or h < MARK_H then t:Hide() return end
+        -- the medallion is 0.95 x the window's height, pushed 20% past the right edge and 24% past the bottom
+        local s = h * 0.95
+        local u0 = math.max(0, 0.8 * s - w + inset) -- mark units cut off on the left (only in very tall windows)
+        local u1, v1 = 0.8 * s - inset, 0.76 * s - inset
+        t:SetSize(u1 - u0, v1)
+        t:SetTexCoord(u0 / s, u1 / s, 0, v1 / s)
+        t:Show()
+    end
+    place()
+    if f.HookScript then f:HookScript("OnSizeChanged", place) end
+    return t
+end
+
+---------------------------------------------------------------------------
+-- Side tabs: square icon tabs outside a window's edge, like the spellbook's skill-line tabs. Each icon gets a frame
+-- of its own that covers the black edge baked into the game's icons, one per look; the picked tab sticks out
+-- further and its frame glows. UI.SideTab(parent, icon, title, onClick) -> button with :SetOn(on).
+-- Anchor it with its window-side edge tucked 4 units under the window (side = "LEFT" or "RIGHT": which side of the
+-- window it sits on).
+---------------------------------------------------------------------------
+UI.ICON_MASK, UI.ICON_FRAME = UI.MEDIA .. "icon-mask", UI.MEDIA .. "icon-frame"
+local TAB_FRAME = {
+    modern = { body = { 0.145, 0.118, 0.098, 1 }, ring = { 0.17, 0.137, 0.114 }, line = { 0.96, 0.82, 0.50, 0.85 }, off = { 0.92, 0.75, 0.57, 0.20 }, glow = { 0.96, 0.82, 0.50 } },
+    encore = { body = { 0.05, 0.035, 0.025, 1 }, ring = { 0.03, 0.02, 0.016 }, line = { 0.92, 0.58, 0.22, 1 }, off = { 0.46, 0.29, 0.13, 1 }, glow = { 0.92, 0.58, 0.22 } },
+    blizz = { body = { 0.06, 0.06, 0.065, 1 }, ring = { 0.02, 0.02, 0.02 }, line = { 1, 0.82, 0, 1 }, off = { 0.50, 0.47, 0.42, 1 }, glow = { 1, 0.82, 0 } },
+}
+function UI.SideTab(parent, icon, title, onClick, side)
+    local look = TAB_FRAME[UI.look] or TAB_FRAME.encore
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(50, 50)
+    b.side = side or "LEFT"
+    if UI.look == "modern" then
+        UI.Round(b, 8, look.body, "BACKGROUND", 0)
+        UI.RoundEdge(b, 8, { MODERN_EDGE[1], MODERN_EDGE[2], MODERN_EDGE[3], SOFT_EDGE_A }, "BORDER", 0)
+    else
+        local bg = b:CreateTexture(nil, "BACKGROUND")
+        bg:SetAllPoints()
+        bg:SetColorTexture(look.body[1], look.body[2], look.body[3], 1)
+        UI.Border(b, { 0, 0, 0 }, 1)
+        b.edge = innerBorder(b, UI.look == "blizz" and { 0.36, 0.34, 0.31 } or { 0.29, 0.22, 0.16 }, 1)
+    end
+    -- the icon, cut to a rounded square by the mask, so the game's own black icon edge never shows
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetSize(36, 36)
+    b.icon:SetPoint("CENTER", b.side == "LEFT" and -2 or 2, 0)
+    b.icon:SetTexture(icon)
+    b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    if b.CreateMaskTexture and b.icon.AddMaskTexture then
+        local mask = b:CreateMaskTexture()
+        mask:SetTexture(UI.ICON_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+        mask:SetAllPoints(b.icon)
+        b.icon:AddMaskTexture(mask)
+    end
+    b.frame = b:CreateTexture(nil, "OVERLAY", nil, 1)
+    b.frame:SetTexture(UI.ICON_FRAME)
+    b.frame:SetPoint("TOPLEFT", b.icon, -1, 1); b.frame:SetPoint("BOTTOMRIGHT", b.icon, 1, -1)
+    b.glow = b:CreateTexture(nil, "OVERLAY", nil, 0)
+    b.glow:SetTexture(UI.ICON_MASK)
+    b.glow:SetPoint("TOPLEFT", b.icon, -4, 4); b.glow:SetPoint("BOTTOMRIGHT", b.icon, 4, -4)
+    b.glow:SetVertexColor(look.glow[1], look.glow[2], look.glow[3], 0.28)
+    b.glow:SetBlendMode("ADD")
+    b.dim = b:CreateTexture(nil, "ARTWORK", nil, 1)
+    b.dim:SetAllPoints(b.icon)
+    b.dim:SetColorTexture(0, 0, 0, 0.28)
+    local hl = b:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAllPoints(b.icon)
+    hl:SetColorTexture(1, 1, 1, 0.10)
+    function b:SetOn(on)
+        self.on = on and true or false
+        local c = self.on and look.line or look.off
+        self.frame:SetVertexColor(c[1], c[2], c[3], c[4] or 1)
+        self.glow:SetShown(self.on)
+        self.dim:SetShown(not self.on)
+        self:SetWidth(self.on and 54 or 50)
+    end
+    b:SetOn(false)
+    if title then UI.Tooltip(b, title) end
+    b:SetScript("OnClick", function(self, button) if onClick then onClick(self, button) end end)
+    return b
+end
 
 -- The Encore frame on a PortraitFrameTemplate frame: the module's icon in the portrait (the Encore crest unless
 -- given), the frame tinted copper, the gem in the bottom corner.
@@ -324,7 +552,7 @@ local function modernClose(button)
     local lines = {}
     for i, angle in ipairs({ 45, -45 }) do
         local l = button:CreateTexture(nil, "OVERLAY")
-        l:SetSize(11, 1.5)
+        l:SetSize(14, 1.5)
         l:SetPoint("CENTER")
         l:SetColorTexture(UI.DIM[1], UI.DIM[2], UI.DIM[3], 1)
         if l.SetRotation then l:SetRotation(math.rad(angle)) end
@@ -341,30 +569,36 @@ local function modernFrame(f, icon)
     end
     local portrait = f.GetPortrait and f:GetPortrait() or f.portrait
     if portrait and portrait.Hide then portrait:Hide() end
-    local bg = f:CreateTexture(nil, "BACKGROUND", nil, -7)
-    bg:SetAllPoints()
-    bg:SetColorTexture(UI.BG[1], UI.BG[2], UI.BG[3], 0.97)
-    UI.Border(f, { 0, 0, 0 }, 1)
-    innerBorder(f, UI.COPPER, 0.3)
-    local bar = f:CreateTexture(nil, "BORDER", nil, 1)
-    bar:SetPoint("TOPLEFT", 1, -1); bar:SetPoint("TOPRIGHT", -1, -1)
-    bar:SetHeight(22)
-    bar:SetColorTexture(0.106, 0.09, 0.082, 1)
+    -- Soft: a warm dark pane with rounded corners, a hairline inside a faint black outline, a lighter title bar
+    UI.Round(f, 9, { 0, 0, 0, 0.5 }, "BACKGROUND", -8, -1)
+    UI.Round(f, 8, { 0.125, 0.10, 0.084, 0.95 }, "BACKGROUND", -7)
+    UI.RoundEdge(f, 8, { MODERN_EDGE[1], MODERN_EDGE[2], MODERN_EDGE[3], 0.13 }, "BORDER", 0)
+    local tint = { 0.92, 0.75, 0.57, 0.05 }
+    local bar = UI.Round(f, 8, tint, "BORDER", 1, 1)
+    -- the bar is the top 27 units: its lower corners are squared off by a band of the same tint
+    for i = 3, 4 do bar.parts[i]:ClearAllPoints() end
+    bar.parts[3]:SetPoint("TOPLEFT", 1, -19); bar.parts[4]:SetPoint("TOPRIGHT", -1, -19)
+    for i = 3, 4 do bar.parts[i]:SetTexture(nil); bar.parts[i]:SetColorTexture(1, 1, 1, 1); bar.parts[i]:SetVertexColor(tint[1], tint[2], tint[3], tint[4]) end
     local line = f:CreateTexture(nil, "BORDER", nil, 2)
-    line:SetPoint("TOPLEFT", bar, "BOTTOMLEFT"); line:SetPoint("TOPRIGHT", bar, "BOTTOMRIGHT")
+    line:SetPoint("TOPLEFT", 1, -27); line:SetPoint("TOPRIGHT", -1, -27)
     line:SetHeight(1)
-    line:SetColorTexture(0.18, 0.15, 0.125, 1)
+    line:SetColorTexture(tint[1], tint[2], tint[3], 0.10)
     f.titleIcon = f:CreateTexture(nil, "ARTWORK")
-    f.titleIcon:SetSize(17, 17)
-    f.titleIcon:SetPoint("TOPLEFT", 6, -3)
+    f.titleIcon:SetSize(20, 20)
+    f.titleIcon:SetPoint("TOPLEFT", 8, -4)
     f.titleIcon:SetTexture(icon or UI.CREST)
     f.title:ClearAllPoints()
-    f.title:SetPoint("LEFT", f.titleIcon, "RIGHT", 6, 0)
-    f.title:SetPoint("RIGHT", f, "TOPRIGHT", -56, -12)
+    f.title:SetPoint("LEFT", f.titleIcon, "RIGHT", 7, 0)
+    f.title:SetPoint("RIGHT", f, "TOPRIGHT", -64, -14)
     f.title:SetJustifyH("LEFT")
     UI.TitleFont(f.title, 14)
+    -- titles in capitals; colour codes keep their lower-case letters
+    local setText = f.title.SetText
+    f.title.SetText = function(self, text)
+        if type(text) == "string" then text = text:upper():gsub("|C(%x%x%x%x%x%x%x%x)", "|c%1"):gsub("|R", "|r") end
+        return setText(self, text)
+    end
     if f.CloseButton then modernClose(f.CloseButton) end
-    f.gem = UI.Gem(f, "TOPRIGHT", -34, -12)
 end
 
 function UI.Skin(f, icon, dark)
@@ -381,6 +615,7 @@ function UI.Skin(f, icon, dark)
         f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
         f.title:SetPoint("TOP", 0, -5)
     end
+    UI.Mark(f)
     if UI.look == "modern" then
         modernFrame(f, icon)
         return
