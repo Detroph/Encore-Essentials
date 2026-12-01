@@ -4,6 +4,7 @@
 	<Button name="EncoreDBTreeRowTemplate" virtual="true"/>
 	<Button name="EncoreDBSectionRowTemplate" virtual="true"/>
 	<Button name="EncoreDBSubRowTemplate" virtual="true"/>
+	<Frame name="EncoreDBChipsRowTemplate" virtual="true"/>
 	<Button name="EncoreDBHeadRowTemplate" virtual="true"/>
 	<Button name="EncoreDBColsRowTemplate" virtual="true"/>
 	<Button name="EncoreDBItemRowTemplate" virtual="true"/>

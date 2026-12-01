@@ -863,8 +863,9 @@ local function treeRows()
     end
     -- The picked entry opens in place: its bosses, brackets, standings or classes follow it, indented, as compact
     -- rows (the page heading moves to the top of the item list).
+    local standingsAsButtons = tab and tab.vendorKind and not (state.tab == "pvp" and state.pvpSet)
     for i, r in ipairs(rows) do
-        if r.kind == "leaf" and r.selected then
+        if r.kind == "leaf" and r.selected and not standingsAsButtons then
             local subs = {}
             for _, d in ipairs(sectionRows()) do
                 if d.kind == "sec" then
@@ -2165,7 +2166,32 @@ local function initToggleRow(row, d)
 end
 
 -- (Few file-level locals left: this file is near Lua's limit of 200, so sizes live in the table.)
+-- A row of buttons, one picked (a faction's standings over its items)
+local function initChipsRow(row, d)
+    row.data = d
+    row.buttons = row.buttons or {}
+    local x = 8
+    for i, chip in ipairs(d.chips) do
+        local b = row.buttons[i]
+        if not b then
+            b = _G.EncoreEssentials.UI.Button(row, "", function(self) if self.chip and self.chip.onClick then self.chip.onClick() end end, 100)
+            row.buttons[i] = b
+        end
+        b.chip = chip
+        b:SetText(chip.text)
+        local fs = b:GetFontString()
+        b:SetWidth(math.floor((fs and fs:GetStringWidth() or 60) + 24))
+        b:SetOn(chip.on)
+        b:ClearAllPoints()
+        b:SetPoint("LEFT", x, 0)
+        b:Show()
+        x = x + b:GetWidth() + 4
+    end
+    for i = #d.chips + 1, #row.buttons do row.buttons[i]:Hide() end
+end
+
 local ROW_KINDS = {
+    chips = { "EncoreDBChipsRowTemplate", initChipsRow, 32 },
     toggle = { "EncoreDBToggleRowTemplate", initToggleRow, 30 },
     cat = { "EncoreDBTreeRowTemplate", initTreeRow, 22 },
     leaf = { "EncoreDBTreeRowTemplate", initTreeRow, 20 },
@@ -2395,8 +2421,21 @@ function renderLoot(keepScroll)
     local rows = packRows(blocks)
     -- The picked entry's heading (instance, profession, faction, set) tops the item list
     if state.search == "" and state.tab ~= "search" then
-        local head = sectionRows()[1]
+        local sections = sectionRows()
+        local head = sections[1]
         if head and head.kind == "head" then table.insert(rows, 1, head) end
+        -- A faction's or battleground's standings: a row of buttons under its heading
+        local tab = TAB_BY_KEY[state.tab]
+        if tab and tab.vendorKind and not (state.tab == "pvp" and state.pvpSet) then
+            local chips = {}
+            for _, d in ipairs(sections) do
+                if d.kind == "sec" then
+                    local n = d.sub and d.sub:match("^(%d+)")
+                    chips[#chips + 1] = { text = d.text .. (n and ("  |cffa39178" .. n .. "|r") or ""), on = d.selected, onClick = d.onClick }
+                end
+            end
+            if #chips > 0 then table.insert(rows, head and head.kind == "head" and 2 or 1, { kind = "chips", chips = chips }) end
+        end
     end
     setRows(lootList, rows, keepScroll)
     statusText:SetText(status or "")
