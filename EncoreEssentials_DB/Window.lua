@@ -1,5 +1,6 @@
--- Encore-DB window: tabs across the top, a filter strip and three panes (browse tree | sections | items),
--- following docs/mockup/encore-db-mockup.html. Built on first open from the game's own templates.
+-- Encore-DB window (redesign B, Det 2026-12-01): icon tabs down the left side of the window, a browse list on the
+-- left that opens the picked entry in place (bosses, skill brackets, standings, classes under it), and the items on
+-- the right under a filter strip. Built on first open from the game's own templates and the Encore UI kit.
 -- Item details (name, quality, icon, item level, required level) come from the game when it has the item
 -- cached; the stored data stands in until then. Drops, prices and Forever flags only exist in the stored data.
 -- Data from ForeverDB.net (https://foreverdb.net); see NOTICE.txt.
@@ -58,10 +59,10 @@ end
 local RecipeSources = ns.RecipeSources or {}
 local RecipeNames = ns.RecipeNames or {}
 
-local DEFAULT_W, DEFAULT_H = 1100, 660
+local DEFAULT_W, DEFAULT_H = 1100, 680
 local MIN_W, MIN_H = 1000, 560
-local TREE_W, SEC_W = 210, 300
-local PANE_TOP, PANE_BOTTOM = -98, 34
+local TREE_W = 250
+local PANE_TOP, PANE_BOTTOM = -62, 34 -- PANE_TOP: -34 in the Soft look (no portrait), set in createWindow
 local TILE_GAP, COL_GAP, NAME_MIN = 12, 6, 110
 -- Item icon sizes in the item grid (pixels); "normal" is twice "small", "large" three times.
 local ICON_SIZES = { small = 18, normal = 36, large = 54 }
@@ -112,7 +113,6 @@ local COPPER = _G.EncoreEssentials.UI.COPPER
 local GOLD = { 1, 0.82, 0 }
 local INK = _G.EncoreEssentials.UI.INK
 local DIM = _G.EncoreEssentials.UI.DIM
-local TAB_INK = { 0.84, 0.73, 0.54 }
 local TEAL_HEX = "|cff7ad1cc"
 
 local GetItemInfo = (C_Item and C_Item.GetItemInfo) or _G.GetItemInfo
@@ -120,10 +120,10 @@ local GetItemInfoInstant = (C_Item and C_Item.GetItemInfoInstant) or _G.GetItemI
 local GetItemIconByID = (C_Item and C_Item.GetItemIconByID) or _G.GetItemIcon
 local GetSpellTexture = (C_Spell and C_Spell.GetSpellTexture) or _G.GetSpellTexture
 
-local frame, treeList, secList, lootList, statusText, searchBox, legend, legendGem, popup
+local frame, treeList, lootList, statusText, searchBox, legend, legendGem, popup
 local qualityDropdown, slotDropdown
 local tabButtons = {}
-local renderAll, renderLoot, renderSections, hidePopup, queuePortrait, openOptions
+local renderAll, renderLoot, renderSections, hidePopup, queuePortrait, openOptions, sectionRows
 
 ---------------------------------------------------------------------------
 -- State
@@ -702,13 +702,14 @@ end
 -- The tabs follow AtlasLoot's modules. Keys stay as before so saved settings and links keep working:
 -- "professions" is Crafting and "reputations" is Factions. World drops moved into Collections (old "world" key).
 local TABS = {
-    { key = "dungeons", text = "Dungeons & Raids" },
-    { key = "professions", text = "Crafting" },
-    { key = "reputations", text = "Factions", vendorKind = "faction" },
-    { key = "pvp", text = "PvP", vendorKind = "pvp" },
+    { key = "dungeons", text = "Dungeons & Raids", icon = ICONS .. "INV_Misc_Head_Dragon_01" },
+    { key = "professions", text = "Crafting", icon = ICONS .. "Trade_BlackSmithing" },
+    { key = "reputations", text = "Factions", vendorKind = "faction", icon = ICONS .. "INV_Shirt_GuildTabard_01" },
+    { key = "pvp", text = "PvP", vendorKind = "pvp", icon = ICONS .. "INV_BannerPVP_02" },
     -- World Events comes back when WoW Forever runs its first events (no event loot is shown until then).
-    { key = "collections", text = "Collections" },
-    { key = "wishlist", text = "Wishlist" },
+    { key = "collections", text = "Collections", icon = ICONS .. "INV_Chest_Plate06" },
+    -- the reputation frame's gold star (top left quarter of the file)
+    { key = "wishlist", text = "Wishlist", icon = "Interface\\Common\\ReputationStar", coords = { 0, 0.5, 0, 0.5 } },
 }
 local TAB_BY_KEY = {}
 for _, t in ipairs(TABS) do TAB_BY_KEY[t.key] = t end
@@ -822,6 +823,28 @@ local function treeRows()
     elseif state.tab == "wishlist" and ns.WishlistView then
         for _, g in ipairs(ns.WishlistView.tree(pick)) do group(g.key, g.text, g.entries) end
     end
+    -- The picked entry opens in place: its bosses, brackets, standings or classes follow it, indented, as compact
+    -- rows (the page heading moves to the top of the item list).
+    for i, r in ipairs(rows) do
+        if r.kind == "leaf" and r.selected then
+            local subs = {}
+            for _, d in ipairs(sectionRows()) do
+                if d.kind == "sec" then
+                    local sub = d.sub
+                    if d.level and d.level > 0 then sub = "Level " .. d.level .. ((sub and sub ~= "") and ("  ·  " .. sub) or "") end
+                    local e = {}
+                    for k, v in pairs(d) do e[k] = v end
+                    e.kind, e.indent, e.sub = "sub", 16, sub
+                    subs[#subs + 1] = e
+                elseif d.kind == "heading" then
+                    subs[#subs + 1] = { kind = "subhead", text = d.text, indent = 16 }
+                end
+            end
+            r.open = #subs > 0
+            for k = #subs, 1, -1 do table.insert(rows, i + 1, subs[k]) end
+            break
+        end
+    end
     return rows
 end
 
@@ -843,8 +866,9 @@ local function vendorStandings(vendor)
     return keys
 end
 
--- Middle column: bosses, skill brackets or standings.
-local function sectionRows()
+-- The picked entry's parts (bosses, skill brackets or standings), shown under it in the browse list, and its
+-- heading (the "head" row), shown over the items.
+function sectionRows()
     local rows = {}
     local tab = TAB_BY_KEY[state.tab]
     if state.tab == "dungeons" then
@@ -1211,7 +1235,7 @@ local function listWidth()
     local w = lootList and lootList:GetWidth()
     if w and w > 50 then return w end
     local fw = (frame and frame:GetWidth()) or DEFAULT_W
-    return fw - (12 + TREE_W + 6 + SEC_W + 6) - 12 - 6 - 14
+    return fw - (12 + TREE_W + 6) - 12 - 6 - 14
 end
 
 local function makeLayout(cells, width, heads, forceN)
@@ -1545,9 +1569,12 @@ local function initTreeRow(row, d)
     row.label:SetPoint("RIGHT", row.right, "LEFT", -6, 0)
 end
 
+-- Boss, bracket and standing rows. The "sub" kind is the compact one under the picked entry in the browse list:
+-- a small portrait, the level in the grey line instead of the badge, indented by d.indent.
 local function initSectionRow(row, d)
     if not row.built then
         row.built = true
+        row.small = d.kind == "sub"
         row.bg = row:CreateTexture(nil, "BACKGROUND", nil, 1)
         row.bg:SetPoint("TOPLEFT", 0, -1); row.bg:SetPoint("BOTTOMRIGHT", 0, 1)
         gradient(row.bg, "VERTICAL", 0, 0, 0, 0.25, 1, 1, 1, 0.04)
@@ -1562,7 +1589,7 @@ local function initSectionRow(row, d)
         hl:SetColorTexture(1, 0.82, 0, 0.10)
         -- Round boss portrait on a dark disc
         row.portraitBg = row:CreateTexture(nil, "ARTWORK", nil, 1)
-        local P = TEX.portraitSize
+        local P = row.small and 28 or TEX.portraitSize
         row.portraitBg:SetSize(P, P)
         row.portraitBg:SetPoint("LEFT", 6, 0)
         row.portraitBg:SetColorTexture(0, 0, 0, 0.7)
@@ -1599,10 +1626,16 @@ local function initSectionRow(row, d)
         row.levelSkull:SetTexture(TEX.skull)
         row.levelSkull:SetSize(16, 16)
         row.levelSkull:SetPoint("CENTER", row.levelRing, "CENTER", 0, 0)
-        row.label = row:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+        row.label = row:CreateFontString(nil, "OVERLAY", row.small and "GameFontHighlight" or "GameFontNormalLarge")
         row.label:SetJustifyH("LEFT")
         row.label:SetWordWrap(false)
         row.sub = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        if row.small then
+            row.rail = row:CreateTexture(nil, "BACKGROUND", nil, 3) -- the guide line down from the open entry
+            row.rail:SetWidth(1)
+            row.rail:SetPoint("TOP", row, "TOPLEFT", 11, 0); row.rail:SetPoint("BOTTOM", row, "BOTTOMLEFT", 11, 0)
+            row.rail:SetColorTexture(COPPER[1], COPPER[2], COPPER[3], 0.28)
+        end
         row.sub:SetJustifyH("LEFT")
         row.sub:SetWordWrap(false)
         makePip(row)
@@ -1610,6 +1643,14 @@ local function initSectionRow(row, d)
         row:SetScript("OnClick", onRowClick)
     end
     row.data = d
+    local ind = d.indent or 0
+    for _, t in ipairs({ row.bg, row.sel }) do
+        t:ClearAllPoints(); t:SetPoint("TOPLEFT", ind, -1); t:SetPoint("BOTTOMRIGHT", 0, 1)
+    end
+    row.edge[1]:ClearAllPoints(); row.edge[1]:SetPoint("TOPLEFT", ind, -1); row.edge[1]:SetPoint("TOPRIGHT", 0, -1)
+    row.edge[2]:ClearAllPoints(); row.edge[2]:SetPoint("BOTTOMLEFT", ind, 1); row.edge[2]:SetPoint("BOTTOMRIGHT", 0, 1)
+    row.edge[3]:ClearAllPoints(); row.edge[3]:SetPoint("TOPLEFT", ind, -1); row.edge[3]:SetPoint("BOTTOMLEFT", ind, 1)
+    row.portraitBg:ClearAllPoints(); row.portraitBg:SetPoint("LEFT", ind + (row.small and 4 or 6), 0)
     row.sel:SetShown(d.selected == true)
     for _, t in ipairs(row.edge) do t:SetShown(d.selected == true) end
     local hasPortrait = d.npc ~= nil
@@ -1624,7 +1665,9 @@ local function initSectionRow(row, d)
         if d.badge then
             row.badge:SetTexture(d.badge)
             if d.badgeCoords then row.badge:SetTexCoord(unpack(d.badgeCoords)) else row.badge:SetTexCoord(0, 1, 0, 1) end
-            row.badge:SetSize(d.badgeSize or 30, d.badgeSize or 30)
+            local b = d.badgeSize or 30
+            if row.small then b = math.floor(b * 0.55) end
+            row.badge:SetSize(b, b)
         end
     end
     if hasPortrait then
@@ -1645,8 +1688,9 @@ local function initSectionRow(row, d)
         end
     end
     row.rare:SetShown(hasPortrait and d.rare == true)
-    ns.SetLevelBadge(row, hasPortrait and d.level or nil, d.rare == true)
+    ns.SetLevelBadge(row, (hasPortrait and not row.small) and d.level or nil, d.rare == true)
     local left = hasPortrait and (d.rare and 108 or 76) or 12
+    if row.small then left = ind + (hasPortrait and (d.rare and 48 or 38) or 8) end
     local hasPip = setPip(row, d.pip)
     local rightEdge = hasPip and -32 or -8
     -- Name and subtitle centred together on the row
@@ -1663,7 +1707,9 @@ local function initSectionRow(row, d)
     row.sub:SetPoint("TOPLEFT", row.label, "BOTTOMLEFT", 0, -3)
     row.sub:SetPoint("TOPRIGHT", row.label, "BOTTOMRIGHT", 0, -3)
     row.label:SetText(d.text)
-    if d.selected then setColor(row.label, GOLD) else setColor(row.label, INK) end
+    if d.selected then setColor(row.label, GOLD)
+    elseif row.small and d.rare then row.label:SetTextColor(0.78, 0.80, 0.86)
+    else setColor(row.label, INK) end
     row.sub:SetText(d.sub or "")
     setColor(row.sub, DIM)
 end
@@ -2002,6 +2048,13 @@ local function initLineRow(row, d)
         row.text:SetJustifyH("LEFT")
         row.text:SetWordWrap(true)
         setColor(row.text, INK)
+    elseif d.kind == "subhead" then
+        row.text:SetFontObject("GameFontNormalSmall")
+        row.text:SetPoint("LEFT", 8 + (d.indent or 0), -2)
+        row.text:SetPoint("RIGHT", -8, -2)
+        row.text:SetJustifyH("LEFT")
+        row.text:SetWordWrap(false)
+        setColor(row.text, GOLD)
     else -- heading
         row.text:SetPoint("BOTTOMLEFT", 8, 6)
         row.text:SetPoint("BOTTOMRIGHT", -8, 6)
@@ -2052,6 +2105,8 @@ local ROW_KINDS = {
     leaf = { "EncoreDBTreeRowTemplate", initTreeRow, 20 },
     leafIcon = { "EncoreDBTreeRowTemplate", initTreeRow, 32 }, -- extent of a leaf with an icon (professions)
     sec = { "EncoreDBSectionRowTemplate", initSectionRow, 70 },
+    sub = { "EncoreDBSubRowTemplate", initSectionRow, 34 }, -- compact section row in the browse list
+    subhead = { "EncoreDBLineRowTemplate", initLineRow, 20 },
     -- As tall as the heading + column titles over the item grid (28 + 20), so the first
     -- boss row lines up with the first item row.
     head = { "EncoreDBHeadRowTemplate", initHeadRow, 48 },
@@ -2237,24 +2292,17 @@ local function setRows(box, rows, keepScroll)
     box:SetDataProvider(CreateDataProvider(rows), keepScroll and ScrollBoxConstants.RetainScrollPosition or nil)
 end
 
-local function well(left, width)
-    local f = CreateFrame("Frame", nil, frame)
-    f:SetPoint("TOPLEFT", left, PANE_TOP)
+-- A pane (the kit's well) from `top` down to the status bar; with a width it sits at `left`, without one it fills
+-- the rest of the window.
+local function well(left, width, top)
+    local f = _G.EncoreEssentials.UI.Well(frame)
+    f:SetPoint("TOPLEFT", left, top or PANE_TOP)
     if width then
         f:SetPoint("BOTTOMLEFT", left, PANE_BOTTOM)
         f:SetWidth(width)
     else
         f:SetPoint("BOTTOMRIGHT", -12, PANE_BOTTOM)
     end
-    local bg = f:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints()
-    bg:SetColorTexture(0.016, 0.012, 0.008, 0.72)
-    addBorder(f, 0, 0, 0, 1)
-    local inner = addBorder(f, COPPER[1], COPPER[2], COPPER[3], 0.22)
-    inner[1]:SetPoint("TOPLEFT", 1, -1); inner[1]:SetPoint("TOPRIGHT", -1, -1)
-    inner[2]:SetPoint("BOTTOMLEFT", 1, 1); inner[2]:SetPoint("BOTTOMRIGHT", -1, 1)
-    inner[3]:SetPoint("TOPLEFT", 1, -1); inner[3]:SetPoint("BOTTOMLEFT", 1, 1)
-    inner[4]:SetPoint("TOPRIGHT", -1, -1); inner[4]:SetPoint("BOTTOMRIGHT", -1, 1)
     return f
 end
 
@@ -2262,21 +2310,9 @@ end
 -- Rendering
 ---------------------------------------------------------------------------
 local function updateTabs()
-    for _, b in ipairs(tabButtons) do
-        local on = b.key == state.tab
-        b:SetHeight(on and 27 or 24)
-        b.bgOn:SetShown(on); b.bgOff:SetShown(not on)
-        if on then
-            setColor(b.text, GOLD)
-        elseif b.soon then
-            b.text:SetTextColor(0.5, 0.46, 0.4)
-        else
-            setColor(b.text, TAB_INK)
-        end
-        for _, t in ipairs(b.edge) do
-            t:SetColorTexture(on and COPPER[1] or 0.54, on and COPPER[2] or 0.33, on and COPPER[3] or 0.13, 1)
-        end
-    end
+    for _, b in ipairs(tabButtons) do b:SetOn(b.key == state.tab) end
+    local tab = TAB_BY_KEY[state.tab]
+    if frame and frame.title and tab then frame.title:SetText("Encore-DB  ·  " .. tab.text) end
 end
 
 local function updateLegend()
@@ -2290,14 +2326,21 @@ function renderLoot(keepScroll)
     if not frame then return end
     if not keepScroll then hidePopup() end
     local blocks, status = lootBlocks()
-    setRows(lootList, packRows(blocks), keepScroll)
+    local rows = packRows(blocks)
+    -- The picked entry's heading (instance, profession, faction, set) tops the item list
+    if state.search == "" then
+        local head = sectionRows()[1]
+        if head and head.kind == "head" then table.insert(rows, 1, head) end
+    end
+    setRows(lootList, rows, keepScroll)
     statusText:SetText(status or "")
     if popup and popup:IsShown() and popup.recipe then layoutPopup(recipePopupEntries(popup.recipe)) end
 end
 
+-- The browse list again (its open entry's rows change: portraits arrive, profession counts fill in)
 function renderSections()
     if not frame then return end
-    setRows(secList, sectionRows(), true)
+    setRows(treeList, treeRows(), true)
 end
 
 function renderAll()
@@ -2315,7 +2358,6 @@ function renderAll()
     end
     updateTabs()
     updateLegend()
-    setRows(treeList, treeRows(), true)
     renderSections()
     renderLoot()
 end
@@ -2561,40 +2603,50 @@ local function createWindow()
     end)
     grip:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
-    -- Tabs (beside the portrait; the Modern look has no portrait)
-    local x = _G.EncoreEssentials.UI.look == "modern" and 10 or 66
+    local UI = _G.EncoreEssentials.UI
+    -- The panes start under the title bar; the Encore and Blizzlike frames also leave room for the portrait.
+    PANE_TOP = UI.IsSoft() and -34 or -62
+
+    -- Tabs: square icon tabs down the outside of the window's left edge (UI.SideTab), named on hover
+    local ty = 76
     for _, t in ipairs(TABS) do
-        local b = CreateFrame("Button", nil, frame)
-        b.key, b.soon = t.key, t.soon
-        b.bgOn = b:CreateTexture(nil, "BACKGROUND")
-        b.bgOn:SetPoint("TOPLEFT", 1, -1); b.bgOn:SetPoint("BOTTOMRIGHT", -1, 0)
-        gradient(b.bgOn, "VERTICAL", 0.23, 0.01, 0, 1, 0.76, 0.08, 0.05, 1)
-        b.bgOff = b:CreateTexture(nil, "BACKGROUND")
-        b.bgOff:SetPoint("TOPLEFT", 1, -1); b.bgOff:SetPoint("BOTTOMRIGHT", -1, 0)
-        gradient(b.bgOff, "VERTICAL", 0.09, 0.06, 0.04, 1, 0.17, 0.13, 0.09, 1)
-        b.edge = addBorder(b, COPPER[1], COPPER[2], COPPER[3], 1)
-        b.edge[2]:Hide()
-        local hl = b:CreateTexture(nil, "HIGHLIGHT")
-        hl:SetPoint("TOPLEFT", 1, -1); hl:SetPoint("BOTTOMRIGHT", -1, 0)
-        hl:SetColorTexture(1, 0.9, 0.6, 0.08)
-        b.text = b:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        b.text:SetPoint("CENTER", 0, 0)
-        b.text:SetText(t.text)
-        b:SetSize(math.floor(b.text:GetStringWidth() + 28), 24)
-        b:SetPoint("BOTTOMLEFT", frame, "TOPLEFT", x, -58)
-        x = x + b:GetWidth() + 3
-        b:SetScript("OnClick", function() selectTab(t.key) end)
+        local b = UI.SideTab(frame, t.icon, t.text, function() selectTab(t.key) end, "LEFT")
+        b.key = t.key
+        if t.coords then b.icon:SetTexCoord(unpack(t.coords)) end
+        b:SetPoint("TOPRIGHT", frame, "TOPLEFT", 2, -ty)
+        ty = ty + 54
         tabButtons[#tabButtons + 1] = b
     end
-    local tabLine = frame:CreateTexture(nil, "ARTWORK")
-    tabLine:SetPoint("TOPLEFT", 8, -58); tabLine:SetPoint("TOPRIGHT", -8, -58); tabLine:SetHeight(1)
-    tabLine:SetColorTexture(COPPER[1], COPPER[2], COPPER[3], 0.6)
 
-    -- Filter strip
+    -- Browse list (left) with the search box at its top; the filter strip and the items (right)
+    local treePane = well(12, TREE_W)
+    local lootLeft = 12 + TREE_W + 6
+    local lootPane = well(lootLeft, nil, PANE_TOP - 30)
+
+    searchBox = CreateFrame("EditBox", "EncoreDBSearchBox", treePane, "SearchBoxTemplate")
+    searchBox:SetSize(TREE_W - 22, 20)
+    searchBox:SetPoint("TOPLEFT", 14, -8)
+    searchBox:SetAutoFocus(false)
+    if searchBox.Instructions then searchBox.Instructions:SetText("Search loot and recipes") end
+    -- Searches a moment after typing stops, so each letter doesn't ask the game for every matching item.
+    searchBox:HookScript("OnTextChanged", function(self)
+        local text = strtrim(self:GetText() or "")
+        self.typed = (self.typed or 0) + 1
+        if text == state.search then return end
+        local apply = function()
+            if strtrim(self:GetText() or "") ~= text then return end
+            state.search = text
+            renderLoot()
+        end
+        if text == "" then apply() return end
+        local token = self.typed
+        C_Timer.After(0.3, function() if token == self.typed then apply() end end)
+    end)
+
+    -- Filter strip over the items
     local qLabel = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    qLabel:SetPoint("TOPLEFT", 16, -72)
+    qLabel:SetPoint("TOPLEFT", lootLeft + 4, PANE_TOP - 5)
     qLabel:SetText("Quality")
-    local UI = _G.EncoreEssentials.UI
     qualityDropdown = UI.Choice(frame, nil, QUALITY_OPTIONS, function(v)
         state.quality = v
         renderLoot()
@@ -2615,47 +2667,22 @@ local function createWindow()
     slotDropdown:SetValue(state.slot)
 
     -- "Highlighted items" lives in the cogwheel options menu only
-    local reset = _G.EncoreEssentials.UI.Button(frame)
-    reset:SetSize(64, 22)
-    reset:SetPoint("LEFT", slotDropdown, "RIGHT", 12, 0)
-    reset:SetText("Reset")
-    reset:SetScript("OnClick", function()
+    local reset = UI.Button(frame, "Reset", function()
         state.quality, state.slot = 0, ""
         qualityDropdown:SetValue(state.quality)
         slotDropdown:SetValue(state.slot)
         clearSearch()
         renderAll()
-    end)
+    end, 64)
+    reset:SetPoint("LEFT", slotDropdown, "RIGHT", 12, 0)
 
-    searchBox = CreateFrame("EditBox", "EncoreDBSearchBox", frame, "SearchBoxTemplate")
-    searchBox:SetSize(180, 20)
-    searchBox:SetPoint("TOPRIGHT", -18, -73)
-    searchBox:SetAutoFocus(false)
-    if searchBox.Instructions then searchBox.Instructions:SetText("Search loot and recipes") end
-    -- Searches a moment after typing stops, so each letter doesn't ask the game for every matching item.
-    searchBox:HookScript("OnTextChanged", function(self)
-        local text = strtrim(self:GetText() or "")
-        self.typed = (self.typed or 0) + 1
-        if text == state.search then return end
-        local apply = function()
-            if strtrim(self:GetText() or "") ~= text then return end
-            state.search = text
-            renderLoot()
-        end
-        if text == "" then apply() return end
-        local token = self.typed
-        C_Timer.After(0.3, function() if token == self.typed then apply() end end)
-    end)
-
-    -- Panes
-    local treePane = well(12, TREE_W)
-    local secPane = well(12 + TREE_W + 6, SEC_W)
-    local lootPane = well(12 + TREE_W + 6 + SEC_W + 6, nil)
     measure = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     measure:SetWordWrap(true)
     measure:SetAlpha(0) -- never anchored, so never drawn; only measures wrapped text
-    treeList = createList(treePane, function() return TREE_W - 40 end)
-    secList = createList(secPane, function() return SEC_W - 40 end)
+    local listArea = CreateFrame("Frame", nil, treePane)
+    listArea:SetPoint("TOPLEFT", 0, -34)
+    listArea:SetPoint("BOTTOMRIGHT")
+    treeList = createList(listArea, function() return TREE_W - 40 end)
     lootList = createList(lootPane, function(box) return math.max(100, box:GetWidth() - 22) end)
 
     -- Re-lay the item grid when the window is resized (more or fewer items side by side).
@@ -2738,8 +2765,8 @@ local function createWindow()
         hidePopup()
         -- Each portrait the game draws is a render target; let them go while the window is closed
         -- (the rows draw them again on the next open).
-        if secList and secList.ForEachFrame then
-            secList:ForEachFrame(function(row)
+        if treeList and treeList.ForEachFrame then
+            treeList:ForEachFrame(function(row)
                 if row.portrait then row.portrait:SetTexture(nil) end
             end)
         end

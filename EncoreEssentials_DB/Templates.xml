@@ -3,6 +3,7 @@
 	     keeps its own frames; Window.lua builds each row's contents the first time it is used. -->
 	<Button name="EncoreDBTreeRowTemplate" virtual="true"/>
 	<Button name="EncoreDBSectionRowTemplate" virtual="true"/>
+	<Button name="EncoreDBSubRowTemplate" virtual="true"/>
 	<Button name="EncoreDBHeadRowTemplate" virtual="true"/>
 	<Button name="EncoreDBColsRowTemplate" virtual="true"/>
 	<Button name="EncoreDBItemRowTemplate" virtual="true"/>
