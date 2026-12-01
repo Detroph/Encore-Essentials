@@ -7,6 +7,14 @@ local L = ns.L
 -- Newest first. A version here is the tag without the leading v ("0.2.6.1-beta" is written "0.2.6.1").
 -- A full release (three numbers) sums up its betas: players updating to it see only that entry.
 local NOTES = {
+    { version = "0.2.9", lines = {
+        "New Look setting for every Encore window: Encore (default), Modern or Blizzlike (/encore look).",
+        "Encore-DB is laid out like AtlasLoot, with item sets by tier, then class, in Collections.",
+        "Encore-PvP: enemy bars list every enemy in a fixed order and clicks target or focus again. The resurrection timer has three new styles under Look > Style.",
+        "Encore-QoL: mouseover action bars can rest at a chosen transparency instead of hiding fully.",
+        "Encore-Stonks: plain 3, 7 and 14-day averages, an easier graph panel, and no more \"script ran too long\" after login.",
+        "The Encore window has an Options button, and Shift-right-click on the minimap button opens the options.",
+    } },
     { version = "0.2.9.2", lines = {
         "Encore-DB is laid out like AtlasLoot: Dungeons & Raids, Crafting, Factions, PvP, Collections and Wishlist. World Epics and Rares are now in Collections.",
         "Encore-DB Collections: item sets by tier or source, then by class, with each piece's source, what you already have and the set bonuses. PvP sets are in Collections and the PvP tab.",
