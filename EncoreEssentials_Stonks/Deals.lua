@@ -1273,6 +1273,18 @@ function Deals.SetEnabled(on)
     end
 end
 
+-- The Encore window's Deals button: picks the Deals tab while the auction house is open. False when it can't.
+function Deals.Open()
+    local ah = _G.AuctionHouseFrame
+    if not (ah and ah:IsShown() and Deals.Enabled()) then return false end
+    addTab()
+    local lib = LibStub and LibStub("LibAHTab-1-0", true)
+    local button = added and lib and lib.GetButton and lib:GetButton(TAB_ID)
+    if not button then return false end
+    button:Click()
+    return true
+end
+
 -- The deals kept for a /reload are only good for 15 minutes; drop older ones so they aren't loaded at every login
 -- (before, they stayed in the saved data until the Deals tab was opened again).
 local function dropStaleLast()

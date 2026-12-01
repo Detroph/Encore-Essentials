@@ -221,6 +221,6 @@ if available then
         root = nil
         geterrorhandler()(err)
     elseif C_AddOns.DoesAddOnExist("EncoreEssentials_DB") then
-        Encore:AddOptionsPage("Encore-DB", DB_PAGE)
+        Encore.dbOptionsCategory = Encore:AddOptionsPage("Encore-DB", DB_PAGE)
     end
 end
