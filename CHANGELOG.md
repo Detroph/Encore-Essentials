@@ -1,5 +1,9 @@
 # Encore Essentials
 
+## 0.2.9.3-beta
+
+- Encore-DB Collections: the Zul'Gurub, Ruins of Ahn'Qiraj and Temple of Ahn'Qiraj sets and 10 of the 15 Other sets show again. The check that hides Burning Crusade PvP sets read the item level as a required level and hid every set above item level 60; it now only applies to PvP sets.
+
 ## 0.2.9.2-beta
 
 - Encore-DB is laid out like AtlasLoot. The tabs are Dungeons & Raids, Crafting, Factions, PvP, Collections and Wishlist. Open World is gone as a tab: World Epics and World Rares are in Collections under World drops, by required level. A window saved on the old Open World tab opens there.
