@@ -406,6 +406,99 @@ function UI.Well(parent)
     return f
 end
 
+-- A card: a lighter pane for one item of a grid (the Encore window's modules, the setup window's looks and module
+-- rows). UI.Card(f, warm) paints an existing frame or button; warm = a faint gold fill (the Encore Essentials card).
+-- f:SetPicked(on) gives the card the copper edge of a picked card.
+local CARD = {
+    modern = { fill = { 1, 0.94, 0.88, 0.035 }, warm = { 0.96, 0.82, 0.50, 0.05 }, edge = MODERN_EDGE, edgeA = 0.10 },
+    encore = { fill = { 0, 0, 0, 0.32 }, warm = { 0.92, 0.58, 0.22, 0.07 }, edge = { 0.92, 0.58, 0.22 }, edgeA = 0.22 },
+    blizz = { fill = { 0, 0, 0, 0.32 }, warm = { 0.92, 0.58, 0.22, 0.07 }, edge = { 0.63, 0.59, 0.51 }, edgeA = 0.35 },
+}
+local PICKED = { 0.92, 0.58, 0.22 }
+function UI.Card(f, warm)
+    local look = CARD[UI.look] or CARD.encore
+    local fill = warm and look.warm or look.fill
+    if UI.look == "modern" then
+        softPane(f, 8, fill, look.edgeA)
+    else
+        local bg = f:CreateTexture(nil, "BACKGROUND")
+        bg:SetAllPoints()
+        bg:SetColorTexture(fill[1], fill[2], fill[3], fill[4])
+        UI.Border(f, look.edge, look.edgeA)
+    end
+    function f:SetPicked(on)
+        if on then self:SetBorderColor(PICKED, 0.75) else self:SetBorderColor(look.edge, look.edgeA) end
+    end
+    return f
+end
+
+-- A small round dot in a status colour, beside a status line. UI.Dot(parent) -> texture with :SetTone(tone),
+-- tone "good" (green), "bad" (red) or anything else (dim).
+UI.TONES = { good = UI.GREEN, bad = { 1, 0.35, 0.30 } }
+function UI.ToneColor(tone) return UI.TONES[tone] or UI.DIM end
+function UI.Dot(parent)
+    local t = parent:CreateTexture(nil, "ARTWORK")
+    t:SetSize(7, 7)
+    t:SetTexture(CORNER) -- the whole disc
+    function t:SetTone(tone)
+        local c = UI.ToneColor(tone)
+        self:SetVertexColor(c[1], c[2], c[3], 1)
+    end
+    t:SetTone()
+    return t
+end
+
+-- An on/off switch: a green track with the knob on the right when on, a dark one with the knob on the left when off.
+-- UI.Switch(parent, onClick) -> button with :SetOn(on) and :SetLocked(locked); onClick(self) runs on a click unless
+-- the switch is locked (a module that is always on, or one that can't load while another is off).
+local SWITCH_ON = { modern = { 0.31, 0.63, 0.27, 0.85 }, encore = { 0.31, 0.63, 0.27, 0.85 }, blizz = { 0.16, 0.43, 0.12, 1 } }
+function UI.Switch(parent, onClick)
+    local s = CreateFrame("Button", nil, parent)
+    s:SetSize(38, 20)
+    local track, setEdge
+    local knob = CreateFrame("Frame", nil, s)
+    knob:SetSize(16, 16)
+    if UI.look == "modern" then
+        track = UI.Round(s, 10, nil, "BACKGROUND", 0)
+        local edge = UI.RoundEdge(s, 10, nil, "BORDER", 0)
+        setEdge = function(c, a) edge:SetColor(c[1], c[2], c[3], a) end
+        UI.Round(knob, 8, { 0.93, 0.89, 0.83, 1 }, "ARTWORK", 0)
+    else
+        local t = s:CreateTexture(nil, "BACKGROUND")
+        t:SetAllPoints()
+        t:SetColorTexture(1, 1, 1, 1)
+        track = { SetColor = function(_, r, g, b, a) t:SetVertexColor(r, g, b, a) end }
+        UI.Border(s, { 1, 1, 1 }, 0.14)
+        setEdge = function(c, a) s:SetBorderColor(c, a) end
+        local k = knob:CreateTexture(nil, "ARTWORK")
+        k:SetAllPoints()
+        UI.Fade(k, "VERTICAL", 0.74, 0.70, 0.64, 1, 0.96, 0.93, 0.88, 1)
+    end
+    local onColour = SWITCH_ON[UI.look] or SWITCH_ON.encore
+    function s:SetOn(on)
+        self.on = on and true or false
+        if self.on then
+            track:SetColor(onColour[1], onColour[2], onColour[3], onColour[4])
+            setEdge({ 0.55, 0.90, 0.47 }, 0.6)
+        else
+            track:SetColor(0, 0, 0, 0.55)
+            setEdge({ 1, 1, 1 }, 0.14)
+        end
+        knob:ClearAllPoints()
+        knob:SetPoint("LEFT", self.on and 20 or 2, 0)
+    end
+    function s:SetLocked(locked)
+        self.locked = locked and true or false
+        self:SetAlpha(self.locked and 0.55 or 1)
+    end
+    s:SetScript("OnClick", function(self)
+        if self.locked then return end
+        if onClick then onClick(self) end
+    end)
+    s:SetOn(false)
+    return s
+end
+
 -- The teal gem in a copper setting that sits on the corner of every Encore window.
 -- Modern: a small teal diamond without the copper setting. Blizzlike: no gem (the frame is returned hidden).
 function UI.Gem(parent, point, x, y)

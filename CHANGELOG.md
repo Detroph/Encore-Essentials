@@ -2,6 +2,10 @@
 
 ## 0.2.9.3-beta
 
+- The Modern look is replaced by Soft: warm dark panels with rounded corners and thin edges, an upper-case title in the title bar and rounded buttons. Players who picked Modern get Soft. /encore look encore | soft | blizz.
+- Every large Encore window (700 x 420 or more) carries the Encore mark, the corner medallion at 5%, in every look.
+- The Encore window is redesigned: a card for each module with what it does, what it is doing now, its slash command, its buttons (Encore-Stonks Deals, Encore-PvP History, the Encore-Professions guide switch) and a cog for its options page. A module that is turned off gets a Turn on button. The last card holds the look, Options, What's new and Setup.
+- The setup window is redesigned in three steps: Look (Soft, Encore or Blizzlike, and the battleground widgets' look), Modules (a switch per module, with what it needs and whether that is found) and Ready (your choices, what's new and where to find things).
 - Encore-DB Collections: the Zul'Gurub, Ruins of Ahn'Qiraj and Temple of Ahn'Qiraj sets and 10 of the 15 Other sets show again. The check that hides Burning Crusade PvP sets read the item level as a required level and hid every set above item level 60; it now only applies to PvP sets.
 
 ## 0.2.9.2-beta

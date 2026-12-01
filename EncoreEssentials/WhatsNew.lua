@@ -113,6 +113,11 @@ local function line(i)
     return fs
 end
 
+-- The latest notes (the setup window's Ready step shows the newest entry)
+function Encore:WhatsNewEntries()
+    return entriesBetween(nil, self.version == "dev" and NOTES[1] and NOTES[1].version or self.version)
+end
+
 function Encore:ShowWhatsNew(entries)
     entries = entries or entriesBetween(nil, self.version == "dev" and NOTES[1] and NOTES[1].version or self.version)
     if not window then build() end

@@ -1,20 +1,36 @@
--- Encore Essentials: the main window. Opens in the middle of the screen from the minimap button
--- (left-click) or the addon compartment, and shows the Encore modules as tiles, four to a row.
--- Click a module to open it.
+-- Encore Essentials: the Encore window. Opens in the middle of the screen from the minimap button (left-click) or
+-- the addon compartment. A card for each module (three to a row): what it does, what it is doing right now, the
+-- slash command and its buttons, with a cog for the module's options page. The last card is Encore Essentials itself:
+-- the look, Options, What's new and Setup. A module that is turned off gets a Turn on button (one reload).
+-- 780 x 440, so it carries the Encore mark (UI.Mark).
 local _, ns = ...
 local L = ns.L
 local Encore = ns.Encore
 
 local MEDIA = "Interface\\AddOns\\EncoreEssentials\\Media\\"
+local COG = "Interface\\Buttons\\UI-OptionsButton"
+
+local function stonks() return Encore.modules.Stonks end
+local function qol() return Encore.modules.QoL or _G.EncoreQoL end
+
+local function loadPvP() return Encore:LoadModule("PvP", "EncoreEssentials_PvP", L.PVP_MISSING) end
+local function loadProfessions()
+    return Encore:LoadModule("Professions", "EncoreEssentials_Professions", L.PROFESSIONS_MISSING)
+end
 
 -- The modules shown in the window, in order. New modules are added here.
+-- short: one line on what it does; slash: its command; buttons: { label, onClick, tooltip } (label may be a
+-- function for a switch); options: returns its options page; needs: the module it can't load without.
 Encore.MODULE_LIST = {
     {
         name = "Encore-DB",
         folder = "EncoreEssentials_DB",
         icon = MEDIA .. "encore-db-icon",
         desc = L.MODULE_DB_DESC,
-        open = function() Encore:ToggleDB() end,
+        short = L.SETUP_DB_SHORT,
+        slash = "/encore db",
+        buttons = { { L.HUB_OPEN, function() Encore:ToggleDB() end } },
+        options = function() return Encore.dbOptionsCategory end,
         status = function()
             if Encore.modules.DB then return L.STATUS_DB_READY, "good" end
             return L.STATUS_DB_IDLE, "dim"
@@ -25,10 +41,19 @@ Encore.MODULE_LIST = {
         folder = "EncoreEssentials_Stonks",
         icon = MEDIA .. "encore-stonks-icon",
         desc = L.MODULE_STONKS_DESC,
+        short = L.SETUP_STONKS_SHORT,
+        slash = "/encore stonks",
         missing = L.STONKS_MISSING,
-        open = function() Encore:ToggleStonks() end,
+        buttons = {
+            { L.HUB_OPEN, function() Encore:ToggleStonks() end },
+            { L.HUB_DEALS, function()
+                local s = stonks()
+                if not (s and s.Deals and s.Deals.Open and s.Deals.Open()) then Encore:Print(L.HUB_DEALS_AH) end
+            end, L.HUB_DEALS_TIP },
+        },
+        options = function() return stonks() and stonks().optionsCategory end,
         status = function()
-            local s = Encore.modules.Stonks
+            local s = stonks()
             if not s then return nil end
             if s.HasAuctionator and not s:HasAuctionator() then return L.STATUS_STONKS_OFF, "bad" end
             if s.IsRecording and s:IsRecording() then return L.STATUS_STONKS_ON, "good" end
@@ -40,8 +65,11 @@ Encore.MODULE_LIST = {
         folder = "EncoreEssentials_QoL",
         icon = MEDIA .. "encore-qol-icon",
         desc = L.MODULE_QOL_DESC,
+        short = L.SETUP_QOL_SHORT,
+        slash = "/eqol",
         missing = L.QOL_MISSING,
-        open = function() Encore:ToggleQoL() end,
+        buttons = { { L.HUB_OPEN, function() Encore:ToggleQoL() end } },
+        options = function() return qol() and qol().optionsCategory end,
         status = function()
             local q = Encore.modules.QoL
             if not (q and q.order) then return nil end
@@ -59,11 +87,20 @@ Encore.MODULE_LIST = {
         folder = "EncoreEssentials_PvP",
         icon = MEDIA .. "encore-pvp-icon",
         desc = L.MODULE_PVP_DESC,
+        short = L.SETUP_PVP_SHORT,
+        slash = "/epvp",
         missing = L.PVP_MISSING,
-        open = function()
-            local p = Encore:LoadModule("PvP", "EncoreEssentials_PvP", L.PVP_MISSING)
-            if p then p:Toggle() end
-        end,
+        needs = "EncoreEssentials_QoL",
+        buttons = {
+            { L.HUB_OPEN, function()
+                local p = loadPvP()
+                if p then p:Toggle() end
+            end },
+            { L.HUB_HISTORY, function()
+                local p = loadPvP()
+                if p and p.ShowHistory then p:ShowHistory() end
+            end },
+        },
         status = function()
             local p = Encore.modules.PvP
             local q = Encore.modules.QoL
@@ -79,13 +116,22 @@ Encore.MODULE_LIST = {
         folder = "EncoreEssentials_Professions",
         icon = MEDIA .. "encore-professions-icon",
         desc = L.MODULE_PROFESSIONS_DESC,
+        short = L.SETUP_PROF_SHORT,
+        slash = "/eprof",
         missing = L.PROFESSIONS_MISSING,
-        open = function()
-            local p = Encore:LoadModule("Professions", "EncoreEssentials_Professions", L.PROFESSIONS_MISSING)
-            if not p then return end
-            if not p:IsOn() then p:SetOn(true) end
-            Encore:Print(L.PROFESSIONS_HOW)
-        end,
+        -- one switch: the guide beside the profession window on or off
+        buttons = {
+            { function()
+                local p = Encore.modules.Professions
+                return (p and p.IsOn and p:IsOn()) and L.HUB_GUIDE_ON or L.HUB_GUIDE_OFF,
+                    (p and p.IsOn and p:IsOn()) and true or false
+            end, function()
+                local p = loadProfessions()
+                if not p then return end
+                p:SetOn(not p:IsOn())
+                if p:IsOn() then Encore:Print(L.PROFESSIONS_HOW) end
+            end, L.HUB_GUIDE_TIP },
+        },
         status = function()
             local p = Encore.modules.Professions
             if not (p and p.IsOn) then return nil end
@@ -95,127 +141,238 @@ Encore.MODULE_LIST = {
     },
 }
 
--- Modules are laid out as tiles, left to right, starting a new row after COLUMNS tiles.
-local COLUMNS = 5
-local TILE_W = 150
-local TILE_H = 156
-local TILE_GAP = 8
-local SIDE = 16     -- left/right padding
-local TOP = 64      -- room for the title bar and portrait
-local BOTTOM = 36   -- room for the footer hint
-local MIN_WIDTH = 340
-local ICON_SIZE = 56
+local WIDTH, HEIGHT = 780, 440
+local COLUMNS, GAP, SIDE, FOOT = 3, 10, 16, 44
+local LOOKS = { { "modern", L.LOOK_MODERN }, { "encore", L.LOOK_ENCORE }, { "blizz", L.LOOK_BLIZZ } }
 
 local frame
+local pending = {} -- folders turned on in this session: they load after a reload
 
 local function isInstalled(module)
     return not module.folder or C_AddOns.DoesAddOnExist(module.folder)
 end
 
--- Columns actually used: never more than COLUMNS, never more than the module count.
-local function gridColumns()
-    return math.max(1, math.min(COLUMNS, #Encore.MODULE_LIST))
+local function isOn(module)
+    if not module.folder then return true end
+    return Encore:IsModuleEnabled(module.folder)
 end
 
-local function gridWidth()
-    local cols = gridColumns()
-    return cols * TILE_W + (cols - 1) * TILE_GAP
+StaticPopupDialogs["ENCORE_RELOAD_MODULE"] = {
+    text = L.HUB_RELOAD_ON,
+    button1 = RELOADUI or "Reload UI",
+    button2 = LATER or CANCEL,
+    OnAccept = function() ReloadUI() end,
+    timeout = 0,
+    whileDead = true,
+    hideOnEscape = true,
+}
+
+-- Turns a module (and the module it needs) on for all characters; it loads after the reload.
+local function turnOn(module)
+    local folders = { module.folder }
+    if module.needs and not Encore:IsModuleEnabled(module.needs) then folders[2] = module.needs end
+    for _, folder in ipairs(folders) do
+        pcall(C_AddOns.EnableAddOn, folder)
+        pending[folder] = true
+    end
+    if C_AddOns.SaveAddOns then pcall(C_AddOns.SaveAddOns) end
+    StaticPopup_Show("ENCORE_RELOAD_MODULE")
 end
 
-local function createRow(parent, module, index)
+local function cardGeometry()
+    local top = Encore.UI.IsSoft() and 40 or 66 -- the Encore and Blizzlike frames have the portrait in the corner
+    local cw = math.floor((WIDTH - 2 * SIDE - (COLUMNS - 1) * GAP) / COLUMNS)
+    local ch = math.floor((HEIGHT - top - FOOT - GAP) / 2)
+    return top, cw, ch
+end
+
+local function placeCard(card, index)
+    local top, cw, ch = cardGeometry()
     local col = (index - 1) % COLUMNS
     local line = math.floor((index - 1) / COLUMNS)
-    -- Center the grid when the window is wider than the tiles need
-    local left = math.max(SIDE, (parent:GetWidth() - gridWidth()) / 2)
-
-    local row = CreateFrame("Button", nil, parent)
-    row:SetSize(TILE_W, TILE_H)
-    row:SetPoint("TOPLEFT", left + col * (TILE_W + TILE_GAP), -(TOP + line * (TILE_H + TILE_GAP)))
-
-    local bg = row:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints()
-    bg:SetColorTexture(0, 0, 0, 0.35)
-    local hl = row:CreateTexture(nil, "HIGHLIGHT")
-    hl:SetAllPoints()
-    hl:SetColorTexture(0.92, 0.58, 0.2, 0.15) -- Encore gold
-
-    local icon = row:CreateTexture(nil, "ARTWORK")
-    icon:SetSize(ICON_SIZE, ICON_SIZE)
-    icon:SetPoint("TOP", 0, -10)
-    icon:SetTexture(module.icon)
-    row.icon = icon
-
-    local name = row:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    name:SetPoint("TOP", icon, "BOTTOM", 0, -6)
-    name:SetWidth(TILE_W - 12)
-    name:SetJustifyH("CENTER")
-    name:SetWordWrap(false)
-    name:SetText(module.name)
-    row.name = name
-
-    local desc = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    desc:SetPoint("TOP", name, "BOTTOM", 0, -4)
-    desc:SetPoint("BOTTOM", 0, 22)
-    desc:SetWidth(TILE_W - 12)
-    desc:SetJustifyH("CENTER")
-    desc:SetJustifyV("TOP")
-    desc:SetText(module.desc or "")
-    row.desc = desc
-
-    -- What the module is doing right now (filled in each time the window opens)
-    local status = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    status:SetPoint("BOTTOM", 0, 8)
-    status:SetWidth(TILE_W - 12)
-    status:SetJustifyH("CENTER")
-    status:SetWordWrap(false)
-    row.status = status
-
-    row:SetScript("OnClick", function()
-        if not isInstalled(module) then
-            Encore:Print(module.missing or L.DB_MISSING)
-            return
-        end
-        frame:Hide()
-        module.open()
-    end)
-    row.module = module
-    return row
+    card:SetSize(cw, ch)
+    card:SetPoint("TOPLEFT", SIDE + col * (cw + GAP), -(top + line * (ch + GAP)))
 end
 
-local function refreshRows()
-    for _, row in ipairs(frame.rows) do
-        local installed = isInstalled(row.module)
-        row.icon:SetDesaturated(not installed)
-        row.icon:SetAlpha(installed and 1 or 0.5)
-        row.name:SetTextColor(installed and 1 or 0.5, installed and 0.82 or 0.5, installed and 0 or 0.5)
-        row.desc:SetText(installed and (row.module.desc or "") or L.MODULE_MISSING)
-        local text, tone
-        if installed and row.module.status then
-            local ok, t, c = pcall(row.module.status)
-            if ok then text, tone = t, c end
-        end
-        local c = tone == "good" and { 0.45, 0.85, 0.40 } or tone == "bad" and { 1, 0.35, 0.3 } or { 0.64, 0.57, 0.47 }
-        row.status:SetTextColor(c[1], c[2], c[3])
-        row.status:SetText(text or "")
+local function createCard(module, index)
+    local UI = Encore.UI
+    local _, cw = cardGeometry()
+    local c = CreateFrame("Frame", nil, frame)
+    placeCard(c, index)
+    UI.Card(c)
+
+    c.icon = c:CreateTexture(nil, "ARTWORK")
+    c.icon:SetSize(48, 48)
+    c.icon:SetPoint("TOPLEFT", 12, -12)
+    c.icon:SetTexture(module.icon)
+
+    c.name = UI.Text(c, "GameFontNormalLarge", module.name)
+    c.name:SetPoint("TOPLEFT", 70, -14)
+    c.name:SetWidth(cw - 70 - 32)
+    c.name:SetWordWrap(false)
+
+    c.dot = UI.Dot(c)
+    c.dot:SetPoint("TOPLEFT", 71, -42)
+    c.status = UI.Text(c, "GameFontHighlightSmall")
+    c.status:SetPoint("TOPLEFT", 84, -38)
+    c.status:SetWidth(cw - 96)
+    c.status:SetWordWrap(false)
+
+    c.short = UI.Text(c, "GameFontHighlightSmall", module.short or module.desc)
+    c.short:SetPoint("TOPLEFT", 12, -70)
+    c.short:SetWidth(cw - 24)
+    c.short:SetSpacing(2)
+
+    c.slash = UI.Text(c, "GameFontHighlightSmall", L.HUB_TYPE:format(module.slash or ""), UI.DIM)
+    c.slash:SetPoint("TOPLEFT", 12, -104)
+
+    -- the module's own buttons, and the Turn on / Reload button shown instead while it is off
+    c.buttons = {}
+    for k, b in ipairs(module.buttons or {}) do
+        local label = type(b[1]) == "function" and "" or b[1]
+        local button = UI.Button(c, label, function()
+            b[2]()
+            if frame:IsShown() then Encore:RefreshHub() end
+        end, 80, k == 1 and type(b[1]) ~= "function" and "on" or nil)
+        button:SetHeight(24)
+        button:SetPoint("BOTTOMLEFT", 12 + (k - 1) * 86, 10)
+        if b[3] then UI.Tooltip(button, label ~= "" and label or module.name, b[3]) end
+        button.label = b[1]
+        c.buttons[k] = button
     end
-    if frame.hint then
-        if Encore.newerVersion then
-            frame.hint:SetText(L.HUB_NEWER:format(Encore.newerVersion))
-            frame.hint:SetFontObject(GameFontNormalSmall)
-        else
-            frame.hint:SetText(L.HUB_HINT)
-            frame.hint:SetFontObject(GameFontDisableSmall)
+    c.turnOn = UI.Button(c, L.HUB_TURN_ON, function()
+        if pending[module.folder] then ReloadUI() return end
+        turnOn(module)
+        Encore:RefreshHub()
+    end, 90, "on")
+    c.turnOn:SetHeight(24)
+    c.turnOn:SetPoint("BOTTOMLEFT", 12, 10)
+
+    if module.options then
+        c.cog = CreateFrame("Button", nil, c)
+        c.cog:SetSize(16, 16)
+        c.cog:SetPoint("TOPRIGHT", -10, -10)
+        c.cog:SetNormalTexture(COG)
+        c.cog:SetHighlightTexture(COG, "ADD")
+        c.cog:SetAlpha(0.75)
+        c.cog:SetScript("OnClick", function()
+            local category = module.options()
+            if not category then return end
+            frame:Hide()
+            Encore:OpenOptions(category)
+        end)
+        UI.Tooltip(c.cog, L.HUB_MODULE_OPTIONS:format(module.name))
+    end
+    c.module = module
+    return c
+end
+
+-- The last card: Encore Essentials itself
+local function createBaseCard(index)
+    local UI = Encore.UI
+    local _, cw = cardGeometry()
+    local c = CreateFrame("Frame", nil, frame)
+    placeCard(c, index)
+    UI.Card(c, true)
+    local icon = c:CreateTexture(nil, "ARTWORK")
+    icon:SetSize(48, 48)
+    icon:SetPoint("TOPLEFT", 12, -12)
+    icon:SetTexture(MEDIA .. "encore-icon")
+    local name = UI.Text(c, "GameFontNormalLarge", "Encore Essentials")
+    name:SetPoint("TOPLEFT", 70, -14)
+    local sub = UI.Text(c, "GameFontHighlightSmall", L.HUB_BASE_DESC, UI.DIM)
+    sub:SetPoint("TOPLEFT", 70, -38)
+
+    local look = UI.Choice(c, L.HUB_LOOK, LOOKS, function(v) Encore:SetLook(v) end, cw - 62)
+    look:SetPoint("TOPLEFT", 12, -71)
+    look:SetWidth(cw - 24)
+    UI.Color(look.label, UI.DIM)
+    c.look = look
+
+    local bw = math.floor((cw - 24 - 12) / 3)
+    local list = {
+        { L.HUB_OPTIONS, function() frame:Hide(); Encore:OpenOptions() end },
+        { L.HUB_WHATSNEW, function() frame:Hide(); Encore:ShowWhatsNew() end },
+        { L.HUB_SETUP, function() frame:Hide(); Encore:ShowSetup() end },
+    }
+    for k, b in ipairs(list) do
+        local button = UI.Button(c, b[1], b[2], bw)
+        button:SetHeight(24)
+        button:SetPoint("BOTTOMLEFT", 12 + (k - 1) * (bw + 6), 10)
+    end
+    return c
+end
+
+local function refreshCard(c)
+    local UI = Encore.UI
+    local module = c.module
+    local installed = isInstalled(module)
+    local waiting = installed and pending[module.folder]
+    local on = installed and isOn(module) and not waiting
+        and not (module.needs and not Encore:IsModuleEnabled(module.needs)) -- PvP can't load while QoL is off
+    local off = installed and not on
+
+    c.icon:SetDesaturated(not on)
+    local shade = on and 1 or 0.55
+    c.icon:SetVertexColor(shade, shade, shade)
+    UI.Color(c.name, on and UI.GOLD or UI.DIM)
+    UI.Color(c.short, on and UI.INK or UI.DIM)
+    c.slash:SetShown(on)
+    if c.cog then c.cog:SetShown(on) end
+
+    local text, tone
+    if not installed then
+        text = L.HUB_NOT_INSTALLED
+    elseif waiting then
+        text, tone = L.HUB_AFTER_RELOAD, "good"
+    elseif off then
+        text = L.HUB_TURNED_OFF
+    elseif module.status then
+        local ok, t, c2 = pcall(module.status)
+        if ok then text, tone = t, c2 end
+    end
+    c.dot:SetTone(tone)
+    c.dot:SetShown(text ~= nil)
+    UI.Color(c.status, tone == "good" and UI.GREEN or tone == "bad" and UI.ToneColor("bad") or UI.DIM)
+    c.status:SetText(text or "")
+
+    for _, button in ipairs(c.buttons) do
+        button:SetShown(on)
+        if type(button.label) == "function" then
+            local ok, label, state = pcall(button.label)
+            if ok then
+                button:SetText(label)
+                button:SetOn(state)
+            end
         end
+    end
+    c.turnOn:SetShown(off)
+    c.turnOn:SetText(waiting and L.HUB_RELOAD or L.HUB_TURN_ON)
+    return off
+end
+
+function Encore:RefreshHub()
+    if not frame then return end
+    local anyOff = false
+    for _, c in ipairs(frame.cards) do
+        if refreshCard(c) then anyOff = true end
+    end
+    frame.base.look:SetValue(self.db.settings.look or "encore")
+    if self.newerVersion then
+        frame.hint:SetText(L.HUB_NEWER:format(self.newerVersion))
+        frame.hint:SetFontObject(GameFontNormalSmall)
+    else
+        frame.hint:SetText(anyOff and L.HUB_HINT_OFF or L.HUB_HINT)
+        frame.hint:SetFontObject(GameFontDisableSmall)
     end
 end
 
 local function createWindow()
+    local UI = Encore.UI
     frame = CreateFrame("Frame", "EncoreEssentialsHubFrame", UIParent, "PortraitFrameTemplate")
     frame:Hide()
     tinsert(UISpecialFrames, "EncoreEssentialsHubFrame") -- Escape closes it
-    local lines = math.max(1, math.ceil(#Encore.MODULE_LIST / COLUMNS))
-    frame:SetSize(math.max(MIN_WIDTH, gridWidth() + 2 * SIDE),
-        TOP + lines * TILE_H + (lines - 1) * TILE_GAP + BOTTOM)
+    frame:SetSize(WIDTH, HEIGHT)
     frame:SetPoint("CENTER")
     if frame.SetDontSavePosition then frame:SetDontSavePosition(true) end
     frame:SetFrameStrata("HIGH")
@@ -226,39 +383,34 @@ local function createWindow()
     frame:RegisterForDrag("LeftButton")
     frame:SetScript("OnDragStart", frame.StartMoving)
     frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
-    if frame.SetTitle then frame:SetTitle("|cffeb9339Encore|r Essentials") end
     if frame.CloseButton then
         frame.CloseButton:SetScript("OnClick", function() frame:Hide() end)
     end
 
-    Encore.UI.Skin(frame) -- the shared Encore frame with the Encore crest
+    UI.Skin(frame, MEDIA .. "encore-icon") -- the shared Encore frame; large enough for the Encore mark
+    frame.title:SetText("|cffeb9339Encore|r Essentials")
 
-    local heading = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    heading:SetPoint("TOPLEFT", Encore.UI.look == "modern" and 14 or 70, -36) -- Modern has no portrait
-    heading:SetText(L.HUB_MODULES)
-
-    -- Options > AddOns > Encore Essentials, like Shift-right-click on the minimap button
-    local options = Encore.UI.Button(frame, L.HUB_OPTIONS, function()
-        frame:Hide()
-        Encore:OpenOptions()
-    end, 90)
-    options:SetPoint("TOPRIGHT", -SIDE, -31)
-
-    frame.rows = {}
+    frame.cards = {}
     for i, module in ipairs(Encore.MODULE_LIST) do
-        frame.rows[i] = createRow(frame, module, i)
+        frame.cards[i] = createCard(module, i)
     end
+    frame.base = createBaseCard(#Encore.MODULE_LIST + 1)
 
     local hint = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    hint:SetPoint("BOTTOM", 0, 14)
-    hint:SetText(L.HUB_HINT)
+    hint:SetPoint("BOTTOMLEFT", SIDE, 14)
+    hint:SetWidth(WIDTH - SIDE - 170)
+    hint:SetJustifyH("LEFT")
+    hint:SetWordWrap(false)
     frame.hint = hint
+    local version = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    version:SetPoint("BOTTOMRIGHT", -26, 14)
+    version:SetText("v" .. tostring(Encore.version) .. "  ·  /encore")
 
     frame:SetScript("OnShow", function(self)
         -- Always open in the middle of the screen
         self:ClearAllPoints()
         self:SetPoint("CENTER")
-        refreshRows()
+        Encore:RefreshHub()
         PlaySound(SOUNDKIT and SOUNDKIT.IG_CHARACTER_INFO_OPEN or 839)
     end)
     frame:SetScript("OnHide", function()
