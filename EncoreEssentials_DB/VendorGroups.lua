@@ -25,8 +25,8 @@ local JEWEL = { INVTYPE_NECK = true, INVTYPE_FINGER = true, INVTYPE_TRINKET = tr
 local SLOT_JEWEL = { Neck = true, Finger = true, Trinket = true }
 
 local function groupOf(c)
-    local _, _, _, equipLoc, _, classID, subID
-    if c.id and GetItemInfoInstant then _, _, _, equipLoc, _, classID, subID = GetItemInfoInstant(c.id) end
+    local equipLoc, classID, subID, _
+    if c.id and GetItemInfoInstant then equipLoc, _, classID, subID = select(4, GetItemInfoInstant(c.id)) end
     local slot = c.slot
     local name = type(c.name) == "string" and c.name or ""
     if c.type == "Recipe" or classID == 9 or name:find("^Pattern: ") or name:find("^Plans: ") or name:find("^Formula: ")

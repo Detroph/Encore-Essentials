@@ -8,6 +8,8 @@
 2. Every file a .toc lists exists (same letter case), and every Lua file is loaded by a .toc or an .xml.
 3. Every Interface\\AddOns\\EncoreEssentials... texture or font path in the code exists.
 4. What the packager would ship (everything but the .pkgmeta ignore list) holds only addon files.
+5. luacheck with the repository's .luacheckrc (WoW globals, no accidental globals, no dead locals). Needs
+   luacheck on the PATH (luarocks install luacheck); set ENCORE_SKIP_LUACHECK=1 to skip it locally.
 
 Exit code 1 when anything fails, with one line per problem.
 """
@@ -170,12 +172,31 @@ def check_package():
     print(f"package: {count} files, {total / 1048576:.1f} MB before compression")
 
 
+# 5. luacheck ------------------------------------------------------------------------------------------------
+def check_luacheck():
+    if os.environ.get("ENCORE_SKIP_LUACHECK") == "1":
+        print("luacheck skipped (ENCORE_SKIP_LUACHECK=1)")
+        return
+    luacheck = shutil.which("luacheck")
+    if not luacheck:
+        problems.append("luacheck: not installed (luarocks install luacheck), or set ENCORE_SKIP_LUACHECK=1")
+        return
+    r = subprocess.run([luacheck, ".", "--formatter", "plain", "--codes", "--no-color"], cwd=ROOT,
+                       capture_output=True, text=True)
+    for line in r.stdout.splitlines():
+        if line.strip():
+            problems.append("luacheck: " + line.strip())
+    if r.returncode > 1:
+        problems.append("luacheck: failed to run: " + (r.stderr.strip() or str(r.returncode)))
+
+
 def main():
     files = list(lua_files())
     check_syntax(files)
     check_toc()
     check_media(files)
     check_package()
+    check_luacheck()
     print(f"checked {len(files)} Lua files in {', '.join(ADDONS)}")
     for p in problems:
         print("FAIL " + p)

@@ -9,7 +9,7 @@ local Browse = ns.Browse
 -- WoW Forever has no global GetItemInfo; the C_Item one is the same call.
 local GetItemInfo = (C_Item and C_Item.GetItemInfo) or _G.GetItemInfo
 
-local TEAL_SOFT, COPPER, GOLD, INK, DIM = U.TEAL_SOFT, U.COPPER, U.GOLD, U.INK, U.DIM
+local TEAL_SOFT, DIM = U.TEAL_SOFT, U.DIM
 local setColor, gradient, coinShort = U.setColor, U.gradient, U.coinShort
 local itemName, itemIcon, itemQualityColor, linkFor, itemIDOf = U.itemName, U.itemIcon, U.itemQualityColor, U.linkFor, U.itemIDOf
 

@@ -179,6 +179,7 @@ function Stonks:Record(key, price, available)
     if not price or price <= 0 then return end
     key = tostring(key)
     local qty = math.max(0, math.floor(tonumber(available) or 0))
+    _G.EncoreEssentials:Fire("STONKS_PRICE", key, price, qty)
     local now = time()
     local h = math.floor(now / 3600)
 
@@ -248,8 +249,12 @@ local function splitAt(str, cutoff)
     return str:sub(1, pos - 1), str:sub(pos)
 end
 
+-- One prune pass at a time: a new call (login, then a keep-days change) stops the running pass and starts over
+-- with the new cutoff.
+local pruneTicker
 function Stonks:Prune()
     if not realmData then return end
+    if pruneTicker then pruneTicker:Cancel(); pruneTicker = nil end
     local cutoff = hourNow() - self:KeepDays() * 24
     local cutoffTime = cutoff * 3600
     local scans = realmData.scans
@@ -271,6 +276,7 @@ function Stonks:Prune()
             local k = keys[i]
             if not k then
                 ticker:Cancel()
+                if pruneTicker == ticker then pruneTicker = nil end
                 return
             end
             local v = items[k]
@@ -284,11 +290,13 @@ function Stonks:Prune()
             i = i + 1
         end
     end)
+    pruneTicker = ticker
 end
 
 function Stonks:SetKeepDays(days)
     self:Settings().keepDays = days
     self:Prune()
+    _G.EncoreEssentials:Fire("STONKS_DATA")
 end
 
 ---------------------------------------------------------------------------

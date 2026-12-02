@@ -257,10 +257,6 @@ local function itemInfo(id)
     return info
 end
 
-local function itemName(id)
-    return (GetItemInfo(id)) or (ITEMS[id] and ITEMS[id][1]) or RecipeNames[id] or ("Item " .. id)
-end
-
 local function itemExists(id)
     return id and not (C_Item and C_Item.DoesItemExistByID and not C_Item.DoesItemExistByID(id))
 end

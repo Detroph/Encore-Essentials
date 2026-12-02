@@ -1,7 +1,6 @@
 -- Encore-QoL: the in-battle frames, in Encore's look made small: thin copper border, red title strip, the
 -- crest, gold Marcellus SC, icons over text. Four styles for Alterac Valley and four for Arathi Basin; each
 -- player picks one. Right-click a frame for Lock and a Scale slider; unlocked frames can be dragged.
-local _, ns = ...
 local Q = _G.EncoreQoL -- Encore-PvP plugs its features into Encore-QoL (same window, same saved settings)
 local W = Q.W
 local BG = Q.BG

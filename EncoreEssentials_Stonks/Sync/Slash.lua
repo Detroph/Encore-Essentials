@@ -96,6 +96,7 @@ SlashCmdList.ENCORESTONKSSYNC = function(input)
         s.mode = cmd
         print(P .. "sharing is " .. MODES[cmd])
         if cmd ~= "off" then Sync.StartAsk() end
+        Sync.ModeChanged()
     elseif cmd == "lowend" then
         s.lowEnd = not s.lowEnd
         print(P .. "low-end mode " .. (s.lowEnd and "on: hourly guild scans are no longer received." or "off."))

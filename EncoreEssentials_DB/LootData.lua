@@ -80,8 +80,7 @@ end
 
 function D.ResetPrices() wipe(prices) end
 
-local stonks = Encore.modules and Encore.modules.Stonks
-if stonks and type(stonks.OnData) == "function" then hooksecurefunc(stonks, "OnData", D.ResetPrices) end
+Encore:On("STONKS_DATA", D.ResetPrices)
 
 -- Short coin text for a price column: whole silver above one gold, with the coin icons.
 function D.CoinShort(copper)

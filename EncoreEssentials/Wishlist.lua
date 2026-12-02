@@ -100,16 +100,13 @@ f:SetScript("OnEvent", function(_, event, a1, a2)
             end
         elseif event == "PLAYER_LOGIN" then
             for _, e in ipairs(CHAT) do f:RegisterEvent(e) end
-            local stonks = Encore.modules.Stonks
-            if stonks and type(stonks.Record) == "function" then
-                hooksecurefunc(stonks, "Record", function(_, key, price)
-                    local id = tonumber(key)
-                    if Encore:IsWished(id) and price then
-                        local coins = Encore.UI.Coins(price)
-                        alert("ah", id, L.WISH_AH:format(itemName(id), coins))
-                    end
-                end)
-            end
+            Encore:On("STONKS_PRICE", function(key, price)
+                local id = tonumber(key)
+                if Encore:IsWished(id) and price then
+                    local coins = Encore.UI.Coins(price)
+                    alert("ah", id, L.WISH_AH:format(itemName(id), coins))
+                end
+            end)
         elseif type(a1) == "string" and a1:find("|Hitem:", 1, true) then
             if next(list()) == nil then return end
             for id in a1:gmatch("|Hitem:(%d+)") do

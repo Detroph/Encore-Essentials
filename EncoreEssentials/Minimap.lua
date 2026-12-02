@@ -71,8 +71,8 @@ function Encore:OpenMenu(owner)
         root:CreateCheckbox(L.MENU_LOGIN_MESSAGE,
             function() return Encore.db.settings.showLoginMessage end,
             function()
-                local settings = Encore.db.settings
-                settings.showLoginMessage = not settings.showLoginMessage
+                local s = Encore.db.settings
+                s.showLoginMessage = not s.showLoginMessage
             end)
         root:CreateButton(L.MENU_HIDE_BUTTON, function()
             Encore:SetMinimapButtonShown(false)
@@ -229,6 +229,13 @@ local function hookSources()
             f:HookScript("OnSizeChanged", relayout)
         end
     end
+    -- Another addon moving or reparenting the minimap (this replaces a twice-a-second re-check).
+    for _, f in ipairs({ _G.MinimapCluster, Minimap }) do
+        if f then
+            hooksecurefunc(f, "SetPoint", relayout)
+            hooksecurefunc(f, "SetParent", relayout)
+        end
+    end
     if _G.GameTimeFrame then
         GameTimeFrame:HookScript("OnShow", relayout)
         GameTimeFrame:HookScript("OnHide", relayout)
@@ -246,6 +253,9 @@ local function hookSources()
     events:RegisterEvent("UI_SCALE_CHANGED")
     events:RegisterEvent("DISPLAY_SIZE_CHANGED")
     events:RegisterEvent("PLAYER_ENTERING_WORLD")
+    -- Minimap addons that load late (load-on-demand) or set up a moment after login.
+    events:RegisterEvent("ADDON_LOADED")
+    C_Timer.After(3, relayout)
 end
 
 ---------------------------------------------------------------------------
@@ -347,15 +357,6 @@ local function createButton()
     end)
     button:SetScript("OnLeave", function()
         GameTooltip:Hide()
-    end)
-
-    -- Safety net for changes no hook sees (another addon reparenting the minimap, etc.): cheap re-check twice a second.
-    local elapsedSince = 0
-    button:SetScript("OnUpdate", function(_, elapsed)
-        elapsedSince = elapsedSince + elapsed
-        if elapsedSince < 0.5 then return end
-        elapsedSince = 0
-        layout()
     end)
 
     -- Resize knob for the square button (shown only while detached, square and unlocked)
