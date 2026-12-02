@@ -427,7 +427,7 @@ local function createWindow()
 
     -- Search, like the auction house's Name box
     local label = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    label:SetPoint("TOPLEFT", _G.EncoreEssentials.UI.look == "modern" and 14 or 70, -34) -- Modern has no portrait
+    label:SetPoint("TOPLEFT", _G.EncoreEssentials.UI.look == "modern" and _G.EncoreEssentials.UI.SOFT_LEFT + 4 or 70, -34) -- beside the portrait or medallion
     label:SetText("Name")
     searchBox = CreateFrame("EditBox", "EncoreStonksSearchBox", frame, "SearchBoxTemplate")
     searchBox:SetSize(200, 20)

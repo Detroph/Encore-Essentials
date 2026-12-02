@@ -555,7 +555,7 @@ local function createWindow()
         end
     end
 
-    local top = UI.IsSoft() and 40 or 66 -- the Encore and Blizzlike frames have the portrait in the corner
+    local top = UI.IsSoft() and UI.SOFT_TOP or 66 -- the Encore and Blizzlike frames have the portrait in the corner
     frame.rail = buildRail(top)
     local v = CreateFrame("Frame", nil, frame)
     v:SetPoint("TOPLEFT", 12 + RAIL_W + 8, -top)

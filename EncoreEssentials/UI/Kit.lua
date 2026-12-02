@@ -635,8 +635,8 @@ end
 
 -- The Encore frame on a PortraitFrameTemplate frame: the module's icon in the portrait (the Encore crest unless
 -- given), the frame tinted copper, the gem in the bottom corner.
--- Blizzlike keeps the game's frame as it is (no tint, no gem). Modern hides the frame art and draws a flat panel with
--- a title bar: the module icon at its left, the title beside it, a small teal gem by the close button.
+-- Blizzlike keeps the game's frame as it is (no tint, no gem). Soft hides the frame art and draws a rounded warm panel
+-- with a slim title bar and the module icon in a round medallion over the top-left corner, the title beside it.
 -- frame.title is the title text, so frame.title:SetText() works on every Encore window.
 local function modernClose(button)
     for _, get in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetHighlightTexture", "GetDisabledTexture" }) do
@@ -656,6 +656,10 @@ local function modernClose(button)
     button:HookScript("OnLeave", function() for _, l in ipairs(lines) do l:SetColorTexture(UI.DIM[1], UI.DIM[2], UI.DIM[3], 1) end end)
 end
 
+-- The Soft medallion: its size, and how far it sticks out past the window's top and left edges
+local MEDALLION, MEDALLION_OUT = 62, 12
+-- Where content may start beside it (left) and under it (top), for windows that lay out their own tops
+UI.SOFT_LEFT, UI.SOFT_TOP = MEDALLION - MEDALLION_OUT + 8, MEDALLION - MEDALLION_OUT + 6
 local function modernFrame(f, icon)
     for _, key in ipairs({ "NineSlice", "PortraitContainer", "PortraitButton", "Bg", "TopTileStreaks", "TitleBg" }) do
         local region = f[key]
@@ -677,12 +681,32 @@ local function modernFrame(f, icon)
     line:SetPoint("TOPLEFT", 1, -27); line:SetPoint("TOPRIGHT", -1, -27)
     line:SetHeight(1)
     line:SetColorTexture(tint[1], tint[2], tint[3], 0.10)
-    f.titleIcon = f:CreateTexture(nil, "ARTWORK")
-    f.titleIcon:SetSize(20, 20)
-    f.titleIcon:SetPoint("TOPLEFT", 8, -4)
+    -- The module icon in a round medallion over the top-left corner, as big as the portrait in the other looks and
+    -- sticking out of the window by the same amount on the top and the left (Det 2026-12-02). Its own frame, so it
+    -- draws over the window's panes.
+    local m = CreateFrame("Frame", nil, f)
+    m:SetSize(MEDALLION, MEDALLION)
+    m:SetPoint("TOPLEFT", -MEDALLION_OUT, MEDALLION_OUT)
+    m:SetFrameLevel((f:GetFrameLevel() or 1) + 20)
+    local function disc(layer, sub, size, colour, file)
+        local t = m:CreateTexture(nil, layer, nil, sub)
+        t:SetTexture(file or CORNER)
+        t:SetSize(size, size)
+        t:SetPoint("CENTER", 0, size > MEDALLION + 2 and -2 or 0)
+        t:SetVertexColor(colour[1], colour[2], colour[3], colour[4])
+        return t
+    end
+    disc("BACKGROUND", 0, MEDALLION + 8, { 0, 0, 0, 0.35 }) -- soft shadow
+    disc("BACKGROUND", 1, MEDALLION + 2, { 0, 0, 0, 0.6 }) -- dark outline
+    disc("BACKGROUND", 2, MEDALLION, { 0.125, 0.10, 0.084, 1 })
+    f.titleIcon = m:CreateTexture(nil, "ARTWORK")
+    f.titleIcon:SetSize(MEDALLION - 4, MEDALLION - 4)
+    f.titleIcon:SetPoint("CENTER")
     f.titleIcon:SetTexture(icon or UI.CREST)
+    disc("OVERLAY", 0, MEDALLION, { MODERN_EDGE[1], MODERN_EDGE[2], MODERN_EDGE[3], 0.30 }, RING)
+    f.medallion = m
     f.title:ClearAllPoints()
-    f.title:SetPoint("LEFT", f.titleIcon, "RIGHT", 7, 0)
+    f.title:SetPoint("LEFT", f, "TOPLEFT", MEDALLION - MEDALLION_OUT + 8, -14)
     f.title:SetPoint("RIGHT", f, "TOPRIGHT", -64, -14)
     f.title:SetJustifyH("LEFT")
     UI.TitleFont(f.title, 14)
@@ -760,7 +784,7 @@ function UI.Window(o)
     f.closeButton = f.CloseButton
 
     f.header = CreateFrame("Frame", nil, f)
-    f.header:SetPoint("TOPLEFT", UI.look == "modern" and 10 or 66, -28)
+    f.header:SetPoint("TOPLEFT", UI.look == "modern" and UI.SOFT_LEFT or 66, -28)
     f.header:SetPoint("TOPRIGHT", -14, -28)
     f.header:SetHeight(26)
 

@@ -22,7 +22,7 @@ local TREE_ROW = 26         -- one feature row in the tree
 local GROUP_ROW = 22        -- a heading or plain entry in a list
 local GRID_ROW = 54         -- one result in Search all and the Overview
 local CARD_MIN = 380        -- a card column is at least this wide (but there are always two, unless one card)
-local PANE_TOP, PANE_BOTTOM = -62, 34 -- PANE_TOP is -34 in the Soft look (no portrait), set in create()
+local PANE_TOP, PANE_BOTTOM = -62, 34 -- PANE_TOP sits under the medallion in the Soft look, set in create()
 local ICONS = "Interface\\Icons\\"
 
 -- Side tabs, top to bottom. A gap follows Search all and the Overview.
@@ -1362,7 +1362,7 @@ local function create()
     -- The shared Encore frame with the Encore-QoL icon (EncoreEssentials/UI/Kit.lua); 1100 x 680 carries the mark
     UI.Skin(frame, Q.ICON)
     -- The panes start under the title bar; the Encore and Blizzlike frames also leave room for the portrait.
-    PANE_TOP = UI.IsSoft() and -34 or -62
+    PANE_TOP = UI.IsSoft() and -UI.SOFT_TOP or -62
 
     -- Side tabs down the outside of the left edge, named on hover
     for _, t in ipairs(SIDE) do

@@ -146,7 +146,7 @@ Encore.MODULE_LIST = {
 local TILES, TILE_W, TILE_H, GAP, SIDE, FOOT, BASE_H = 5, 150, 270, 10, 16, 34, 66
 local ICON = 96
 local WIDTH = 2 * SIDE + TILES * TILE_W + (TILES - 1) * GAP
-local function topY() return Encore.UI.IsSoft() and 40 or 66 end -- the Encore and Blizzlike frames have the portrait
+local function topY() return Encore.UI.IsSoft() and Encore.UI.SOFT_TOP or 66 end -- the Encore and Blizzlike frames have the portrait
 local function height() return topY() + TILE_H + GAP + BASE_H + FOOT end
 local BIG = 30 -- button height
 local LOOKS = { { "modern", L.LOOK_MODERN }, { "encore", L.LOOK_ENCORE }, { "blizz", L.LOOK_BLIZZ } }
