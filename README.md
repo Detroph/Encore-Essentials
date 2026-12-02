@@ -43,7 +43,7 @@ Open everything from the Encore crest on the minimap, the game's addon list butt
 ### Encore-QoL
 - **Everything starts off.** Turn on only what you want, in one resizable window laid out like the game's Options: a tree of tabs and sections on the left (Quality of life, Interface, Visual & audio, Combat, PvP, Professions), a search box and an Overview.
 - **Knows your other addons.** When Enhance QoL, Leatrix Plus, BetterFishing, KelaGraphics, ErrorMonster, MinimapButtonBag, Bartender4 and others already do something, its switch is locked and names that addon. Encore never changes their settings; turn it off there and Encore's unlocks.
-- **Who rolled what:** a small window beside each group loot roll lists who picked Need, Greed or Pass, their rolls, the winner and who is still choosing.
+- **Who rolled what:** counts on the Need, Greed and Pass buttons of each group loot roll; hover a button to see who picked it, their rolls, the winner and who is still choosing. After you pick, a copy of the roll stays in its place until the roll ends.
 - **Action bars 1 to 6, pet and stance bars:** show always, never, in or out of combat, on mouseover or by your own rules (target, casting, group, fishing pole equipped, mounted...), with alpha and fade time. Button text: keybind, macro name, count and cooldown font, size, outline, colour and position.
 - **Minimap and frames:** square minimap, button drawer, wheel zoom, movers for frames the game keeps fixed, class colours, chat and tooltip tidy-ups.
 - **Visual & audio:** graphics sliders past the menu caps (ground clutter, view distance, particles, weather), cursor ring, mute sounds, max camera distance.

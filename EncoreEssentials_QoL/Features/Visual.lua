@@ -2,7 +2,6 @@
 -- caps of the game's Graphics menu.
 local _, ns = ...
 local Q = ns.QoL
-local W = Q.W
 local MEDIA = "Interface\\AddOns\\EncoreEssentials_QoL\\Media\\"
 
 ---------------------------------------------------------------------------
@@ -148,15 +147,39 @@ Q:Feature{
 ---------------------------------------------------------------------------
 local TRAIL = 10
 
+-- The global cooldown, read from the game's own cooldown spell (61304), so a shorter one (rogues, cat form, haste)
+-- runs shorter. Returns start, duration while one runs; nothing when there is none or the game hides the values.
+local GCD_SPELL = 61304
+local function gcdTimes()
+    local start, dur
+    if C_Spell and C_Spell.GetSpellCooldown then
+        local info = C_Spell.GetSpellCooldown(GCD_SPELL)
+        if type(info) == "table" then start, dur = info.startTime, info.duration end
+    elseif GetSpellCooldown then
+        start, dur = GetSpellCooldown(GCD_SPELL)
+    end
+    local secret = _G.issecretvalue
+    if secret and (secret(start) or secret(dur)) then return nil end
+    if type(start) ~= "number" or type(dur) ~= "number" or start <= 0 or dur <= 0 then return nil end
+    return start, dur
+end
+
 Q:Feature{
     id = "cursorRing", tab = "visual", section = "Camera and screen", name = "Cursor ring",
-    desc = "A ring around the mouse cursor so you find it in busy fights, with an optional trail.",
-    defaults = { size = 48, color = { 0.92, 0.58, 0.22 }, combatOnly = false, trail = false },
+    desc = "A ring around the mouse cursor so you find it in busy fights, with an optional trail. It can also show your global cooldown, timed from the game's own cooldown, so a shorter one (rogues, cat form, haste) runs shorter.",
+    defaults = { size = 48, color = { 0.92, 0.58, 0.22 }, combatOnly = false, trail = false,
+        gcd = true, gcdStyle = "sweep", gcdColor = { 1, 1, 1 }, gcdCombat = false },
     options = {
+        { kind = "group", text = "Ring" },
         { kind = "slider", key = "size", name = "Size", min = 20, max = 120, step = 4 },
         { kind = "color", key = "color", name = "Colour" },
         { kind = "check", key = "combatOnly", name = "Only in combat" },
         { kind = "check", key = "trail", name = "Trail" },
+        { kind = "group", text = "Global cooldown" },
+        { kind = "check", key = "gcd", name = "Show the global cooldown on the ring" },
+        { kind = "choice", key = "gcdStyle", name = "Style", choices = { { "sweep", "Sweep around the ring" }, { "fill", "Ring fills up" }, { "shrink", "Inner ring shrinks" } } },
+        { kind = "color", key = "gcdColor", name = "Cooldown colour" },
+        { kind = "check", key = "gcdCombat", name = "Only in combat" },
     },
     detect = { { eqol = "mouseRingEnabled" } },
     Enable = function(f)
@@ -167,6 +190,21 @@ Q:Feature{
             fr:EnableMouse(false)
             f.ring = fr:CreateTexture(nil, "OVERLAY")
             f.ring:SetTexture(MEDIA .. "cursor-ring")
+            -- Sweep and fill: the game's cooldown swipe drawn with the ring texture, so it runs around the ring
+            local ok, cd = pcall(CreateFrame, "Cooldown", nil, fr, "CooldownFrameTemplate")
+            if ok and cd then
+                cd:SetAllPoints(f.ring)
+                if cd.SetDrawEdge then cd:SetDrawEdge(false) end
+                if cd.SetDrawBling then cd:SetDrawBling(false) end
+                if cd.SetHideCountdownNumbers then cd:SetHideCountdownNumbers(true) end
+                if cd.SetSwipeTexture then cd:SetSwipeTexture(MEDIA .. "cursor-ring") end
+                if cd.EnableMouse then cd:EnableMouse(false) end
+                f.cd = cd
+            end
+            -- Shrink: a smaller ring inside that closes towards the cursor
+            f.inner = fr:CreateTexture(nil, "OVERLAY", nil, 1)
+            f.inner:SetTexture(MEDIA .. "cursor-ring")
+            f.inner:Hide()
             f.dots = {}
             for i = 1, TRAIL do
                 local d = fr:CreateTexture(nil, "ARTWORK")
@@ -176,13 +214,29 @@ Q:Feature{
             f.history = {}
             fr:SetScript("OnUpdate", function()
                 if not f.active then fr:Hide() return end
-                local show = not f:Get("combatOnly") or InCombatLockdown()
+                local combat = InCombatLockdown()
+                local show = not f:Get("combatOnly") or combat
                 local scale = UIParent:GetEffectiveScale()
                 local x, y = GetCursorPosition()
                 x, y = x / scale, y / scale
                 f.ring:SetShown(show)
                 f.ring:ClearAllPoints()
                 f.ring:SetPoint("CENTER", UIParent, "BOTTOMLEFT", x, y)
+                -- the global cooldown
+                local style = f:Get("gcdStyle")
+                local running = show and f:Get("gcd") and (combat or not f:Get("gcdCombat")) and f.gcdStart
+                    and (GetTime() - f.gcdStart) < f.gcdDur
+                if f.cd then f.cd:SetShown(running and style ~= "shrink" and true or false) end
+                f.ring:SetAlpha(running and style == "fill" and 0.35 or 1)
+                if running and style == "shrink" then
+                    local size = f:Get("size") * 0.75 * (1 - (GetTime() - f.gcdStart) / f.gcdDur)
+                    f.inner:SetSize(math.max(1, size), math.max(1, size))
+                    f.inner:ClearAllPoints()
+                    f.inner:SetPoint("CENTER", f.ring)
+                    f.inner:Show()
+                else
+                    f.inner:Hide()
+                end
                 table.insert(f.history, 1, { x, y })
                 f.history[TRAIL + 1] = nil
                 for i, d in ipairs(f.dots) do
@@ -199,13 +253,31 @@ Q:Feature{
             end)
             f.frame = fr
         end
+        f:On("SPELL_UPDATE_COOLDOWN", function() f:UpdateGCD() end)
+        f:On("ACTIONBAR_UPDATE_COOLDOWN", function() f:UpdateGCD() end)
         f:OnOption()
         f.frame:Show()
     end,
+    -- Starts the swipe when a new global cooldown begins.
+    UpdateGCD = function(f)
+        local start, dur = gcdTimes()
+        if not start then return end
+        if start == f.gcdStart and dur == f.gcdDur then return end
+        f.gcdStart, f.gcdDur = start, dur
+        if f.cd and f:Get("gcd") then f.cd:SetCooldown(start, dur) end
+    end,
     OnOption = function(f)
-        local s, c = f:Get("size"), f:Get("color")
+        local s, c, g = f:Get("size"), f:Get("color"), f:Get("gcdColor")
         f.ring:SetSize(s, s)
         f.ring:SetVertexColor(c[1], c[2], c[3], 0.9)
+        f.inner:SetVertexColor(g[1], g[2], g[3], 0.85)
+        if f.cd then
+            -- sweep: the cooldown colour runs off the ring; fill: the ring's own colour fills it up
+            local fill = f:Get("gcdStyle") == "fill"
+            if f.cd.SetReverse then f.cd:SetReverse(fill) end
+            local sc = fill and c or g
+            if f.cd.SetSwipeColor then f.cd:SetSwipeColor(sc[1], sc[2], sc[3], 0.9) end
+        end
         for _, d in ipairs(f.dots) do
             d:SetSize(s * 0.3, s * 0.3)
             d:SetVertexColor(c[1], c[2], c[3])

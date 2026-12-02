@@ -167,8 +167,8 @@ local function process(data, count, get)
     local function addListing(e)
         local info = e and e.replicateInfo
         if type(info) ~= "table" then return end
-        local count, buyout, itemID = info[3], info[10], info[17]
-        if not (count and count > 0 and buyout and buyout > 0 and itemID) then return end
+        local qty, buyout, itemID = info[3], info[10], info[17]
+        if not (qty and qty > 0 and buyout and buyout > 0 and itemID) then return end
         local owner = info[14]
         if owner and (owner == first or owner == full) then return end
         local _, _, _, _, _, _, _, _, _, _, sell, classID = GetItemInfo(itemID)
@@ -179,16 +179,16 @@ local function process(data, count, get)
             link = C_AuctionHouse.GetReplicateItemLink(e.index)
         end
         local key = keyFor(itemID, link, classID)
-        local unit = buyout / count
+        local unit = buyout / qty
         local gk = key .. "@" .. floor(unit * 100 + 0.5)
         local g = groups[gk]
         if g then
-            g.qty, g.auctions = g.qty + count, g.auctions + 1
+            g.qty, g.auctions = g.qty + qty, g.auctions + 1
             return
         end
         g = {
             key = key, itemID = itemID, link = link, name = info[1], icon = info[2], quality = info[4],
-            classID = classID, unit = unit, qty = count, auctions = 1, vendor = sell,
+            classID = classID, unit = unit, qty = qty, auctions = 1, vendor = sell,
         }
         groups[gk] = g
         list[#list + 1] = g
@@ -757,7 +757,8 @@ local function updateOverlay()
     local fresh = Deals.Fresh()
     overlay:SetShown(not fresh)
     if fresh then return end
-    local big, sub, showButton = "Requires a fresh Auctionator scan", nil, true
+    local big, showButton = "Requires a fresh Auctionator scan", true
+    local sub
     if not fullScanFrame() then
         big, sub, showButton = "Requires Auctionator", "The deals come from Auctionator's full scan of the auction house. Turn Auctionator on and open the auction house again.", false
     elseif scan.scanning then
@@ -1271,6 +1272,18 @@ function Deals.SetEnabled(on)
         button:SetShown(on)
         if not on and tab and tab:IsShown() then tab:Hide() end
     end
+end
+
+-- The Encore window's Deals button: picks the Deals tab while the auction house is open. False when it can't.
+function Deals.Open()
+    local ah = _G.AuctionHouseFrame
+    if not (ah and ah:IsShown() and Deals.Enabled()) then return false end
+    addTab()
+    local lib = LibStub and LibStub("LibAHTab-1-0", true)
+    local button = added and lib and lib.GetButton and lib:GetButton(TAB_ID)
+    if not button then return false end
+    button:Click()
+    return true
 end
 
 -- The deals kept for a /reload are only good for 15 minutes; drop older ones so they aren't loaded at every login

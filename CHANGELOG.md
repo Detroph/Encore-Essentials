@@ -2,10 +2,25 @@
 
 ## 0.2.9.3-beta
 
+- The Modern look is replaced by Soft: warm dark panels with rounded corners and thin edges, an upper-case title in the title bar and rounded buttons. Players who picked Modern get Soft. /encore look encore | soft | blizz.
+- Every large Encore window (700 x 420 or more) carries the Encore mark, the corner medallion at 5%, in every look.
+- The Encore window is redesigned: a card for each module with what it does, what it is doing now, its slash command, its buttons (Encore-Stonks Deals, Encore-PvP History, the Encore-Professions guide switch) and a cog for its options page. A module that is turned off gets a Turn on button. The last card holds the look, Options, What's new and Setup.
+- Encore-DB, first part of its redesign: the tabs are square icon tabs down the left side of the window (hover for the name), and the bosses, skill brackets, standings and classes now open in place under the picked dungeon, profession, faction or set in the list on the left, with a small portrait for each boss. The middle column is gone, so the items get more room. The search box sits at the top of the list, the quality and slot filters over the items. The window opens at 1100 x 680.
+- Encore-DB Search all: a new first tab with a magnifier. Typing in the search box opens it. The list on the left picks what to look in (Everything, Items, Recipes, with counts) and keeps your last six searches. Clicking an item shows it in a detail pane: how it binds, slot, type, required level, where it comes from, what a vendor pays and the 7-day auction average from Encore-Stonks, with buttons to show it in its tab, add it to your wishlist or link it in chat.
+- Encore-DB item lists: a Price column shows what a vendor pays for the item, with the 7-day auction average from Encore-Stonks under it ("Bind on pickup" instead when it can't be sold there). With small item icons only the vendor price shows. Faction and PvP pages keep their Price column for what the item costs.
+- Encore-DB Factions and PvP: a faction's standings are a row of buttons over its items (All standings, then each standing with its item count) instead of rows in the list.
+- Encore-DB Wishlist: a "Tell me when" list under your wished items turns each alert on or off on its own: it drops near me, it comes up for a roll, someone links it in chat, it is on the auction house.
+- The setup window is redesigned in three steps: Look (Soft, Encore or Blizzlike, and the battleground widgets' look), Modules (a switch per module, with what it needs and whether that is found) and Ready (your choices, what's new and where to find things).
 - Encore-DB Collections: the Zul'Gurub, Ruins of Ahn'Qiraj and Temple of Ahn'Qiraj sets and 10 of the 15 Other sets show again. The check that hides Burning Crusade PvP sets read the item level as a required level and hid every set above item level 60; it now only applies to PvP sets.
 - Encore-DB Collections: new Tier 0 group under Tier sets with the nine Dungeon Set 1 sets (Wildheart, Beaststalker, Magister's, Lightforge, Devout, Shadowcraft, The Elements, Dreadmist, Valor), all eight pieces each as Wowhead Forever lists them. They drop in Blackrock Depths, Lower and Upper Blackrock Spire, Scholomance and Stratholme. Tier 1 to 3 stay out until WoW Forever opens a raid.
 - Encore-DB Collections: the Zul'Gurub and Ahn'Qiraj sets say they drop in that raid once WoW Forever opens it.
 - Encore-DB data: every item now knows whether it binds when picked up (from Wowhead Forever), ready for the new item lists.
+- Encore-QoL one-button fishing: the right-click cast is let go when combat starts and when it ends, so right-click is never left casting Fishing after a fight.
+- Import settings checks the text first: only settings Encore knows are taken, numbers are kept in range, and pressing Check lists what the import would switch on before Apply changes anything.
+- Encore-DB and Encore-Professions read QuestieDB through one shared reader in the core. When QuestieDB is missing or too old, the Encore window and the Encore-QoL self-test say which part is missing.
+- Encore-Stonks: when the hook into Auctionator's scan fails, the Encore window and the self-test say so instead of recording nothing in silence.
+- Encore-Stonks guild sharing no longer runs work every frame while idle, asks again after a busy spell drops messages, and only checks for scans while sharing is on. The minimap button no longer checks its position every frame.
+- Smaller download: the Encore mark texture is 256 px instead of 512 px.
 
 ## 0.2.9.2-beta
 

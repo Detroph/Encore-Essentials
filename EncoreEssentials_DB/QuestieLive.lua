@@ -23,20 +23,14 @@ local DB = ns.DB
 local Live = { state = "missing" }
 DB.QuestieLive = Live
 
-local CONTRACT = 3          -- Enum.factionRaceMasks and Enum.raceMaskById
 local FIRST_FOREVER_ID = 90000
 local PER_SLICE = 250       -- entities read per frame
 local URL = "https://github.com/Questie/QuestieDB"
 
-local Lib = _G.LibQuestieDB
+-- All QuestieDB access goes through the core's adapter (EncoreEssentials/Questie.lua).
+local Questie = _G.EncoreEssentials.Questie
+local Lib
 local QuestDB, NpcDB, ItemDB, ObjectDB
-
-local function metadata(addon, key)
-    local get = (C_AddOns and C_AddOns.GetAddOnMetadata) or _G.GetAddOnMetadata
-    if not get then return nil end
-    local ok, v = pcall(get, addon, key)
-    return ok and v or nil
-end
 
 -- Why there are no quests, for the window: nil when there is nothing to say.
 function Live:Notice()
@@ -61,27 +55,7 @@ end
 local function flat(s) return (slug(s):gsub("^the%-", ""):gsub("%-", "")) end
 local ALIAS = { stockade = "stormwindstockade", templeofatalhakkar = "sunkentemple" }
 
-local function ids(v)
-    if type(v) == "number" then return v ~= 0 and { v } or {} end
-    if type(v) ~= "table" then return {} end
-    local out = {}
-    for _, x in pairs(v) do if type(x) == "number" and x ~= 0 then out[#out + 1] = x end end
-    return out
-end
-
-local function round1(v) return math.floor(v * 10 + 0.5) / 10 end
-
--- Bit n of a mask wider than 32 bits, without 32-bit bit operations (Skyborne races sit at bits 32 and 33).
-local function hasBit(mask, bitValue) return math.floor(mask / bitValue) % 2 == 1 end
-
-local function loadTable(src)
-    if type(src) == "table" then return src end
-    if type(src) ~= "string" then return nil end
-    local f = loadstring(src)
-    if not f then return nil end
-    local ok, t = pcall(f)
-    return ok and type(t) == "table" and t or nil
-end
+local ids, round1, hasBit = Questie.IDs, Questie.Round1, Questie.HasBit
 
 ---------------------------------------------------------------------------
 -- Boss levels (cheap: one NPC read per boss, done at load)
@@ -109,17 +83,9 @@ end
 -- The quest source
 ---------------------------------------------------------------------------
 local function build()
-    local Support = Lib.Support
-    local ZoneDB = Support and Support.Get and Support.Get("ZoneDB") or {}
-    local zprivate = ZoneDB.private or {}
-    local XP = Support and Support.Get and Support.Get("QuestXP")
-    local xpDB = XP and XP.db or {}
-
+    local xpDB = Questie:QuestXP()
     -- AreaTable ID -> uiMap, for the map pins.
-    local areaToMap = {}
-    for _, key in ipairs({ "areaIdToUiMapId", "areaIdToUiMapIdOverride" }) do
-        for a, m in pairs(loadTable(zprivate[key]) or {}) do areaToMap[a] = m end
-    end
+    local areaToMap = Questie:AreaToMap()
 
     -- The instances Encore-DB knows, by their flattened name.
     local instances, byFlat = {}, {}
@@ -136,14 +102,14 @@ local function build()
     end
     -- Area -> instance: QuestieDB's dungeon list (and the dungeons' other area IDs), then its zone symbols.
     local areaInstance = {}
-    for area, d in pairs(type(zprivate.dungeons) == "table" and zprivate.dungeons or {}) do
+    for area, d in pairs(Questie:Dungeons()) do
         local I = type(d) == "table" and type(d[1]) == "string" and match(d[1])
         if I then
             areaInstance[area] = I
             for _, alt in ipairs(type(d[2]) == "table" and d[2] or {}) do areaInstance[alt] = I end
         end
     end
-    for sym, area in pairs(ZoneDB.zoneIDs or (Lib.Enum and Lib.Enum.zoneIDs) or {}) do
+    for sym, area in pairs(Questie:ZoneIDs()) do
         if type(sym) == "string" and type(area) == "number" and not areaInstance[area] then
             local I = match((sym:gsub("_", " ")))
             if I then areaInstance[area] = I end
@@ -307,7 +273,7 @@ local function build()
         end)
     end
 
-    local version = metadata("QuestieDB", "Version")
+    local version = Questie:Version()
     return {
         id = "questie", name = "QuestieDB", url = URL,
         credit = "Quest data from the QuestieDB addon by the Questie team (" .. URL .. ")",
@@ -326,16 +292,10 @@ end
 
 function Live:Start()
     if self.state ~= "missing" then return end
-    -- An installed QuestieDB normally loads at login; load it now if it is installed as load-on-demand.
-    if not _G.LibQuestieDB then
-        local load = (C_AddOns and C_AddOns.LoadAddOn) or _G.LoadAddOn
-        if load then pcall(load, "QuestieDB") end
-    end
-    Lib = _G.LibQuestieDB
-    if type(Lib) ~= "table" or not Lib.RequireContract or not Lib.Quest then return end
-    local ok, msg = Lib.RequireContract(CONTRACT)
-    if not ok then
-        self.state, self.message = "old", msg
+    local why, msg
+    Lib, why, msg = Questie:Lib()
+    if not Lib then
+        if why == "old" then self.state, self.message = "old", msg end
         return
     end
     QuestDB, NpcDB, ItemDB, ObjectDB = Lib.Quest, Lib.Npc, Lib.Item, Lib.Object
@@ -343,25 +303,14 @@ function Live:Start()
     if not okLevels then self.levelError = err end
 
     self.state = "loading"
-    local co = coroutine.create(build)
-    local function step()
-        local okStep, src, count = coroutine.resume(co)
-        if not okStep then
-            self.state, self.message = "failed", tostring(src)
-            redraw()
-            return
-        end
-        if coroutine.status(co) == "dead" then
-            self.state, self.count = "ready", count
-            DB.Quests:AddSource(src)
-            redraw()
-        elseif C_Timer and C_Timer.After then
-            C_Timer.After(0, step)
-        else
-            step()
-        end
-    end
-    step()
+    Questie.RunSliced(build, function(src, count)
+        self.state, self.count = "ready", count
+        DB.Quests:AddSource(src)
+        redraw()
+    end, function(problem)
+        self.state, self.message = "failed", problem
+        redraw()
+    end)
 end
 
 Live:Start()

@@ -49,11 +49,21 @@ function Encore:ShowWishlist()
 end
 
 local function alertsOn() return not (Encore.db and Encore.db.settings.wishAlerts == false) end
+-- Each kind of alert ("loot", "roll", "chat", "ah") can be turned off on its own (Encore-DB's Wishlist tab).
+function Encore:WishAlertOn(kind)
+    local off = self.db and self.db.settings.wishAlertOff
+    return not (type(off) == "table" and off[kind])
+end
+function Encore:SetWishAlert(kind, on)
+    local s = self.db.settings
+    if type(s.wishAlertOff) ~= "table" then s.wishAlertOff = {} end
+    s.wishAlertOff[kind] = (not on) or nil
+end
 
 -- One alert per item per place a minute at most (chat links and AH scans repeat).
 local lastAlert = {}
 local function alert(kind, id, text, loud)
-    if not alertsOn() then return end
+    if not (alertsOn() and Encore:WishAlertOn(kind)) then return end
     local key = kind .. id
     if lastAlert[key] and GetTime() - lastAlert[key] < 60 then return end
     lastAlert[key] = GetTime()
@@ -90,16 +100,13 @@ f:SetScript("OnEvent", function(_, event, a1, a2)
             end
         elseif event == "PLAYER_LOGIN" then
             for _, e in ipairs(CHAT) do f:RegisterEvent(e) end
-            local stonks = Encore.modules.Stonks
-            if stonks and type(stonks.Record) == "function" then
-                hooksecurefunc(stonks, "Record", function(_, key, price)
-                    local id = tonumber(key)
-                    if Encore:IsWished(id) and price then
-                        local coins = Encore.UI.Coins(price)
-                        alert("ah", id, L.WISH_AH:format(itemName(id), coins))
-                    end
-                end)
-            end
+            Encore:On("STONKS_PRICE", function(key, price)
+                local id = tonumber(key)
+                if Encore:IsWished(id) and price then
+                    local coins = Encore.UI.Coins(price)
+                    alert("ah", id, L.WISH_AH:format(itemName(id), coins))
+                end
+            end)
         elseif type(a1) == "string" and a1:find("|Hitem:", 1, true) then
             if next(list()) == nil then return end
             for id in a1:gmatch("|Hitem:(%d+)") do

@@ -147,7 +147,8 @@ function A:ScanCooldowns()
     for _, c in ipairs(self.ITEM_COOLDOWNS) do
         if (GetItemCount(c.item) or 0) > 0 then
             local get = (C_Container and C_Container.GetItemCooldown) or _G.GetItemCooldown
-            local start, dur = get and get(c.item)
+            local start, dur
+            if get then start, dur = get(c.item) end
             local left = (start and dur and dur > 1.5) and (start + dur - clock) or 0
             cds[c.key] = now + math.max(0, math.floor(left))
         end

@@ -118,8 +118,8 @@ local function classify(r, prof)
         if slot then return "ench:" .. slot end
         return "misc"
     end
-    local _, _, _, equipLoc, _, classID, subID
-    if GetItemInfoInstant then _, _, _, equipLoc, _, classID, subID = GetItemInfoInstant(makes) end
+    local equipLoc, classID, subID, _
+    if GetItemInfoInstant then equipLoc, _, classID, subID = select(4, GetItemInfoInstant(makes)) end
     local name = (GetItemInfo and GetItemInfo(makes)) or spellName
     if prof == "Alchemy" and has(spellName, "^Transmute") then return "transmute" end
     if classID == C_WEAPON then

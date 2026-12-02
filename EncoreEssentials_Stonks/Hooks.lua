@@ -215,8 +215,7 @@ end
 -- price's % against each. Only items with prices; stats are cached until new prices arrive.
 ---------------------------------------------------------------------------
 local tipCache = {}
-hooksecurefunc(Stonks, "OnData", function() wipe(tipCache) end)
-if Stonks.SetKeepDays then hooksecurefunc(Stonks, "SetKeepDays", function() wipe(tipCache) end) end
+_G.EncoreEssentials:On("STONKS_DATA", function() wipe(tipCache) end)
 
 local function tipStats(key)
     local st = tipCache[key]

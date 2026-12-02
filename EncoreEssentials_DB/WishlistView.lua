@@ -50,7 +50,24 @@ function View.tree(pick)
             onClick = function() st.wishGroup = g.key; pick() end,
         }
     end
-    return { { key = "wishlist", text = "Wishlist", entries = entries } }
+    -- Tell me when: each wishlist alert on or off (EncoreEssentials Wishlist.lua), a tick box per kind
+    local alerts = {}
+    local all = Encore.db and Encore.db.settings.wishAlerts ~= false
+    for _, a in ipairs({ { "loot", "It drops near me" }, { "roll", "It comes up for a roll" },
+        { "chat", "Someone links it in chat" }, { "ah", "It is on the auction house" } }) do
+        local on = all and Encore.WishAlertOn and Encore:WishAlertOn(a[1])
+        alerts[#alerts + 1] = {
+            kind = "leaf", text = a[2],
+            icon = on and "Interface\\RaidFrame\\ReadyCheck-Ready" or "Interface\\RaidFrame\\ReadyCheck-NotReady", iconCoords = { 0, 1, 0, 1 },
+            onClick = function()
+                if not Encore.SetWishAlert then return end
+                if not all then Encore.db.settings.wishAlerts = nil end -- ticking one turns alerts back on
+                Encore:SetWishAlert(a[1], not on)
+                ui().renderAll()
+            end,
+        }
+    end
+    return { { key = "wishlist", text = "Wishlist", entries = entries }, { key = "wishAlerts", text = "Tell me when", entries = alerts } }
 end
 
 function View.sections(rows) end

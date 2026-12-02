@@ -53,6 +53,7 @@ Stonks.optionsCategory = Encore:AddOptionsPage("Encore-Stonks", {
             local old = sync().mode
             sync().mode = v
             if v ~= "off" and old == "off" and Stonks.Sync.StartAsk then Stonks.Sync.StartAsk() end
+            if Stonks.Sync.ModeChanged then Stonks.Sync.ModeChanged() end
         end },
     { kind = "checkbox", key = "StonksLowEnd", name = "Low-end mode", default = false,
         tooltip = "Don't receive the hourly guild scans. You still get your login summary. For slow computers.",

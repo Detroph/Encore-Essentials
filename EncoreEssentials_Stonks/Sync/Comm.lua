@@ -26,6 +26,13 @@ local inbox, inboxFirst, inboxLast = {}, 1, 0
 local senderBytes, senderHour = {}, 0
 local jobs = {}
 local handlers = {}
+-- The work frame only runs (OnUpdate) while something is queued: it is shown when a message or job comes in and
+-- hides itself once the outbox, inbox and jobs are all empty.
+local frame = CreateFrame("Frame")
+frame:Hide()
+Comm.frame = frame
+local function wake() frame:Show() end
+local overflowed = false -- the inbox was full and messages were dropped
 
 -- Counters for /stonksync perf
 local perf = { sentBytes = 0, sentMsgs = 0, recvBytes = 0, recvMsgs = 0, dropped = 0, rejected = 0,
@@ -104,6 +111,7 @@ function Comm.Send(msg, channel, target, onSent)
         if until_ and time() < until_ then return end
     end
     outbox[#outbox + 1] = { msg, channel, target, onSent }
+    wake()
 end
 
 function Comm.QueueLength() return #outbox end
@@ -182,6 +190,7 @@ function Comm.Receive(prefix, msg, channel, sender)
     senderBytes[sender] = used
     if used > SENDER_BYTES_PER_HOUR or inboxLast - inboxFirst + 1 >= INBOX_MAX then
         perf.dropped = perf.dropped + 1
+        if used <= SENDER_BYTES_PER_HOUR then overflowed = true end -- full inbox (e.g. a long fight), not a noisy sender
         return
     end
     perf.recvBytes, perf.recvMsgs = perf.recvBytes + #msg, perf.recvMsgs + 1
@@ -189,6 +198,7 @@ function Comm.Receive(prefix, msg, channel, sender)
     if Log and Log.Received then pcall(Log.Received, #msg) end
     inboxLast = inboxLast + 1
     inbox[inboxLast] = { kind, msg:sub(3), sender, channel }
+    wake()
 end
 
 -- A message we threw out. reason says which check failed; /stonksync perf lists them by message type and reason.
@@ -212,6 +222,7 @@ end
 ---------------------------------------------------------------------------
 function Comm.AddJob(fn, name)
     jobs[#jobs + 1] = { co = coroutine.create(fn), name = name }
+    wake()
 end
 
 function Comm.JobCount() return #jobs end
@@ -272,9 +283,21 @@ function Comm.MaybeYield()
     if debugprofilestop() - frameStart >= frameBudgetMs then coroutine.yield() end
 end
 
-local frame = CreateFrame("Frame")
-Comm.frame = frame
-frame:SetScript("OnUpdate", function() Comm.Step() end)
+-- Called once the inbox has emptied after messages were dropped because it was full, so the sync code can ask
+-- the guild again for what was missed (Sync.lua).
+local drainedHandlers = {}
+function Comm.OnDrainedAfterOverflow(fn) drainedHandlers[#drainedHandlers + 1] = fn end
+
+frame:SetScript("OnUpdate", function(self)
+    Comm.Step()
+    if #outbox == 0 and inboxLast < inboxFirst and #jobs == 0 then
+        self:Hide()
+        if overflowed and not (InCombatLockdown() or UnitAffectingCombat("player")) then
+            overflowed = false
+            for _, fn in ipairs(drainedHandlers) do pcall(fn) end
+        end
+    end
+end)
 ---------------------------------------------------------------------------
 -- A whisper partner who logged off: the server answers every whisper with "No player named '<name>' is currently
 -- playing." After the third such line for the same name within a minute, sending to them stops: whatever is still

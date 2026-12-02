@@ -440,12 +440,12 @@ function Stonks:ItemSeries(key)
         -- chart doesn't count them twice.
         local foldedUntil = r and r.agg[key] and (tonumber(r.agg[key]:match("^u(%w+);") or "0", 36) or 0) * 3600 or 0
         if entry then
-            local day0 = auctionatorDay0()
+            local aDay0 = auctionatorDay0()
             for day, high in pairs(entry.h) do
                 local d = tonumber(day)
                 local price = (type(entry.l) == "table" and entry.l[day]) or high
                 if d and tonumber(price) then
-                    local t = d * 86400 + day0 + 12 * 3600 -- local noon of that day
+                    local t = d * 86400 + aDay0 + 12 * 3600 -- local noon of that day
                     if not seenDays[dayKey(t)] then
                         local q = type(entry.a) == "table" and entry.a[day] or nil
                         points[#points + 1] = { t = t, p = tonumber(price), q = tonumber(q), src = "a", folded = t < foldedUntil or nil }

@@ -19,6 +19,9 @@ local BARS = {
     { id = "bar4", name = "Action bar 4", frames = { "MultiBarRight" }, eqol = "mouseoverActionBar4", buttons = "MultiBarRightButton", count = 12 },
     { id = "bar5", name = "Action bar 5", frames = { "MultiBarLeft" }, eqol = "mouseoverActionBar5", buttons = "MultiBarLeftButton", count = 12 },
     { id = "bar6", name = "Action bar 6", frames = { "MultiBar5" }, eqol = "mouseoverActionBar6", buttons = "MultiBar5Button", count = 12 },
+    -- The retail-style client has two more bars (Edit Mode's Action Bar 7 and 8); a client without them leaves these doing nothing
+    { id = "bar7", name = "Action bar 7", frames = { "MultiBar6" }, eqol = "mouseoverActionBar7", buttons = "MultiBar6Button", count = 12 },
+    { id = "bar8", name = "Action bar 8", frames = { "MultiBar7" }, eqol = "mouseoverActionBar8", buttons = "MultiBar7Button", count = 12 },
     { id = "barPet", name = "Pet bar", frames = { "PetActionBar", "PetActionBarFrame" }, eqol = "mouseoverActionBarPet", buttons = "PetActionButton", count = 10 },
     { id = "barStance", name = "Stance bar", frames = { "StanceBar", "StanceBarFrame", "ShapeshiftBarFrame" }, eqol = "mouseoverActionBarStanceBar", buttons = "StanceButton", count = 10 },
 }
