@@ -763,6 +763,7 @@ local function modernFrame(f, icon)
     if f.CloseButton then modernClose(f.CloseButton) end
 end
 
+local PORTRAIT_UP = 2
 function UI.Skin(f, icon, dark)
     -- The frame's own background, as Encore-DB has it; dark = true lays a dark brown one over it (the profession
     -- window's darkness, for panels beside it).
@@ -786,13 +787,13 @@ function UI.Skin(f, icon, dark)
     if portrait then
         portrait:SetTexture(icon or UI.CREST)
         portrait:SetTexCoord(0, 1, 0, 1)
-        -- The game's portrait slot sits a little high inside the ring of the frame art; the Encore icons carry their
-        -- own round rim, so centre them in the ring (Det 2026-12-02: 5 units down)
+        -- The Encore icons carry their own round rim; centre it in the ring of the frame art (measured on Det's
+        -- 2026-12-02 screenshot: 2 units above the game's portrait slot)
         if not f.encorePortraitMoved and portrait.GetPoint then
             local points = {}
             for i = 1, (portrait.GetNumPoints and portrait:GetNumPoints() or 1) do points[i] = { portrait:GetPoint(i) } end
             if points[1] and points[1][1] then
-                for _, pt in ipairs(points) do portrait:SetPoint(pt[1], pt[2], pt[3], pt[4] or 0, (pt[5] or 0) - 5) end
+                for _, pt in ipairs(points) do portrait:SetPoint(pt[1], pt[2], pt[3], pt[4] or 0, (pt[5] or 0) + PORTRAIT_UP) end
                 f.encorePortraitMoved = true
             end
         end
