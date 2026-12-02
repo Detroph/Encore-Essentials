@@ -16,14 +16,14 @@ local Encore = ns.Encore
 local UI = {}
 Encore.UI = UI
 
-UI.COPPER = { 0.92, 0.58, 0.22 }
-UI.GOLD = { 1, 0.82, 0 }
-UI.INK = { 0.95, 0.90, 0.81 }
-UI.DIM = { 0.64, 0.57, 0.47 }
-UI.RED = { 0.78, 0.15, 0.11 }
+UI.COPPER = { 0.85, 0.69, 0.47 }
+UI.GOLD = { 0.96, 0.84, 0.60 }
+UI.INK = { 0.94, 0.91, 0.86 }
+UI.DIM = { 0.62, 0.59, 0.56 }
+UI.RED = { 0.66, 0.17, 0.26 }
 UI.GREEN = { 0.45, 0.85, 0.40 }
-UI.TEAL = { 0.07, 0.78, 0.78 }
-UI.BG = { 0.08, 0.06, 0.04 }
+UI.TEAL = { 0.40, 0.72, 0.72 }
+UI.BG = { 0.07, 0.06, 0.07 }
 
 UI.FONT_TITLE = "Interface\\AddOns\\EncoreEssentials\\Media\\MarcellusSC.ttf"
 UI.FONT_MODERN = "Interface\\AddOns\\EncoreEssentials\\Media\\BarlowSemiCondensed-SemiBold.ttf"
@@ -31,16 +31,17 @@ UI.FONT_MODERN = "Interface\\AddOns\\EncoreEssentials\\Media\\BarlowSemiCondense
 UI.LOOKS = { "encore", "modern", "blizz" }
 UI.look = "encore"
 local LOOK_COLOURS = {
-    encore = { COPPER = { 0.92, 0.58, 0.22 }, GOLD = { 1, 0.82, 0 }, INK = { 0.95, 0.90, 0.81 }, DIM = { 0.64, 0.57, 0.47 },
-        BG = { 0.08, 0.06, 0.04 }, RED = { 0.78, 0.15, 0.11 }, TEAL = { 0.07, 0.78, 0.78 } },
-    -- Soft: sand instead of copper, a pale gold, warm ink, a muted red and teal
-    modern = { COPPER = { 0.84, 0.67, 0.49 }, GOLD = { 0.96, 0.82, 0.50 }, INK = { 0.93, 0.89, 0.85 }, DIM = { 0.62, 0.57, 0.51 },
-        BG = { 0.118, 0.094, 0.078 }, RED = { 0.80, 0.38, 0.34 }, TEAL = { 0.43, 0.77, 0.75 } },
+    -- Encore: matches the module icons (2026-12): brushed gold rim, wine red, slate teal on near-black slate
+    encore = { COPPER = { 0.85, 0.69, 0.47 }, GOLD = { 0.96, 0.84, 0.60 }, INK = { 0.94, 0.91, 0.86 }, DIM = { 0.62, 0.59, 0.56 },
+        BG = { 0.07, 0.06, 0.07 }, RED = { 0.66, 0.17, 0.26 }, TEAL = { 0.40, 0.72, 0.72 } },
+    -- Soft: a paler gold, warm ink, muted wine and slate teal
+    modern = { COPPER = { 0.82, 0.71, 0.56 }, GOLD = { 0.93, 0.83, 0.64 }, INK = { 0.93, 0.90, 0.87 }, DIM = { 0.61, 0.58, 0.56 },
+        BG = { 0.105, 0.095, 0.10 }, RED = { 0.74, 0.34, 0.41 }, TEAL = { 0.47, 0.73, 0.73 } },
     blizz = { COPPER = { 0.60, 0.57, 0.52 }, GOLD = { 1, 0.82, 0 }, INK = { 1, 1, 1 }, DIM = { 0.62, 0.62, 0.62 },
         BG = { 0.06, 0.06, 0.07 }, RED = { 0.78, 0.15, 0.11 }, TEAL = { 0.07, 0.78, 0.78 } },
 }
 -- Soft's hairline: a pale sand edge at low alpha (SOFT_EDGE_A), for buttons, panels, wells and dropdowns.
-local MODERN_EDGE = { 0.92, 0.75, 0.57 }
+local MODERN_EDGE = { 0.88, 0.79, 0.66 }
 local SOFT_EDGE_A = 0.14
 function UI.IsSoft() return UI.look == "modern" end
 
@@ -292,10 +293,10 @@ end
 -- Modern: flat dark with a quiet edge that turns copper on hover, flat red when picked.
 -- Blizzlike: the game's red button with gold text; the picked one is pressed in with a gold edge.
 local BUTTON = {
-    encore = { off = { { 0.09, 0.06, 0.04 }, { 0.17, 0.13, 0.09 } }, on = { { 0.23, 0.01, 0 }, { 0.76, 0.08, 0.05 } } },
+    encore = { off = { { 0.07, 0.05, 0.06 }, { 0.15, 0.12, 0.13 } }, on = { { 0.20, 0.03, 0.07 }, { 0.56, 0.13, 0.21 } } },
     -- Soft: a faint sand wash with a hairline and rounded corners; picked = muted red (drawn by softButton)
-    modern = { off = { { 0.92, 0.75, 0.57 } }, offA = 0.07, on = { { 0.69, 0.29, 0.25 } }, edge = MODERN_EDGE, edgeA = SOFT_EDGE_A,
-        onEdge = { 0.80, 0.38, 0.34 }, hoverEdge = { 0.84, 0.67, 0.49 }, hoverA = 0.6 },
+    modern = { off = { { 0.88, 0.79, 0.66 } }, offA = 0.07, on = { { 0.52, 0.19, 0.26 } }, edge = MODERN_EDGE, edgeA = SOFT_EDGE_A,
+        onEdge = { 0.74, 0.34, 0.41 }, hoverEdge = { 0.82, 0.71, 0.56 }, hoverA = 0.6 },
     blizz = { off = { { 0.30, 0.04, 0.02 }, { 0.64, 0.11, 0.07 } }, on = { { 0.56, 0.09, 0.05 }, { 0.27, 0.03, 0.01 } },
         edge = { 0, 0, 0 }, onEdge = { 0.79, 0.65, 0.25 }, rim = { 0.65, 0.54, 0.30 } },
 }
@@ -393,7 +394,7 @@ function UI.Well(parent)
     bg:SetAllPoints()
     if UI.look == "modern" then
         bg:Hide()
-        softPane(f, 6, { 0.047, 0.031, 0.02, 0.30 }, 0.07)
+        softPane(f, 6, { 0.04, 0.03, 0.035, 0.30 }, 0.07)
     elseif UI.look == "blizz" then
         bg:SetColorTexture(0, 0, 0, 0.5)
         UI.Border(f, { 0, 0, 0 }, 1)
@@ -410,11 +411,11 @@ end
 -- rows). UI.Card(f, warm) paints an existing frame or button; warm = a faint gold fill (the Encore Essentials card).
 -- f:SetPicked(on) gives the card the copper edge of a picked card.
 local CARD = {
-    modern = { fill = { 1, 0.94, 0.88, 0.035 }, warm = { 0.96, 0.82, 0.50, 0.05 }, edge = MODERN_EDGE, edgeA = 0.10 },
-    encore = { fill = { 0, 0, 0, 0.32 }, warm = { 0.92, 0.58, 0.22, 0.07 }, edge = { 0.92, 0.58, 0.22 }, edgeA = 0.22 },
+    modern = { fill = { 1, 0.95, 0.92, 0.035 }, warm = { 0.93, 0.83, 0.64, 0.05 }, edge = MODERN_EDGE, edgeA = 0.10 },
+    encore = { fill = { 0, 0, 0, 0.32 }, warm = { 0.85, 0.69, 0.47, 0.07 }, edge = { 0.85, 0.69, 0.47 }, edgeA = 0.22 },
     blizz = { fill = { 0, 0, 0, 0.32 }, warm = { 0.92, 0.58, 0.22, 0.07 }, edge = { 0.63, 0.59, 0.51 }, edgeA = 0.35 },
 }
-local PICKED = { 0.92, 0.58, 0.22 }
+local PICKED = { 0.85, 0.69, 0.47 }
 function UI.Card(f, warm)
     local look = CARD[UI.look] or CARD.encore
     local fill = warm and look.warm or look.fill
@@ -573,8 +574,8 @@ end
 ---------------------------------------------------------------------------
 UI.ICON_MASK, UI.ICON_FRAME = UI.MEDIA .. "icon-mask", UI.MEDIA .. "icon-frame"
 local TAB_FRAME = {
-    modern = { body = { 0.145, 0.118, 0.098, 1 }, ring = { 0.17, 0.137, 0.114 }, line = { 0.96, 0.82, 0.50, 0.85 }, off = { 0.92, 0.75, 0.57, 0.20 }, glow = { 0.96, 0.82, 0.50 } },
-    encore = { body = { 0.05, 0.035, 0.025, 1 }, ring = { 0.03, 0.02, 0.016 }, line = { 0.92, 0.58, 0.22, 1 }, off = { 0.46, 0.29, 0.13, 1 }, glow = { 0.92, 0.58, 0.22 } },
+    modern = { body = { 0.13, 0.12, 0.125, 1 }, ring = { 0.155, 0.14, 0.145 }, line = { 0.93, 0.83, 0.64, 0.85 }, off = { 0.88, 0.79, 0.66, 0.20 }, glow = { 0.93, 0.83, 0.64 } },
+    encore = { body = { 0.055, 0.045, 0.05, 1 }, ring = { 0.03, 0.025, 0.03 }, line = { 0.85, 0.69, 0.47, 1 }, off = { 0.43, 0.35, 0.25, 1 }, glow = { 0.85, 0.69, 0.47 } },
     blizz = { body = { 0.06, 0.06, 0.065, 1 }, ring = { 0.02, 0.02, 0.02 }, line = { 1, 0.82, 0, 1 }, off = { 0.50, 0.47, 0.42, 1 }, glow = { 1, 0.82, 0 } },
 }
 function UI.SideTab(parent, icon, title, onClick, side)
@@ -666,7 +667,7 @@ local function modernFrame(f, icon)
     UI.Round(f, 9, { 0, 0, 0, 0.5 }, "BACKGROUND", -8, -1)
     UI.Round(f, 8, { 0.125, 0.10, 0.084, 0.95 }, "BACKGROUND", -7)
     UI.RoundEdge(f, 8, { MODERN_EDGE[1], MODERN_EDGE[2], MODERN_EDGE[3], 0.13 }, "BORDER", 0)
-    local tint = { 0.92, 0.75, 0.57, 0.05 }
+    local tint = { 0.88, 0.79, 0.66, 0.05 }
     local bar = UI.Round(f, 8, tint, "BORDER", 1, 1)
     -- the bar is the top 27 units: its lower corners are squared off by a band of the same tint
     for i = 3, 4 do bar.parts[i]:ClearAllPoints() end

@@ -502,7 +502,7 @@ local function buildRail(top)
         end)
         if i < #STEPS then
             local line = rail:CreateTexture(nil, "ARTWORK")
-            line:SetColorTexture(0.92, 0.58, 0.22, 0.3)
+            line:SetColorTexture(0.85, 0.69, 0.47, 0.3)
             line:SetSize(1, 6)
             line:SetPoint("TOPLEFT", 24, -(y + 38))
         end
