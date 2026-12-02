@@ -7,6 +7,16 @@ local L = ns.L
 -- Newest first. A version here is the tag without the leading v ("0.2.6.1-beta" is written "0.2.6.1").
 -- A full release (three numbers) sums up its betas: players updating to it see only that entry.
 local NOTES = {
+    { version = "0.2.9", lines = {
+        "New looks: Encore (default) and Soft, with new module icons and colours to match (/encore look). Blizzlike is gone and Modern is now Soft.",
+        "The Encore window has a big tile for each module: click one to open it. The setup window (/encore setup) walks through Look, Modules and Ready.",
+        "Encore-DB is laid out like AtlasLoot, with icon tabs down the side, a Search all tab, vendor and auction prices in item lists, and item sets by tier, then class.",
+        "Encore-DB Wishlist: \"Tell me when\" turns each alert on or off on its own.",
+        "Encore-QoL: a new window with Search all and an Overview, and roll counts on the Need, Greed and Pass buttons (hover for who rolled what).",
+        "Encore-PvP works without Encore-QoL (/epvp). Enemy bars list every enemy in a fixed order, and the resurrection timer has three new styles.",
+        "Encore-Stonks: plain 3, 7 and 14-day averages, an easier graph panel, Deals with one row per item, and no more \"script ran too long\" after login.",
+        "Import settings now checks the text and shows what it would change before applying.",
+    } },
     { version = "0.2.9.2", lines = {
         "Encore-DB is laid out like AtlasLoot: Dungeons & Raids, Crafting, Factions, PvP, Collections and Wishlist. World Epics and Rares are now in Collections.",
         "Encore-DB Collections: item sets by tier or source, then by class, with each piece's source, what you already have and the set bonuses. PvP sets are in Collections and the PvP tab.",
