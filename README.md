@@ -66,6 +66,8 @@ The Encore crest sits under the day and night indicator at the same size at any 
 
 From CurseForge: install **Encore Essentials** with the CurseForge app, or download the zip and unzip it into your WoW Forever folder's `Interface\AddOns`, so that `Interface\AddOns\EncoreEssentials`, `EncoreEssentials_DB`, `EncoreEssentials_Stonks` and `EncoreEssentials_QoL` exist. Encore-Stonks needs [Auctionator](https://www.curseforge.com/wow/addons/auctionator) for scanning.
 
+Encore Essentials is in English only. The core's text is in `EncoreEssentials/Locales/enUS.lua`; the modules' text is written in their own files.
+
 ## Commands
 
 | Command | What it does |

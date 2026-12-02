@@ -1,4 +1,5 @@
--- English strings (also the fallback for every other locale).
+-- English strings (also the fallback for every other locale). Encore Essentials is English-only: this table holds
+-- the core's text, and the modules (DB, Stonks, QoL, PvP, Professions) write theirs in their own files.
 local _, ns = ...
 
 ns.L = setmetatable({
