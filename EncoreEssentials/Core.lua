@@ -65,7 +65,7 @@ local DEFAULTS = {
     schema = Encore.SCHEMA,
     settings = {
         showLoginMessage = false,
-        look = "encore", -- the look of every Encore window: "encore", "modern" or "blizz" (Kit.lua); applies on reload
+        look = "encore", -- the look of every Encore window: "encore" or "modern" (shown as Soft; Kit.lua); applies on reload
         minimap = {
             hide = false,
             detached = false, -- false: on the minimap below the day/night indicator; true: free on screen
@@ -93,6 +93,12 @@ end
 
 local function migrate(db)
     db.schema = db.schema or 1
+    -- The Blizzlike look was dropped (Dec 2026 code audit): its players get the Encore look.
+    local s = type(db.settings) == "table" and db.settings
+    if s then
+        if s.look == "blizz" then s.look = "encore" end
+        if s.widgetLook == "blizz" then s.widgetLook = "encore" end
+    end
     -- Future schema upgrades go here, one step per version:
     -- if db.schema < 2 then ... db.schema = 2 end
 end

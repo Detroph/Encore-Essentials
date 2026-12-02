@@ -2713,8 +2713,8 @@ local function createWindow()
     grip:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
     local UI = _G.EncoreEssentials.UI
-    -- The panes start under the title bar; the Encore and Blizzlike frames also leave room for the portrait.
-    PANE_TOP = UI.IsSoft() and -34 or -62
+    -- The panes start under the title bar; the Encore frame also leaves room for the portrait.
+    PANE_TOP = UI.PaneTop()
 
     -- Tabs: square icon tabs down the outside of the window's left edge (UI.SideTab), named on hover
     local ty = 76

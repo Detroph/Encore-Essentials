@@ -597,11 +597,7 @@ local function makeGrid(parent)
         r.bg:SetColorTexture(1, 1, 1, 0.03)
         r.sel = r:CreateTexture(nil, "BACKGROUND", nil, 1)
         r.sel:SetAllPoints()
-        if UI.look == "modern" then
-            r.sel:SetColorTexture(UI.COPPER[1], UI.COPPER[2], UI.COPPER[3], 0.16)
-        else
-            UI.Fade(r.sel, "VERTICAL", 0.38, 0.04, 0.02, 0.9, 0.62, 0.09, 0.05, 0.9)
-        end
+        UI.PaintPicked(r.sel)
         r.edge = UI.Border(r, UI.COPPER, 0.7)
         local hl = r:CreateTexture(nil, "HIGHLIGHT")
         hl:SetAllPoints()
@@ -1360,8 +1356,8 @@ local function create()
     if frame.CloseButton then frame.CloseButton:SetScript("OnClick", function() frame:Hide() end) end
     -- The shared Encore frame with the Encore-QoL icon (EncoreEssentials/UI/Kit.lua); 1100 x 680 carries the mark
     UI.Skin(frame, Q.ICON)
-    -- The panes start under the title bar; the Encore and Blizzlike frames also leave room for the portrait.
-    PANE_TOP = UI.IsSoft() and -34 or -62
+    -- The panes start under the title bar; the Encore frame also leaves room for the portrait.
+    PANE_TOP = UI.PaneTop()
 
     -- Side tabs down the outside of the left edge, named on hover
     for _, t in ipairs(SIDE) do

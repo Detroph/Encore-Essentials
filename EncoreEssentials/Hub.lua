@@ -146,7 +146,7 @@ Encore.MODULE_LIST = {
 
 local WIDTH, HEIGHT = 780, 440
 local COLUMNS, GAP, SIDE, FOOT = 3, 10, 16, 44
-local LOOKS = { { "modern", L.LOOK_MODERN }, { "encore", L.LOOK_ENCORE }, { "blizz", L.LOOK_BLIZZ } }
+local LOOKS = { { "modern", L.LOOK_MODERN }, { "encore", L.LOOK_ENCORE } }
 
 local frame
 local pending = {} -- folders turned on in this session: they load after a reload
@@ -183,7 +183,7 @@ local function turnOn(module)
 end
 
 local function cardGeometry()
-    local top = Encore.UI.IsSoft() and 40 or 66 -- the Encore and Blizzlike frames have the portrait in the corner
+    local top = -Encore.UI.PaneTop(-66, -40) -- the Encore frame has the portrait in the corner
     local cw = math.floor((WIDTH - 2 * SIDE - (COLUMNS - 1) * GAP) / COLUMNS)
     local ch = math.floor((HEIGHT - top - FOOT - GAP) / 2)
     return top, cw, ch
@@ -360,7 +360,7 @@ function Encore:RefreshHub()
     for _, c in ipairs(frame.cards) do
         if refreshCard(c) then anyOff = true end
     end
-    frame.base.look:SetValue(self.db.settings.look or "encore")
+    frame.base.look:SetValue(self.db.settings.look == "modern" and "modern" or "encore")
     if self.newerVersion then
         frame.hint:SetText(L.HUB_NEWER:format(self.newerVersion))
         frame.hint:SetFontObject(GameFontNormalSmall)
