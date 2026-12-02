@@ -1351,7 +1351,7 @@ local function create()
     statusText:SetPoint("RIGHT", frame, "BOTTOMRIGHT", -140, 0)
     statusText:SetJustifyH("LEFT")
     statusText:SetWordWrap(false)
-    local version = UI.Text(frame, "GameFontHighlightSmall", "v" .. Q.version .. "  ·  " .. Q.Slash(), UI.DIM)
+    local version = UI.Text(frame, "GameFontHighlightSmall", "v" .. tostring(Q.version):gsub("^[vV]", "") .. "  ·  " .. Q.Slash(), UI.DIM)
     version:SetPoint("BOTTOMRIGHT", -26, 12)
 
 

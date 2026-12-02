@@ -196,6 +196,14 @@ local function bigButton(parent, text, onClick, style)
     return b
 end
 
+-- A module button: one that opens a window (Open, Deals, History) closes this window (Det 2026-12-02); a toggle
+-- (a label that changes, like the Professions guide's "Guide: on") keeps it open and refreshes it.
+local function runButton(b)
+    b[2]()
+    if not frame:IsShown() then return end
+    if type(b[1]) == "function" then Encore:RefreshHub() else frame:Hide() end
+end
+
 local function createCard(module, index)
     local UI = Encore.UI
     -- the whole tile is a button: a click opens the module like its first button (Det 2026-12-02); the cog and the
@@ -209,8 +217,7 @@ local function createCard(module, index)
         local first = module.buttons and module.buttons[1]
         if c.on and first then
             PlaySound(SOUNDKIT and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or 856)
-            first[2]()
-            if frame:IsShown() then Encore:RefreshHub() end
+            runButton(first)
         end
     end)
     local hover = c:CreateTexture(nil, "BACKGROUND", nil, 7)
@@ -256,10 +263,7 @@ local function createCard(module, index)
     local list = module.buttons or {}
     for k, b in ipairs(list) do
         local label = type(b[1]) == "function" and "" or b[1]
-        local button = bigButton(c, label, function()
-            b[2]()
-            if frame:IsShown() then Encore:RefreshHub() end
-        end, k == 1 and type(b[1]) ~= "function" and "on" or nil)
+        local button = bigButton(c, label, function() runButton(b) end, k == 1 and type(b[1]) ~= "function" and "on" or nil)
         button:SetPoint("BOTTOM", 0, 10 + (k - 1) * (BIG + 6))
         if b[3] then UI.Tooltip(button, label ~= "" and label or module.name, b[3]) end
         button.label = b[1]
@@ -437,7 +441,7 @@ local function createWindow()
     frame.hint = hint
     local version = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
     version:SetPoint("BOTTOMRIGHT", -26, 12)
-    version:SetText("v" .. tostring(Encore.version) .. "  ·  /encore")
+    version:SetText("v" .. tostring(Encore.version):gsub("^[vV]", "") .. "  ·  /encore")
 
     frame:SetScript("OnShow", function(self)
         -- Always open in the middle of the screen
