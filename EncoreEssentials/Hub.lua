@@ -32,6 +32,8 @@ Encore.MODULE_LIST = {
         buttons = { { L.HUB_OPEN, function() Encore:ToggleDB() end } },
         options = function() return Encore.dbOptionsCategory end,
         status = function()
+            local q, line = Encore.Questie:Status()
+            if q == "old" or line then return L.STATUS_QUESTIE_PROBLEM, "bad" end
             if Encore.modules.DB then return L.STATUS_DB_READY, "good" end
             return L.STATUS_DB_IDLE, "dim"
         end,
@@ -56,6 +58,7 @@ Encore.MODULE_LIST = {
             local s = stonks()
             if not s then return nil end
             if s.HasAuctionator and not s:HasAuctionator() then return L.STATUS_STONKS_OFF, "bad" end
+            if s.HookProblem and s:HookProblem() then return L.STATUS_STONKS_HOOK, "bad" end
             if s.IsRecording and s:IsRecording() then return L.STATUS_STONKS_ON, "good" end
             return L.STATUS_STONKS_WAIT, "dim"
         end,

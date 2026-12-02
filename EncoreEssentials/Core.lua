@@ -24,6 +24,34 @@ _G.BINDING_NAME_ENCORE_TOGGLE_QOL = L.BIND_QOL
 _G.BINDING_NAME_ENCORE_TOGGLE_PVP = L.BIND_PVP
 _G.BINDING_NAME_ENCORE_PVP_HISTORY = L.BIND_PVP_HISTORY
 _G.BINDING_NAME_ENCORE_WISHLIST = L.BIND_WISHLIST
+---------------------------------------------------------------------------
+-- Messages between Encore modules: one module fires, any module listens. Used instead of hooking another
+-- module's functions, so who listens to what is written down and a listener can be removed again.
+--   STONKS_PRICE (key, price, qty)  Stonks saw a valid auction price (key is Auctionator's item key)
+--   STONKS_DATA ()                  Stonks' price data changed (new prices, sync import, keep days)
+--   STONKS_PANEL (view)             the Stonks graph panel was opened or switched: "item", "list", "market", "panel"
+---------------------------------------------------------------------------
+local listeners = {}
+function Encore:On(event, fn)
+    local list = listeners[event]
+    if not list then list = {}; listeners[event] = list end
+    list[#list + 1] = fn
+    return fn
+end
+function Encore:Off(event, fn)
+    local list = listeners[event]
+    if not list then return end
+    for i = #list, 1, -1 do if list[i] == fn then table.remove(list, i) end end
+end
+function Encore:Fire(event, ...)
+    local list = listeners[event]
+    if not list then return end
+    for i = 1, #list do
+        local ok, err = pcall(list[i], ...)
+        if not ok then geterrorhandler()(err) end
+    end
+end
+
 function Encore:Print(fmt, ...)
     DEFAULT_CHAT_FRAME:AddMessage(CHAT_PREFIX .. (select("#", ...) > 0 and fmt:format(...) or fmt))
 end

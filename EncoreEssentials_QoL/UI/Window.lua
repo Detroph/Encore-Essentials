@@ -67,7 +67,6 @@ local function statusLabel(f)
     local w, c = statusWord(f)
     return hex(c) .. w .. "|r"
 end
-local function isActive(f) return f.status ~= "off" end
 
 ---------------------------------------------------------------------------
 -- Option groups: a "group" option starts a card; when(f) decides if the card shows. Buttons go in the bottom row,

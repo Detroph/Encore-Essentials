@@ -19,9 +19,8 @@ local function enabled() return Stonks:Settings().auctionatorTime ~= false end
 ---------------------------------------------------------------------------
 local seenAt = {} -- [dbKey] = exact time, for prices seen this session
 
-hooksecurefunc(Stonks, "Record", function(_, key, price)
-    if Stonks:AtNeutralAH() or not (tonumber(price) and tonumber(price) > 0) then return end
-    if key ~= nil then seenAt[tostring(key)] = time() end
+_G.EncoreEssentials:On("STONKS_PRICE", function(key)
+    seenAt[key] = time()
 end)
 
 -- The newest hour Stonks has for an item from your own scans (guild data is kept apart and not used here).

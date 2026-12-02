@@ -151,9 +151,9 @@ function View.refresh()
         { d.slot or "", d.type or "" },
         { d.req and ("Requires Level " .. d.req) or "", "" },
     }
-    for i, r in ipairs(rows) do
-        c.cardL[i]:SetText(r[1])
-        c.cardR[i]:SetText(r[2])
+    for i, row in ipairs(rows) do
+        c.cardL[i]:SetText(row[1])
+        c.cardR[i]:SetText(row[2])
     end
 
     local y = 166

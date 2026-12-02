@@ -14,7 +14,6 @@ local P = ns.P
 local Live = { state = "missing" } -- "missing", "old", "loading", "ready", "failed"
 ns.QuestieLive = Live
 
-local CONTRACT = 3
 local FORMAT = 1         -- bump when the cached shape changes
 local PER_SLICE = 300
 local START_DELAY = 5    -- seconds after login
@@ -66,50 +65,14 @@ local function isBeast(name)
 end
 
 local function outdoor(map) return (map >= 1411 and map <= 1458) or map >= 2000 end
-local function round1(v) return math.floor(v * 10 + 0.5) / 10 end
-
-local function loadTable(src)
-    if type(src) == "table" then return src end
-    if type(src) ~= "string" then return nil end
-    local f = loadstring(src)
-    if not f then return nil end
-    local ok, t = pcall(f)
-    return ok and type(t) == "table" and t or nil
-end
-
-local function metadata(addon, key)
-    local get = (C_AddOns and C_AddOns.GetAddOnMetadata) or _G.GetAddOnMetadata
-    if not get then return nil end
-    local ok, v = pcall(get, addon, key)
-    return ok and v or nil
-end
 
 ---------------------------------------------------------------------------
 -- Reading QuestieDB
 ---------------------------------------------------------------------------
+-- All QuestieDB access goes through the core's adapter (EncoreEssentials/Questie.lua).
+local Questie = _G.EncoreEssentials.Questie
 local Lib, NpcDB, QuestDB, areaToMap
-
-local function sortedKeys(t)
-    local out = {}
-    for k in pairs(t) do out[#out + 1] = k end
-    table.sort(out)
-    return out
-end
-
--- An NPC's first spawn on a map: map, x, y.
-local function place(spawns)
-    if type(spawns) ~= "table" then return nil end
-    for _, area in ipairs(sortedKeys(spawns)) do
-        local map, list = areaToMap[area], spawns[area]
-        if map and map ~= 0 and type(list) == "table" then
-            for _, p in ipairs(list) do
-                if type(p) == "table" and type(p[1]) == "number" and p[1] >= 0 and type(p[2]) == "number" then
-                    return map, round1(p[1]), round1(p[2])
-                end
-            end
-        end
-    end
-end
+local function place(spawns) return Questie:Place(spawns) end
 
 local function npcPlace(id)
     if not (id and NpcDB.Exists(id)) then return nil end
@@ -241,30 +204,20 @@ end
 
 function Live:Start()
     if self.state ~= "missing" then return end
-    if not _G.LibQuestieDB then
-        local load = (C_AddOns and C_AddOns.LoadAddOn) or _G.LoadAddOn
-        if load then pcall(load, "QuestieDB") end
-    end
-    Lib = _G.LibQuestieDB
-    if type(Lib) ~= "table" or not Lib.RequireContract or not Lib.Npc then return end
-    local ok, msg = Lib.RequireContract(CONTRACT)
-    if not ok then
-        self.state, self.message = "old", msg
+    local why, msg
+    Lib, why, msg = Questie:Lib()
+    if not Lib then
+        if why == "old" then self.state, self.message = "old", msg end
         return
     end
     NpcDB, QuestDB = Lib.Npc, Lib.Quest
-    local ZoneDB = Lib.Support and Lib.Support.Get and Lib.Support.Get("ZoneDB") or {}
-    local zp = ZoneDB.private or {}
-    areaToMap = {}
-    for _, key in ipairs({ "areaIdToUiMapId", "areaIdToUiMapIdOverride" }) do
-        for a, m in pairs(loadTable(zp[key]) or {}) do areaToMap[a] = m end
-    end
+    areaToMap = Questie:AreaToMap()
 
     local okFill, err = pcall(function() fillRanks(); fillVendors() end)
     if not okFill then self.fillError = err end
 
     -- Trainers and zones: from the saved copy while QuestieDB is the same version, else worked out again.
-    local version = tostring(metadata("QuestieDB", "Version") or "?") .. "/" .. FORMAT
+    local version = tostring(Questie:Version() or "?") .. "/" .. FORMAT
     local db = P and P.DB and P:DB() or {}
     local saved = type(db.questie) == "table" and db.questie
     if saved and saved.version == version and type(saved.trainers) == "table" and type(saved.zones) == "table" then
@@ -274,25 +227,14 @@ function Live:Start()
         return
     end
     self.state = "loading"
-    local co = coroutine.create(scan)
-    local function step()
-        local okStep, trainers, zones = coroutine.resume(co)
-        if not okStep then
-            self.state, self.message = "failed", tostring(trainers)
-            return
-        end
-        if coroutine.status(co) == "dead" then
-            apply(trainers, zones)
-            db.questie = { version = version, trainers = trainers, zones = zones }
-            self.state = "ready"
-            refresh()
-        elseif C_Timer and C_Timer.After then
-            C_Timer.After(0, step)
-        else
-            step()
-        end
-    end
-    step()
+    Questie.RunSliced(scan, function(trainers, zones)
+        apply(trainers, zones)
+        db.questie = { version = version, trainers = trainers, zones = zones }
+        self.state = "ready"
+        refresh()
+    end, function(problem)
+        self.state, self.message = "failed", problem
+    end)
 end
 
 if CreateFrame then

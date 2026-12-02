@@ -179,6 +179,7 @@ function Stonks:Record(key, price, available)
     if not price or price <= 0 then return end
     key = tostring(key)
     local qty = math.max(0, math.floor(tonumber(available) or 0))
+    _G.EncoreEssentials:Fire("STONKS_PRICE", key, price, qty)
     local now = time()
     local h = math.floor(now / 3600)
 
@@ -216,6 +217,21 @@ end
 function Stonks:IsRecording() return hooked end
 function Stonks:HasAuctionator() return C_AddOns.IsAddOnLoaded("Auctionator") end
 
+-- Auctionator's price saving and tooltip are not a public API, so a new Auctionator can move them. Once both tries
+-- at login are done, this says which hook is missing (nil when all is well or Auctionator isn't loaded); the
+-- Encore window and the Encore-QoL self-test show it.
+local hookGaveUp = false
+function Stonks:HookProblem()
+    if not hookGaveUp or not self:HasAuctionator() then return nil end
+    local missing = {}
+    if not hooked then missing[#missing + 1] = "Auctionator.Database.SetPrice (prices are not recorded)" end
+    if self.HookAuctionatorTooltip and not self.HookAuctionatorTooltip() then
+        missing[#missing + 1] = "Auctionator.Tooltip (no price times on tooltips)"
+    end
+    if #missing == 0 then return nil end
+    return "Auctionator hook missing: " .. table.concat(missing, "; ")
+end
+
 ---------------------------------------------------------------------------
 -- Folding: samples older than the kept number of days go into the item's running totals, a few hundred items
 -- per frame after login.
@@ -233,8 +249,12 @@ local function splitAt(str, cutoff)
     return str:sub(1, pos - 1), str:sub(pos)
 end
 
+-- One prune pass at a time: a new call (login, then a keep-days change) stops the running pass and starts over
+-- with the new cutoff.
+local pruneTicker
 function Stonks:Prune()
     if not realmData then return end
+    if pruneTicker then pruneTicker:Cancel(); pruneTicker = nil end
     local cutoff = hourNow() - self:KeepDays() * 24
     local cutoffTime = cutoff * 3600
     local scans = realmData.scans
@@ -256,6 +276,7 @@ function Stonks:Prune()
             local k = keys[i]
             if not k then
                 ticker:Cancel()
+                if pruneTicker == ticker then pruneTicker = nil end
                 return
             end
             local v = items[k]
@@ -269,11 +290,13 @@ function Stonks:Prune()
             i = i + 1
         end
     end)
+    pruneTicker = ticker
 end
 
 function Stonks:SetKeepDays(days)
     self:Settings().keepDays = days
     self:Prune()
+    _G.EncoreEssentials:Fire("STONKS_DATA")
 end
 
 ---------------------------------------------------------------------------
@@ -372,6 +395,7 @@ events:SetScript("OnEvent", function(self, event, arg1)
             -- Auctionator missing, disabled or changed: try once more after its own late setup.
             C_Timer.After(2, hookAuctionator)
         end
+        C_Timer.After(3, function() hookGaveUp = true end)
         Stonks:MigrateSavedData()
         C_Timer.After(10, function() Stonks:Prune() end)
     elseif event == "PLAYER_LOGOUT" then
