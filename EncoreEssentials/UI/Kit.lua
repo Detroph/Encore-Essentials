@@ -704,7 +704,7 @@ local function modernClose(button)
 end
 
 -- The Soft medallion: its size, and how far it sticks out past the window's top and left edges
-local MEDALLION, MEDALLION_OUT = 62, 12
+local MEDALLION, MEDALLION_OUT = 62, 16 -- its centre 15 units in from the top and left edges (Det 2026-12-02)
 -- Where content may start beside it (left) and under it (top), for windows that lay out their own tops
 UI.SOFT_LEFT, UI.SOFT_TOP = MEDALLION - MEDALLION_OUT + 8, MEDALLION - MEDALLION_OUT + 6
 local function modernFrame(f, icon)
@@ -728,29 +728,26 @@ local function modernFrame(f, icon)
     line:SetPoint("TOPLEFT", 1, -27); line:SetPoint("TOPRIGHT", -1, -27)
     line:SetHeight(1)
     line:SetColorTexture(tint[1], tint[2], tint[3], 0.10)
-    -- The module icon in a round medallion over the top-left corner, as big as the portrait in the other looks and
+    -- The module icon as a round medallion over the top-left corner, as big as the portrait in the Encore look and
     -- sticking out of the window by the same amount on the top and the left (Det 2026-12-02). Its own frame, so it
     -- draws over the window's panes.
     local m = CreateFrame("Frame", nil, f)
     m:SetSize(MEDALLION, MEDALLION)
     m:SetPoint("TOPLEFT", -MEDALLION_OUT, MEDALLION_OUT)
     m:SetFrameLevel((f:GetFrameLevel() or 1) + 20)
-    local function disc(layer, sub, size, colour, file)
+    local function disc(layer, sub, size, colour)
         local t = m:CreateTexture(nil, layer, nil, sub)
-        t:SetTexture(file or CORNER)
+        t:SetTexture(CORNER)
         t:SetSize(size, size)
         t:SetPoint("CENTER", 0, size > MEDALLION + 2 and -2 or 0)
         t:SetVertexColor(colour[1], colour[2], colour[3], colour[4])
         return t
     end
-    disc("BACKGROUND", 0, MEDALLION + 8, { 0, 0, 0, 0.35 }) -- soft shadow
-    disc("BACKGROUND", 1, MEDALLION + 2, { 0, 0, 0, 0.6 }) -- dark outline
-    disc("BACKGROUND", 2, MEDALLION, { 0.125, 0.10, 0.084, 1 })
+    -- the module icons carry their own gold rim (Det's upscaled set), so only a soft shadow goes under the icon
+    disc("BACKGROUND", 0, MEDALLION + 6, { 0, 0, 0, 0.45 })
     f.titleIcon = m:CreateTexture(nil, "ARTWORK")
-    f.titleIcon:SetSize(MEDALLION - 4, MEDALLION - 4)
-    f.titleIcon:SetPoint("CENTER")
+    f.titleIcon:SetAllPoints()
     f.titleIcon:SetTexture(icon or UI.CREST)
-    disc("OVERLAY", 0, MEDALLION, { MODERN_EDGE[1], MODERN_EDGE[2], MODERN_EDGE[3], 0.30 }, RING)
     f.medallion = m
     f.title:ClearAllPoints()
     f.title:SetPoint("LEFT", f, "TOPLEFT", MEDALLION - MEDALLION_OUT + 8, -14)
