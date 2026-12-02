@@ -755,12 +755,24 @@ local function setPage(id)
 end
 
 function createTabs()
+    -- Soft puts the icon and title at the left of its title bar, so there the tabs sit at the right, before the cog
+    local soft = _G.EncoreEssentials.UI.IsSoft()
     local x = 60
+    if soft then
+        x = -58
+        for _, p in ipairs(PAGES) do x = x - p[3] - 3 end
+        x = x + 3
+    end
     for _, p in ipairs(PAGES) do
         local b = U.ToggleButton(frame, p[2], p[3])
         b:SetHeight(18)
         b.page = p[1]
-        b:SetPoint("TOPLEFT", x, -2)
+        if soft then
+            b:SetPoint("TOPLEFT", frame, "TOPRIGHT", x, -5)
+            if not pageTabs[1] and frame.title then frame.title:SetPoint("RIGHT", b, "LEFT", -8, 0) end
+        else
+            b:SetPoint("TOPLEFT", x, -2)
+        end
         x = x + p[3] + 3
         b:SetScript("OnClick", function() setPage(p[1]) end)
         U.tooltip(b, function(tt)
