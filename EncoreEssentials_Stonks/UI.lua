@@ -232,144 +232,18 @@ end
 function U.CreateWindow(opts)
     local s = Stonks:Settings()
     if type(s[opts.settingsKey]) ~= "table" then s[opts.settingsKey] = {} end
-    local saved = s[opts.settingsKey]
-    local frame = CreateFrame("Frame", opts.name, UIParent, "PortraitFrameTemplate")
-    frame:Hide()
-    tinsert(UISpecialFrames, opts.name)
-    local size = type(saved.size) == "table" and saved.size or {}
-    frame:SetSize(math.max(opts.minW, tonumber(size[1]) or opts.width), math.max(opts.minH, tonumber(size[2]) or opts.height))
-    if frame.SetDontSavePosition then frame:SetDontSavePosition(true) end
-    frame:SetFrameStrata("HIGH")
-    frame:SetToplevel(true)
-    frame:SetClampedToScreen(true)
-    frame:SetMovable(true)
-    frame:SetResizable(true)
-    if frame.SetResizeBounds then frame:SetResizeBounds(opts.minW, opts.minH)
-    elseif frame.SetMinResize then frame:SetMinResize(opts.minW, opts.minH) end
-    frame:EnableMouse(true)
-    frame:RegisterForDrag("LeftButton")
-
-    function frame:SavePosition()
-        if self.docked then return end -- anchored to another window, not a free position
-        local point, _, relPoint, x, y = self:GetPoint(1)
-        if point then saved.point = { point, relPoint, x, y } end
-    end
-    function frame:RestorePosition(defaultX)
-        self:ClearAllPoints()
-        local p = saved.point
-        if type(p) == "table" and p[1] then
-            self:SetPoint(p[1], UIParent, p[2] or p[1], p[3] or 0, p[4] or 0)
-        else
-            self:SetPoint("CENTER", UIParent, "CENTER", defaultX or 0, 0)
-        end
-    end
-    function frame:ResetSize()
-        saved.size, saved.point = nil, nil
-        self:SetSize(opts.width, opts.height)
-        self:RestorePosition()
-    end
-    frame:SetScript("OnDragStart", frame.StartMoving)
-    frame:SetScript("OnDragStop", function(self)
-        self:StopMovingOrSizing()
-        self.docked = nil
-        self:SavePosition()
-        if opts.onMoved then opts.onMoved() end
-    end)
-    frame:SetTitle(opts.title)
-    if frame.CloseButton then frame.CloseButton:SetScript("OnClick", function() frame:Hide() end) end
-
-    -- Keep the title-bar and corner buttons above the window border (see Encore-DB's Window.lua).
-    local onTop = {}
-    local function keepOnTop()
-        local level = frame:GetFrameLevel() + 40
-        if frame.NineSlice then level = math.max(level, frame.NineSlice:GetFrameLevel() + 5) end
-        if frame.CloseButton then level = math.max(level, frame.CloseButton:GetFrameLevel()) end
-        for _, b in ipairs(onTop) do b:SetFrameLevel(level) end
-    end
-    frame:HookScript("OnShow", keepOnTop)
-    frame:HookScript("OnMouseDown", keepOnTop)
-    hooksecurefunc(frame, "Raise", keepOnTop)
-    hooksecurefunc(frame, "SetFrameLevel", keepOnTop)
+    -- The shared Encore window (EncoreEssentials/UI/Kit.lua): Encore-Stonks icon, cogwheel, resize grip, Escape to
+    -- close; size and place kept in the Stonks settings. frame.docked (set by the code that docks the panel beside
+    -- the auction house) keeps its place out of the saved position.
+    local frame = _G.EncoreEssentials.UI.Window({
+        name = opts.name, title = opts.title, icon = U.TEX.market, strata = "HIGH", bare = true,
+        width = opts.width, height = opts.height, minW = opts.minW, minH = opts.minH, defaultX = opts.defaultX,
+        saved = s[opts.settingsKey], onMoved = opts.onMoved,
+        cog = opts.onOptions and { tip = "Encore-Stonks options", onClick = opts.onOptions,
+            texture = C_AddOns.DoesAddOnExist("EncoreEssentials_DB") and U.TEX.cog or nil } or nil,
+    })
     -- Other title-bar buttons (the panel's Graphs / History tabs) ask to be kept on top the same way.
-    function frame:KeepOnTop(button)
-        onTop[#onTop + 1] = button
-        keepOnTop()
-    end
-
-    if opts.onOptions then
-        local cog = CreateFrame("Button", nil, frame)
-        onTop[#onTop + 1] = cog
-        cog:SetSize(18, 18)
-        if frame.CloseButton then cog:SetPoint("RIGHT", frame.CloseButton, "LEFT", -2, 0) else cog:SetPoint("TOPRIGHT", -30, -4) end
-        local function cogTexture(layer)
-            local t = cog:CreateTexture(nil, layer, nil, 7)
-            t:SetAllPoints()
-            if not C_AddOns.DoesAddOnExist("EncoreEssentials_DB") or t:SetTexture(U.TEX.cog) == false then
-                t:SetTexture("Interface\\Icons\\Trade_Engineering")
-                t:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-            end
-            return t
-        end
-        cogTexture("OVERLAY")
-        local lit = cogTexture("HIGHLIGHT")
-        lit:SetBlendMode("ADD")
-        lit:SetAlpha(0.5)
-        cog:SetScript("OnClick", function(self) opts.onOptions(self) end)
-        U.tooltip(cog, function(tt) tt:SetText("Encore-Stonks options") end)
-    end
-
-    -- The shared Encore frame with the Encore-Stonks icon (EncoreEssentials/UI/Kit.lua)
-    _G.EncoreEssentials.UI.Skin(frame, U.TEX.market)
-
-    -- Resize grip, sized by hand from the cursor (StartSizing snaps to maximum size on some clients)
-    local grip = CreateFrame("Button", nil, frame)
-    grip:SetSize(16, 16)
-    grip:SetPoint("BOTTOMRIGHT", -5, 5)
-    onTop[#onTop + 1] = grip
-    keepOnTop()
-    grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
-    grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
-    grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
-    local sizing
-    local function stopSizing()
-        if not sizing then return end
-        sizing = nil
-        grip:SetScript("OnUpdate", nil)
-        saved.size = { math.floor(frame:GetWidth() + 0.5), math.floor(frame:GetHeight() + 0.5) }
-        frame:SavePosition()
-    end
-    local function cursor()
-        local x, y = GetCursorPosition()
-        local sc = frame:GetEffectiveScale()
-        return x / sc, y / sc
-    end
-    grip:SetScript("OnMouseDown", function(_, button)
-        if button ~= "LeftButton" then return end
-        local left, top = frame:GetLeft(), frame:GetTop()
-        if not left or not top then return end
-        if not frame.docked then
-            frame:ClearAllPoints()
-            frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
-        end
-        local ratio = UIParent:GetEffectiveScale() / frame:GetEffectiveScale()
-        local cx, cy = cursor()
-        sizing = {
-            x = cx, y = cy, w = frame:GetWidth(), h = frame:GetHeight(),
-            maxW = math.max(opts.minW, UIParent:GetWidth() * ratio - left),
-            maxH = math.max(opts.minH, top),
-        }
-        grip:SetScript("OnUpdate", function()
-            if not IsMouseButtonDown("LeftButton") then return stopSizing() end
-            local x, y = cursor()
-            frame:SetSize(math.min(sizing.maxW, math.max(opts.minW, sizing.w + (x - sizing.x))),
-                math.min(sizing.maxH, math.max(opts.minH, sizing.h + (sizing.y - y))))
-        end)
-    end)
-    grip:SetScript("OnMouseUp", stopSizing)
-    grip:SetScript("OnHide", stopSizing)
-    U.tooltip(grip, function(tt) tt:SetText("Drag to resize") end)
-
-    frame:RestorePosition(opts.defaultX)
+    function frame:KeepOnTop(button) _G.EncoreEssentials.UI.KeepOnTop(self, button) end
     return frame
 end
 

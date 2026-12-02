@@ -38,9 +38,15 @@ local HOLD_RETRY = 30
 local function hourNow() return floor(time() / 3600) end
 
 -- New guild data: refresh the market cache, the browser and the graph, at most every 5 seconds.
+-- (A timer started by the first change, instead of a ticker that runs forever.)
 local dirty = false
-function Sync.Touched() dirty = true end
-local function refresh()
+local refresh
+function Sync.Touched()
+    if dirty then return end
+    dirty = true
+    C_Timer.After(5, refresh)
+end
+refresh = function()
     if not dirty then return end
     dirty = false
     if Stonks.InvalidateMarket then Stonks:InvalidateMarket() end
@@ -352,7 +358,7 @@ local function packObs(header, list, emit)
         local piece = Codec.encodeObs(prev, o[1], o[2], o[3])
         if len + #piece > 250 then
             emit(header .. table.concat(body))
-            body, prev, len = {}, 0, #header
+            body, len = {}, #header
             piece = Codec.encodeObs(0, o[1], o[2], o[3])
         end
         body[#body + 1] = piece
@@ -737,6 +743,26 @@ Comm.accept = function(kind, sender, channel)
     return true
 end
 
+-- The 15-second scan check runs only while sharing is on; Slash.lua and Options.lua call this after a mode change.
+local scanTicker
+function Sync.ModeChanged()
+    if sharing() and not scanTicker then
+        scanTicker = C_Timer.NewTicker(15, checkScan)
+    elseif not sharing() and scanTicker then
+        scanTicker:Cancel()
+        scanTicker = nil
+    end
+end
+
+-- Messages were dropped because the inbox was full (a long fight during someone's hourly scan): once it has
+-- emptied, ask the guild for a summary of what changed since our last one, at most every 30 minutes.
+local lastOverflowAsk = 0
+Comm.OnDrainedAfterOverflow(function()
+    if Comm.now() - lastOverflowAsk < 1800 or ask then return end
+    lastOverflowAsk = Comm.now()
+    startAsk()
+end)
+
 ---------------------------------------------------------------------------
 -- Start-up
 ---------------------------------------------------------------------------
@@ -750,8 +776,7 @@ events:SetScript("OnEvent", function(_, event)
             Sync.PruneGuild()
         end)
         C_Timer.After(HELLO_DELAY, function() startAsk() end)
-        C_Timer.NewTicker(15, checkScan)
-        C_Timer.NewTicker(5, refresh)
+        Sync.ModeChanged()
     end
 end)
 events:RegisterEvent("PLAYER_LOGIN")

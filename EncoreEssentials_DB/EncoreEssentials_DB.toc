@@ -23,6 +23,9 @@ QuestieLive.lua
 Templates.xml
 Layout.lua
 Window.lua
+DungeonView.lua
+WorldView.lua
+VendorView.lua
 SearchView.lua
 QuestView.lua
 CollectionsView.lua

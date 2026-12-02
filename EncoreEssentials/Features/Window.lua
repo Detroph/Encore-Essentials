@@ -1,4 +1,4 @@
--- Encore-QoL: the window, in the Encore-DB style (redesign approved by Det 2026-12-01).
+-- Encore-QoL and Encore-PvP settings window, in the Encore-DB style (redesign approved by Det 2026-12-01).
 -- 1100 x 680 by default (drag the corner to resize). Square icon tabs down the outside of the left edge: Search all,
 -- Overview, then one per tab. A tab shows a tree of its sections and features on the left (each feature with a small
 -- switch), and the picked feature on the right: its name, a big switch and what it does, then its settings in cards,
@@ -7,8 +7,7 @@
 -- detail pane to change the setting in place; Overview lists what is on and which addon runs it.
 -- Everything is built from the feature list, so new features show up here, in search and in the Overview.
 -- Every piece comes from the shared Encore UI kit (EncoreEssentials/UI/Kit.lua) and follows the Look setting.
-local _, ns = ...
-local Q = ns.QoL
+local Q = _G.EncoreQoL
 local W = Q.W
 local UI = _G.EncoreEssentials.UI
 
@@ -67,7 +66,6 @@ local function statusLabel(f)
     local w, c = statusWord(f)
     return hex(c) .. w .. "|r"
 end
-local function isActive(f) return f.status ~= "off" end
 
 ---------------------------------------------------------------------------
 -- Option groups: a "group" option starts a card; when(f) decides if the card shows. Buttons go in the bottom row,
@@ -181,7 +179,7 @@ StaticPopupDialogs.ENCORE_QOL_RESET_FEATURE = {
     timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
 }
 StaticPopupDialogs.ENCORE_QOL_ALL_OFF = {
-    text = "Turn off every Encore-QoL feature that Encore runs now?",
+    text = "Turn off every feature that Encore runs now?",
     button1 = YES or "Yes", button2 = NO or "No",
     OnAccept = function()
         for _, f in ipairs(Q.order) do
@@ -598,11 +596,7 @@ local function makeGrid(parent)
         r.bg:SetColorTexture(1, 1, 1, 0.03)
         r.sel = r:CreateTexture(nil, "BACKGROUND", nil, 1)
         r.sel:SetAllPoints()
-        if UI.look == "modern" then
-            r.sel:SetColorTexture(UI.COPPER[1], UI.COPPER[2], UI.COPPER[3], 0.16)
-        else
-            UI.Fade(r.sel, "VERTICAL", 0.38, 0.04, 0.02, 0.9, 0.62, 0.09, 0.05, 0.9)
-        end
+        UI.PaintPicked(r.sel)
         r.edge = UI.Border(r, UI.COPPER, 0.7)
         local hl = r:CreateTexture(nil, "HIGHLIGHT")
         hl:SetAllPoints()
@@ -1189,7 +1183,7 @@ local function buildOverview()
     main.title = main:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     UI.TitleFont(main.title, 20)
     main.title:SetPoint("TOPLEFT", 14, -12)
-    main.title:SetText("Encore-QoL")
+    main.title:SetText(Q.Name())
     main.summary = UI.Text(main, "GameFontHighlightSmall", "", UI.DIM)
     main.summary:SetPoint("TOPLEFT", 15, -40)
     main.allOff = UI.Button(main, "Turn all off", function() StaticPopup_Show("ENCORE_QOL_ALL_OFF") end, 100)
@@ -1244,7 +1238,7 @@ local function layoutAll()
     for _, v in pairs(views) do v:SetShown(v == cur) end
     layoutSideTabs()
     local name = s.tab == "search" and "Search all" or s.tab == "overview" and "Overview" or TAB_NAME[s.tab] or ""
-    frame.title:SetText("Encore-QoL  ·  " .. name)
+    frame.title:SetText(Q.Name() .. "  ·  " .. name)
     if cur == views.tab then
         local box = tabView.list.search
         if type(box.Instructions) == "table" then box.Instructions:SetText("Search " .. name) end
@@ -1329,45 +1323,21 @@ local function create()
     if not s.tab or (s.tab ~= "overview" and s.tab ~= "search" and not TAB_NAME[s.tab]) then s.tab = "overview" end
     s.section, s.open, s.w, s.h = nil, nil, nil, nil -- the old window's saved layout
 
-    frame = CreateFrame("Frame", "EncoreQoLFrame", UIParent, "PortraitFrameTemplate")
-    frame:Hide()
-    tinsert(UISpecialFrames, "EncoreQoLFrame")
-    local size = type(s.size) == "table" and s.size or {}
-    frame:SetSize(math.max(MIN_W, tonumber(size[1]) or DEFAULT_W), math.max(MIN_H, tonumber(size[2]) or DEFAULT_H))
-    if frame.SetDontSavePosition then frame:SetDontSavePosition(true) end
-    frame:SetFrameStrata("HIGH")
-    frame:SetToplevel(true)
-    frame:SetClampedToScreen(true)
-    frame:SetMovable(true)
-    frame:SetResizable(true)
-    if frame.SetResizeBounds then
-        frame:SetResizeBounds(MIN_W, MIN_H)
-    elseif frame.SetMinResize then
-        frame:SetMinResize(MIN_W, MIN_H)
-    end
-    frame:EnableMouse(true)
-    frame:RegisterForDrag("LeftButton")
-    local function savePosition()
-        local p, _, rp, x, y = frame:GetPoint(1)
-        saved().point = { p, rp, x, y }
-    end
-    frame:SetScript("OnDragStart", frame.StartMoving)
-    frame:SetScript("OnDragStop", function(self)
-        self:StopMovingOrSizing()
-        savePosition()
-    end)
-    local p = s.point
-    if type(p) == "table" and p[1] then frame:SetPoint(p[1], UIParent, p[2], p[3], p[4]) else frame:SetPoint("CENTER") end
-    if frame.CloseButton then frame.CloseButton:SetScript("OnClick", function() frame:Hide() end) end
-    -- The shared Encore frame with the Encore-QoL icon (EncoreEssentials/UI/Kit.lua); 1100 x 680 carries the mark
-    UI.Skin(frame, Q.ICON)
-    -- The panes start under the title bar; the Encore and Blizzlike frames also leave room for the portrait.
-    PANE_TOP = UI.IsSoft() and -UI.SOFT_TOP or -62
+    -- The shared Encore window (EncoreEssentials/UI/Kit.lua) with the Encore-QoL icon, or Encore-PvP's when
+    -- Encore-QoL is off; 1100 x 680 carries the mark.
+    frame = UI.Window({
+        name = "EncoreQoLFrame", title = Q.Name(), icon = Q.Icon(), strata = "HIGH", bare = true,
+        width = DEFAULT_W, height = DEFAULT_H, minW = MIN_W, minH = MIN_H, saved = s,
+        onResized = function() layoutAll() end,
+    })
+    -- The panes start under the title bar; the Encore frame also leaves room for the portrait.
+    PANE_TOP = UI.PaneTop()
 
     -- Side tabs down the outside of the left edge, named on hover
     for _, t in ipairs(SIDE) do
         local b = UI.SideTab(frame, t.icon, t.name, function() selectTab(t.key) end, "LEFT")
         b.key, b.gap = t.key, t.gap
+        if t.key == "overview" then b.icon:SetTexture(Q.Icon()) end
         if t.coords then b.icon:SetTexCoord(unpack(t.coords)) end
         sideButtons[#sideButtons + 1] = b
     end
@@ -1381,55 +1351,9 @@ local function create()
     statusText:SetPoint("RIGHT", frame, "BOTTOMRIGHT", -140, 0)
     statusText:SetJustifyH("LEFT")
     statusText:SetWordWrap(false)
-    local version = UI.Text(frame, "GameFontHighlightSmall", "v" .. Q.version .. "  ·  /eqol", UI.DIM)
+    local version = UI.Text(frame, "GameFontHighlightSmall", "v" .. Q.version .. "  ·  " .. Q.Slash(), UI.DIM)
     version:SetPoint("BOTTOMRIGHT", -26, 12)
 
-    -- Resize grip, bottom right. Sized by hand from the cursor, as Encore-DB does: the client's StartSizing() snaps
-    -- some frames straight to their maximum size.
-    local grip = CreateFrame("Button", nil, frame)
-    grip:SetSize(16, 16)
-    grip:SetPoint("BOTTOMRIGHT", -5, 5)
-    grip:SetFrameLevel((frame:GetFrameLevel() or 1) + 40)
-    grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
-    grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
-    grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
-    local sizing
-    local function stopSizing()
-        if not sizing then return end
-        sizing = nil
-        grip:SetScript("OnUpdate", nil)
-        saved().size = { math.floor(frame:GetWidth() + 0.5), math.floor(frame:GetHeight() + 0.5) }
-        savePosition()
-        layoutAll()
-    end
-    local function cursor()
-        local x, y = GetCursorPosition()
-        local sc = frame:GetEffectiveScale()
-        return x / sc, y / sc
-    end
-    grip:SetScript("OnMouseDown", function(_, button)
-        if button ~= "LeftButton" then return end
-        local left, top = frame:GetLeft(), frame:GetTop()
-        if not left or not top then return end
-        frame:ClearAllPoints()
-        frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
-        local ratio = UIParent:GetEffectiveScale() / frame:GetEffectiveScale()
-        local cx, cy = cursor()
-        sizing = {
-            x = cx, y = cy, w = frame:GetWidth(), h = frame:GetHeight(),
-            maxW = math.max(MIN_W, UIParent:GetWidth() * ratio - left),
-            maxH = math.max(MIN_H, top),
-        }
-        grip:SetScript("OnUpdate", function()
-            if not IsMouseButtonDown("LeftButton") then return stopSizing() end
-            local x, y = cursor()
-            frame:SetSize(math.min(sizing.maxW, math.max(MIN_W, sizing.w + (x - sizing.x))),
-                math.min(sizing.maxH, math.max(MIN_H, sizing.h + (sizing.y - y))))
-        end)
-    end)
-    grip:SetScript("OnMouseUp", stopSizing)
-    grip:SetScript("OnHide", stopSizing)
-    W.Tooltip(grip, "Resize", "Drag to make the window bigger or smaller.")
 
     -- Lay out again while resizing, at most once a frame.
     frame:SetScript("OnSizeChanged", function() needsLayout = true end)
@@ -1474,17 +1398,4 @@ function Q:SelfTestWindow()
         if not ok then errors[name] = err end
     end
     return errors, built
-end
-
--- Options > AddOns > Encore Essentials > Encore-QoL: a short page that opens the window.
-local Encore = _G.EncoreEssentials
-if Encore and Encore.AddOptionsPage then
-    Q.optionsCategory = Encore:AddOptionsPage("Encore-QoL", {
-        { kind = "header", text = "Encore-QoL" },
-        { kind = "button", text = "Open Encore-QoL", tooltip = "All Encore-QoL features are in their own window. /eqol opens it too.",
-            onClick = function()
-                HideUIPanel(SettingsPanel)
-                Q:ToggleWindow()
-            end },
-    })
 end

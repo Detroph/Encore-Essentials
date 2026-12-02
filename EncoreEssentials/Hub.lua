@@ -11,7 +11,7 @@ local MEDIA = "Interface\\AddOns\\EncoreEssentials\\Media\\"
 local COG = "Interface\\Buttons\\UI-OptionsButton"
 
 local function stonks() return Encore.modules.Stonks end
-local function qol() return Encore.modules.QoL or _G.EncoreQoL end
+local function qol() return Encore.modules.QoL end
 
 local function loadPvP() return Encore:LoadModule("PvP", "EncoreEssentials_PvP", L.PVP_MISSING) end
 local function loadProfessions()
@@ -32,6 +32,9 @@ Encore.MODULE_LIST = {
         buttons = { { L.HUB_OPEN, function() Encore:ToggleDB() end } },
         options = function() return Encore.dbOptionsCategory end,
         status = function()
+            local q, line
+            if Encore.Questie then q, line = Encore.Questie:Status() end
+            if q == "old" or line then return L.STATUS_QUESTIE_PROBLEM, "bad" end
             if Encore.modules.DB then return L.STATUS_DB_READY, "good" end
             return L.STATUS_DB_IDLE, "dim"
         end,
@@ -56,6 +59,7 @@ Encore.MODULE_LIST = {
             local s = stonks()
             if not s then return nil end
             if s.HasAuctionator and not s:HasAuctionator() then return L.STATUS_STONKS_OFF, "bad" end
+            if s.HookProblem and s:HookProblem() then return L.STATUS_STONKS_HOOK, "bad" end
             if s.IsRecording and s:IsRecording() then return L.STATUS_STONKS_ON, "good" end
             return L.STATUS_STONKS_WAIT, "dim"
         end,
@@ -90,7 +94,6 @@ Encore.MODULE_LIST = {
         short = L.SETUP_PVP_SHORT,
         slash = "/epvp",
         missing = L.PVP_MISSING,
-        needs = "EncoreEssentials_QoL",
         buttons = {
             { L.HUB_OPEN, function()
                 local p = loadPvP()
@@ -103,7 +106,7 @@ Encore.MODULE_LIST = {
         },
         status = function()
             local p = Encore.modules.PvP
-            local q = Encore.modules.QoL
+            local q = _G.EncoreQoL -- the feature engine (in the core), loaded with or without Encore-QoL
             if not (p and q and q.features) then return nil end
             local h = q.features.bgHistory
             local list = type(EncorePvPDB) == "table" and EncorePvPDB.history
@@ -146,10 +149,10 @@ Encore.MODULE_LIST = {
 local TILES, TILE_W, TILE_H, GAP, SIDE, FOOT, BASE_H = 5, 150, 270, 10, 16, 34, 66
 local ICON = 96
 local WIDTH = 2 * SIDE + TILES * TILE_W + (TILES - 1) * GAP
-local function topY() return Encore.UI.IsSoft() and Encore.UI.SOFT_TOP or 66 end -- the Encore and Blizzlike frames have the portrait
+local function topY() return -Encore.UI.PaneTop(-66) end -- the Encore frame has the portrait, Soft the medallion
 local function height() return topY() + TILE_H + GAP + BASE_H + FOOT end
 local BIG = 30 -- button height
-local LOOKS = { { "modern", L.LOOK_MODERN }, { "encore", L.LOOK_ENCORE }, { "blizz", L.LOOK_BLIZZ } }
+local LOOKS = { { "modern", L.LOOK_MODERN }, { "encore", L.LOOK_ENCORE } }
 
 local frame
 local pending = {} -- folders turned on in this session: they load after a reload
@@ -322,7 +325,7 @@ local function refreshCard(c)
     local installed = isInstalled(module)
     local waiting = installed and pending[module.folder]
     local on = installed and isOn(module) and not waiting
-        and not (module.needs and not Encore:IsModuleEnabled(module.needs)) -- PvP can't load while QoL is off
+        and not (module.needs and not Encore:IsModuleEnabled(module.needs)) -- a module can't load while one it needs is off
     local off = installed and not on
 
     c.icon:SetDesaturated(not on)
@@ -376,7 +379,7 @@ function Encore:RefreshHub()
     for _, c in ipairs(frame.cards) do
         if refreshCard(c) then anyOff = true end
     end
-    frame.base.look:SetValue(self.db.settings.look or "encore")
+    frame.base.look:SetValue(self.db.settings.look == "modern" and "modern" or "encore")
     if self.newerVersion then
         frame.hint:SetText(L.HUB_NEWER:format(self.newerVersion))
         frame.hint:SetFontObject(GameFontNormalSmall)

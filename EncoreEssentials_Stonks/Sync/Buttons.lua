@@ -49,10 +49,7 @@ local function addButtons()
     itemButton:HookScript("OnShow", function(self) update(self) end)
     update(itemButton)
     -- Follow the panel's selection.
-    hooksecurefunc(Stonks, "ShowItem", function() update(itemButton) end)
-    hooksecurefunc(Stonks, "ShowList", function() update(itemButton) end)
-    hooksecurefunc(Stonks, "ShowMarket", function() update(itemButton) end)
+    _G.EncoreEssentials:On("STONKS_PANEL", function() update(itemButton) end)
 end
 
-if Stonks.ShowPanel then hooksecurefunc(Stonks, "ShowPanel", addButtons) end
-if Stonks.ShowItem then hooksecurefunc(Stonks, "ShowItem", addButtons) end
+_G.EncoreEssentials:On("STONKS_PANEL", addButtons)

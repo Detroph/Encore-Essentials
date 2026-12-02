@@ -9,8 +9,7 @@
 --   Sharing                        addon messages in instance chat on Encore's own prefix. Capping's messages are
 --                                  read too, and Encore answers in Capping's format for players who have it.
 -- Forever keeps the combat log away from addons, so deaths come from health hitting 0 or a tower falling.
-local _, ns = ...
-local Q = _G.EncoreQoL -- Encore-PvP plugs its features into Encore-QoL (same window, same saved settings)
+local Q = _G.EncoreQoL -- the shared feature engine in EncoreEssentials/Features (window, switches, saved settings)
 
 local BG = {}
 Q.BG = BG
@@ -163,7 +162,7 @@ end
 ---------------------------------------------------------------------------
 -- Node names in other client languages. Battleground chat and map labels use the client's language, while
 -- Encore keys its nodes by the English names. Arathi Basin's five bases are listed here; any client also learns
--- each node's map label (and its POI ID) the first time it is matched, saved in EncoreQoLDB.frames.poiIDs.
+-- each node's map label (and its POI ID) the first time it is matched, saved in EncorePvPDB.frames.poiIDs.
 local ALIASES = {
     AB = {
         Stables = { "Ställe", "écuries", "establos" },
@@ -217,8 +216,8 @@ local function learnTexture(node)
     local poi = node.poi
     if not (poi and poi.textureIndex and BG.kind) then return end
     local key = node.contestedBy and ("c" .. node.contestedBy) or (node.owner or "N")
-    local learned = Q.db.frames.poiTextures
-    if type(learned) ~= "table" then learned = {}; Q.db.frames.poiTextures = learned end
+    local learned = Q.pvpDB.frames.poiTextures
+    if type(learned) ~= "table" then learned = {}; Q.pvpDB.frames.poiTextures = learned end
     learned[BG.kind] = learned[BG.kind] or {}
     learned[BG.kind][poi.textureIndex] = key
 end
@@ -291,10 +290,10 @@ function BG:ScanPOIs()
     if not (C_AreaPoiInfo and C_Map) then return end
     local map = C_Map.GetBestMapForUnit("player")
     if not map then return end
-    local learned = type(Q.db.frames.poiTextures) == "table" and Q.db.frames.poiTextures[self.kind] or {}
-    if type(Q.db.frames.poiIDs) ~= "table" then Q.db.frames.poiIDs = {} end
-    local ids = Q.db.frames.poiIDs[self.kind] or {}
-    Q.db.frames.poiIDs[self.kind] = ids
+    local learned = type(Q.pvpDB.frames.poiTextures) == "table" and Q.pvpDB.frames.poiTextures[self.kind] or {}
+    if type(Q.pvpDB.frames.poiIDs) ~= "table" then Q.pvpDB.frames.poiIDs = {} end
+    local ids = Q.pvpDB.frames.poiIDs[self.kind] or {}
+    Q.pvpDB.frames.poiIDs[self.kind] = ids
     for _, poiID in ipairs(C_AreaPoiInfo.GetAreaPOIForMap(map) or {}) do
         local info = C_AreaPoiInfo.GetAreaPOIInfo(map, poiID)
         local name = info and info.name and nodeIn(info.name)
@@ -329,7 +328,7 @@ function BG:DumpPOIs()
     local map = C_Map and C_Map.GetBestMapForUnit("player")
     if not (map and C_AreaPoiInfo) then Q:Print("No map here.") return end
     Q:Print(("Map %d, battleground %s:"):format(map, tostring(self.kind)))
-    local ids = type(Q.db.frames.poiIDs) == "table" and Q.db.frames.poiIDs[self.kind or ""] or {}
+    local ids = type(Q.pvpDB.frames.poiIDs) == "table" and Q.pvpDB.frames.poiIDs[self.kind or ""] or {}
     for _, poiID in ipairs(C_AreaPoiInfo.GetAreaPOIForMap(map) or {}) do
         local info = C_AreaPoiInfo.GetAreaPOIInfo(map, poiID)
         if info then

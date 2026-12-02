@@ -414,7 +414,7 @@ local function build()
         P:DB().tab = i == 2 and "sell" or "level"
         P:Refresh()
     end)
-    panel.tabs:SetPoint("BOTTOMLEFT", panel, "TOPLEFT", UI().look == "modern" and UI().SOFT_LEFT or 64, -1) -- beside the portrait or medallion
+    panel.tabs:SetPoint("BOTTOMLEFT", panel, "TOPLEFT", UI().TitleInset(64), -1)
     panel.basis = UI().Choice(panel, "Prices", { { "last", "Last scan" }, { "avg", "7-day average" } }, function(value)
         P.SellingDB().basis = value
         P:Refresh()

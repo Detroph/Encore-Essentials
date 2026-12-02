@@ -5,8 +5,7 @@
 --
 -- The rows are secure buttons with /targetexact and /focus macros. Those can only be set up out of combat, so a
 -- player who joins mid-fight gets a row once combat ends. Idea from HighGround (MIT); no HighGround code is used.
-local _, ns = ...
-local Q = _G.EncoreQoL -- Encore-PvP plugs its features into Encore-QoL (same window, same saved settings)
+local Q = _G.EncoreQoL -- the shared feature engine in EncoreEssentials/Features (window, switches, saved settings)
 local W = Q.W
 local BG = Q.BG
 
@@ -252,8 +251,8 @@ local rows = {}
 local layoutKey
 
 local function savedPos()
-    local t = Q.db.frames.enemyBars
-    if type(t) ~= "table" then t = {}; Q.db.frames.enemyBars = t end
+    local t = Q.pvpDB.frames.enemyBars
+    if type(t) ~= "table" then t = {}; Q.pvpDB.frames.enemyBars = t end
     return t
 end
 

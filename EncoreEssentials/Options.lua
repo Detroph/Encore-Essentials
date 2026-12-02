@@ -90,11 +90,8 @@ local function minimap() return Encore.db.settings.minimap end
 local MAIN = {
     { kind = "header", text = L.OPT_GENERAL },
     { kind = "dropdown", key = "Look", name = L.OPT_LOOK, tooltip = L.OPT_LOOK_TIP, default = "encore", varType = "string",
-        options = { { "encore", L.LOOK_ENCORE }, { "modern", L.LOOK_MODERN }, { "blizz", L.LOOK_BLIZZ } },
-        get = function()
-            local v = Encore.db.settings.look
-            return (v == "modern" or v == "blizz") and v or "encore"
-        end,
+        options = { { "encore", L.LOOK_ENCORE }, { "modern", L.LOOK_MODERN } },
+        get = function() return Encore.db.settings.look == "modern" and "modern" or "encore" end,
         set = function(v) Encore:SetLook(v) end },
     { kind = "checkbox", key = "LoginMessage", name = L.MENU_LOGIN_MESSAGE, tooltip = L.OPT_LOGIN_MESSAGE_TIP, default = false,
         get = function() return Encore.db.settings.showLoginMessage end,

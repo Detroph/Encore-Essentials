@@ -2,7 +2,6 @@
 -- caps of the game's Graphics menu.
 local _, ns = ...
 local Q = ns.QoL
-local W = Q.W
 local MEDIA = "Interface\\AddOns\\EncoreEssentials_QoL\\Media\\"
 
 ---------------------------------------------------------------------------

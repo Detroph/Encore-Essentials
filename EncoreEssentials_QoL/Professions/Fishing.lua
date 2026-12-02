@@ -303,9 +303,13 @@ fish = Q:Feature{
             end
         end)
         f:On("PLAYER_REGEN_DISABLED", function()
+            -- Combat is about to lock bindings: drop a pending double-click cast binding now,
+            -- otherwise right-click would keep casting Fishing until /reload.
+            ClearOverrideBindings(clickOwner)
             boost(false)
             if f:Get("equip") then restoreWeapons() end
         end)
+        f:On("PLAYER_REGEN_ENABLED", function() ClearOverrideBindings(clickOwner) end)
         f:On("PLAYER_EQUIPMENT_CHANGED", function(_, slot)
             if slot == (INVSLOT_MAINHAND or 16) and not Q.PoleEquipped() then boost(false) end
             updateBar()

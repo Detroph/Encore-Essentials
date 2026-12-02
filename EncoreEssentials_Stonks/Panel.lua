@@ -16,7 +16,6 @@ local WEEKDAYS_SHORT = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" }
 local MODES = { { "time", "Trend", 62 }, { "week", "By weekday", 84 }, { "hour", "By hour", 66 } }
 local AVERAGES = { 3, 7, 14 }
 local RANGE_OPTIONS = { { 7, "Last 7 days" }, { 14, "Last 14 days" }, { 30, "Last 30 days" }, { 0, "Everything" } }
-local MARKET = "__market"
 local EMPTY_TEXT = "Select an item or a shopping list to display historic data."
 
 local frame, chart, header, listBox, listHead, backButton
@@ -289,21 +288,21 @@ local function drawTimeline(points, profile, history)
     local avgLine
     if state.avg and history then
         avgLine = {}
-        local prev
+        local prevAvg
         for _, e in ipairs(Stonks.MovingAverage(history, state.avg)) do
             if e.t >= tMin and e.t <= tMax then
                 local x, y = X(e.t), Y(e.v)
-                if prev then line(prev[1], prev[2], x, y, { GOLD[1], GOLD[2], GOLD[3], 0.9 }, 2, "OVERLAY") end
-                prev = { x, y }
+                if prevAvg then line(prevAvg[1], prevAvg[2], x, y, { GOLD[1], GOLD[2], GOLD[3], 0.9 }, 2, "OVERLAY") end
+                prevAvg = { x, y }
             end
             avgLine[#avgLine + 1] = e
         end
     end
-    local function averageAt(t)
+    local function averageAt(at)
         if not avgLine then return nil end
         local v
         for _, e in ipairs(avgLine) do
-            if e.t <= t + 43200 then v = e.v else break end
+            if e.t <= at + 43200 then v = e.v else break end
         end
         return v
     end
@@ -792,7 +791,7 @@ local function createPanel()
     createTabs()
 
     header = CreateFrame("Frame", nil, graphs)
-    header:SetPoint("TOPLEFT", _G.EncoreEssentials.UI.look == "modern" and _G.EncoreEssentials.UI.SOFT_LEFT or 62, -28) -- beside the portrait or medallion
+    header:SetPoint("TOPLEFT", _G.EncoreEssentials.UI.TitleInset(62), -28)
     header:SetPoint("TOPRIGHT", -12, -28)
     header:SetHeight(36)
     header.icon = header:CreateTexture(nil, "ARTWORK")
@@ -1072,6 +1071,7 @@ function Stonks:ShowItem(item, opts)
     showPanel()
     if not (opts and opts.follow) then setPage("graphs") end
     if self.OnPanelItem then self:OnPanelItem(key) end
+    _G.EncoreEssentials:Fire("STONKS_PANEL", "item")
 end
 
 function Stonks:ShowList(name, opts)
@@ -1079,15 +1079,20 @@ function Stonks:ShowList(name, opts)
     state.view, state.list, state.fromList = "list", name, nil
     showPanel()
     if not (opts and opts.follow) then setPage("graphs") end
+    _G.EncoreEssentials:Fire("STONKS_PANEL", "list")
 end
 
 function Stonks:ShowMarket()
     state.view, state.fromList = "market", nil
     showPanel()
     setPage("graphs")
+    _G.EncoreEssentials:Fire("STONKS_PANEL", "market")
 end
 
-function Stonks:ShowPanel() showPanel() end
+function Stonks:ShowPanel()
+    showPanel()
+    _G.EncoreEssentials:Fire("STONKS_PANEL", "panel")
+end
 -- Opens the panel on a page: "graphs" or "history".
 function Stonks:ShowPage(id)
     showPanel()
@@ -1100,6 +1105,7 @@ function Stonks:PanelKey() return state.view == "item" and state.key or nil end
 -- New prices while the panel is open: redraw a moment after the scan settles.
 local refreshTimer
 function Stonks:OnData()
+    _G.EncoreEssentials:Fire("STONKS_DATA")
     if self.OnBrowserData then self:OnBrowserData() end
     if not frame or not frame:IsShown() or refreshTimer then return end
     refreshTimer = C_Timer.NewTimer(3, function()

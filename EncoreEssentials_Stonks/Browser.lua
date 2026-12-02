@@ -9,7 +9,7 @@ local Browse = ns.Browse
 -- WoW Forever has no global GetItemInfo; the C_Item one is the same call.
 local GetItemInfo = (C_Item and C_Item.GetItemInfo) or _G.GetItemInfo
 
-local TEAL_SOFT, COPPER, GOLD, INK, DIM = U.TEAL_SOFT, U.COPPER, U.GOLD, U.INK, U.DIM
+local TEAL_SOFT, DIM = U.TEAL_SOFT, U.DIM
 local setColor, gradient, coinShort = U.setColor, U.gradient, U.coinShort
 local itemName, itemIcon, itemQualityColor, linkFor, itemIDOf = U.itemName, U.itemIcon, U.itemQualityColor, U.linkFor, U.itemIDOf
 
@@ -427,7 +427,7 @@ local function createWindow()
 
     -- Search, like the auction house's Name box
     local label = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    label:SetPoint("TOPLEFT", _G.EncoreEssentials.UI.look == "modern" and _G.EncoreEssentials.UI.SOFT_LEFT + 4 or 70, -34) -- beside the portrait or medallion
+    label:SetPoint("TOPLEFT", _G.EncoreEssentials.UI.TitleInset(70, _G.EncoreEssentials.UI.SOFT_LEFT + 4), -34)
     label:SetText("Name")
     searchBox = CreateFrame("EditBox", "EncoreStonksSearchBox", frame, "SearchBoxTemplate")
     searchBox:SetSize(200, 20)

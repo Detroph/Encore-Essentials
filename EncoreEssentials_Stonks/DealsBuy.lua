@@ -18,7 +18,7 @@ local Deals = Stonks.Deals
 if not Deals then return end
 
 local safe = Deals.safe
-local floor, max = math.floor, math.max
+local max = math.max
 local coin, coinShort = U.coin, U.coinShort
 local DIM = U.DIM
 local ROW_H = 20

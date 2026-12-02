@@ -1,7 +1,6 @@
--- Encore-QoL: small controls in the Encore look (copper, gold, dark panels), built from plain frames so they
+-- Encore feature engine: small controls in the Encore look (copper, gold, dark panels), built from plain frames so they
 -- work on every client without depending on Blizzard option templates.
-local _, ns = ...
-local Q = ns.QoL
+local Q = _G.EncoreQoL
 local W = {}
 Q.W = W
 
@@ -208,7 +207,7 @@ function W.Switch(parent)
     b:SetSize(36, 18)
     local track = b:CreateTexture(nil, "BACKGROUND")
     track:SetAllPoints()
-    local edge = W.Border(b, W.DIM, 1)
+    W.Border(b, W.DIM, 1)
     local knob = b:CreateTexture(nil, "ARTWORK")
     knob:SetSize(12, 12)
     local hl = b:CreateTexture(nil, "HIGHLIGHT")
