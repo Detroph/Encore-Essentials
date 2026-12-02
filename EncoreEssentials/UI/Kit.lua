@@ -773,40 +773,213 @@ function UI.Skin(f, icon, dark)
     f.gem = UI.Gem(f, "BOTTOMLEFT", 3, 3)
 end
 
+-- Buttons on a window's title bar or corner (cogwheel, resize grip, title-bar tabs) stay above the window's border:
+-- when a window is raised the client resets child frame levels, which let the border art (NineSlice) draw over
+-- them, so they still took the mouse but looked invisible. UI.KeepOnTop(window, button) registers one.
+function UI.KeepOnTop(f, button)
+    if not f.encoreOnTop then
+        local list = {}
+        f.encoreOnTop = list
+        local function lift()
+            local level = f:GetFrameLevel() + 40
+            if f.NineSlice then level = math.max(level, f.NineSlice:GetFrameLevel() + 5) end
+            if f.CloseButton then level = math.max(level, f.CloseButton:GetFrameLevel()) end
+            for _, b in ipairs(list) do b:SetFrameLevel(level) end
+        end
+        f.encoreLift = lift
+        f:HookScript("OnShow", lift)
+        f:HookScript("OnMouseDown", lift) -- a click raises the window
+        hooksecurefunc(f, "Raise", lift)
+        hooksecurefunc(f, "SetFrameLevel", lift)
+    end
+    if button then f.encoreOnTop[#f.encoreOnTop + 1] = button end
+    f.encoreLift()
+end
+
+-- The resize grip of every resizable Encore window, bottom right. Sized by hand from the cursor: the client's
+-- StartSizing() snaps some frames straight to their maximum size. The top-left corner stays put (unless
+-- o.anchored() says the window is anchored to another one), so only the bottom-right edge follows the cursor.
+-- o = { minW, minH, onStart(), onStop(w, h), anchored() }
+function UI.ResizeGrip(f, o)
+    local grip = CreateFrame("Button", nil, f)
+    grip:SetSize(16, 16)
+    grip:SetPoint("BOTTOMRIGHT", -5, 5)
+    grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+    grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+    grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+    UI.KeepOnTop(f, grip)
+    local sizing
+    local function cursor()
+        local x, y = GetCursorPosition()
+        local sc = f:GetEffectiveScale()
+        return x / sc, y / sc
+    end
+    local function stop()
+        if not sizing then return end
+        sizing = nil
+        grip:SetScript("OnUpdate", nil)
+        if o.onStop then o.onStop(math.floor(f:GetWidth() + 0.5), math.floor(f:GetHeight() + 0.5)) end
+    end
+    grip:SetScript("OnMouseDown", function(_, button)
+        if button ~= "LeftButton" then return end
+        if o.onStart then o.onStart() end
+        local left, top = f:GetLeft(), f:GetTop()
+        if not left or not top then return end
+        if not (o.anchored and o.anchored()) then
+            f:ClearAllPoints()
+            f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+        end
+        local ratio = UIParent:GetEffectiveScale() / f:GetEffectiveScale()
+        local cx, cy = cursor()
+        sizing = {
+            x = cx, y = cy, w = f:GetWidth(), h = f:GetHeight(),
+            maxW = math.max(o.minW, UIParent:GetWidth() * ratio - left),
+            maxH = math.max(o.minH, top),
+        }
+        grip:SetScript("OnUpdate", function()
+            if not IsMouseButtonDown("LeftButton") then return stop() end
+            local x, y = cursor()
+            f:SetSize(math.min(sizing.maxW, math.max(o.minW, sizing.w + (x - sizing.x))),
+                math.min(sizing.maxH, math.max(o.minH, sizing.h + (sizing.y - y))))
+        end)
+    end)
+    grip:SetScript("OnMouseUp", stop)
+    grip:SetScript("OnHide", stop)
+    grip:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_CURSOR")
+        GameTooltip:SetText(ns.L.UI_RESIZE)
+        GameTooltip:Show()
+    end)
+    grip:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    return grip
+end
+
+-- A cogwheel left of the close button that opens a window's options. tip: tooltip text; onClick(button).
+function UI.Cog(f, tip, onClick, texture)
+    local cog = CreateFrame("Button", nil, f)
+    cog:SetSize(18, 18)
+    if f.CloseButton then cog:SetPoint("RIGHT", f.CloseButton, "LEFT", -2, 0) else cog:SetPoint("TOPRIGHT", -30, -4) end
+    local function art(layer)
+        local t = cog:CreateTexture(nil, layer, nil, 7)
+        t:SetAllPoints()
+        -- A bundled texture: the client's own gear atlases don't render on every client version.
+        if not texture or t:SetTexture(texture) == false then
+            t:SetTexture("Interface\\Icons\\Trade_Engineering")
+            t:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        end
+        return t
+    end
+    art("OVERLAY")
+    local lit = art("HIGHLIGHT")
+    lit:SetBlendMode("ADD")
+    lit:SetAlpha(0.5)
+    cog:SetScript("OnClick", function(self) onClick(self) end)
+    cog:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_CURSOR")
+        GameTooltip:SetText(tip)
+        GameTooltip:Show()
+    end)
+    cog:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    UI.KeepOnTop(f, cog)
+    return cog
+end
+
 -- UI.Window{ name = "GlobalName", title = "Title", width = 400, height = 300, icon = texture path }
 -- A movable Encore window with a close button and Escape to close. Put things in window.content; window.header is
 -- the strip beside the portrait, under the title.
+-- The big module windows (Encore-DB, Encore-QoL, Encore-Stonks) pass more:
+--   saved = table        keeps size = { w, h } and point = { point, relPoint, x, y } there
+--   minW, minH           resizable down to this size, with the shared grip (UI.ResizeGrip)
+--   bare = true          no well/content pane: the module lays out its own panes
+--   strata               default "DIALOG"
+--   onMoved(), onResized(w, h)
+--   cog = { tip, onClick(button), texture }
+-- window:SavePosition(), window:RestorePosition(defaultX) and window:ResetSize() work on the saved table.
 function UI.Window(o)
     local f = CreateFrame("Frame", o.name, UIParent, "PortraitFrameTemplate")
     f:Hide()
-    f:SetSize(o.width or 400, (o.height or 300) + 16)
-    f:SetPoint("CENTER", 0, o.y or 80)
+    local saved = o.saved
+    if saved then
+        local size = type(saved.size) == "table" and saved.size or {}
+        f:SetSize(math.max(o.minW or 0, tonumber(size[1]) or o.width or 400),
+            math.max(o.minH or 0, tonumber(size[2]) or o.height or 300))
+    else
+        f:SetSize(o.width or 400, (o.height or 300) + 16)
+    end
     if f.SetDontSavePosition then f:SetDontSavePosition(true) end
-    f:SetFrameStrata("DIALOG")
+    f:SetFrameStrata(o.strata or "DIALOG")
     f:SetToplevel(true)
     f:SetClampedToScreen(true)
     f:EnableMouse(true)
     f:SetMovable(true)
     f:RegisterForDrag("LeftButton")
+
+    function f:SavePosition()
+        if not saved or self.docked then return end -- docked: anchored to another window, not a free position
+        local point, _, relPoint, x, y = self:GetPoint(1)
+        if point then saved.point = { point, relPoint, x, y } end
+    end
+    function f:RestorePosition(defaultX)
+        self:ClearAllPoints()
+        local p = saved and saved.point
+        if type(p) == "table" and p[1] then
+            self:SetPoint(p[1], UIParent, p[2] or p[1], p[3] or 0, p[4] or 0)
+        elseif saved then
+            self:SetPoint("CENTER", UIParent, "CENTER", defaultX or 0, 0)
+        else
+            self:SetPoint("CENTER", 0, o.y or 80)
+        end
+    end
+    function f:ResetSize()
+        if saved then saved.size, saved.point = nil, nil end
+        self:SetSize(o.width or 400, o.height or 300)
+        self:RestorePosition()
+    end
+    f:RestorePosition(o.defaultX)
     f:SetScript("OnDragStart", f.StartMoving)
-    f:SetScript("OnDragStop", f.StopMovingOrSizing)
+    f:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        self.docked = nil
+        self:SavePosition()
+        if o.onMoved then o.onMoved() end
+    end)
+
     UI.Skin(f, o.icon)
     f.title:SetText(o.title or "")
     if f.CloseButton then f.CloseButton:SetScript("OnClick", function() f:Hide() end) end
     f.closeButton = f.CloseButton
+    UI.KeepOnTop(f)
+    if o.cog then f.cog = UI.Cog(f, o.cog.tip, o.cog.onClick, o.cog.texture) end
+
+    if o.minW then
+        f:SetResizable(true)
+        if f.SetResizeBounds then f:SetResizeBounds(o.minW, o.minH)
+        elseif f.SetMinResize then f:SetMinResize(o.minW, o.minH) end
+        f.grip = UI.ResizeGrip(f, {
+            minW = o.minW, minH = o.minH, onStart = o.onResizeStart,
+            anchored = function() return f.docked end,
+            onStop = function(w, h)
+                if saved then saved.size = { w, h } end
+                f:SavePosition()
+                if o.onResized then o.onResized(w, h) end
+            end,
+        })
+    end
 
     f.header = CreateFrame("Frame", nil, f)
     f.header:SetPoint("TOPLEFT", UI.TitleInset(66), -28)
     f.header:SetPoint("TOPRIGHT", -14, -28)
     f.header:SetHeight(26)
 
-    -- The content sits in a dark pane, as in Encore-DB
-    f.well = UI.Well(f)
-    f.well:SetPoint("TOPLEFT", f, "TOPLEFT", 8, -56)
-    f.well:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -8, 8)
-    f.content = CreateFrame("Frame", nil, f.well)
-    f.content:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -60)
-    f.content:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -14, 14)
+    if not o.bare then
+        -- The content sits in a dark pane, as in Encore-DB
+        f.well = UI.Well(f)
+        f.well:SetPoint("TOPLEFT", f, "TOPLEFT", 8, -56)
+        f.well:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -8, 8)
+        f.content = CreateFrame("Frame", nil, f.well)
+        f.content:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -60)
+        f.content:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -14, 14)
+    end
 
     if o.name then tinsert(UISpecialFrames, o.name) end
     return f

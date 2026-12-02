@@ -1324,38 +1324,12 @@ local function create()
     if not s.tab or (s.tab ~= "overview" and s.tab ~= "search" and not TAB_NAME[s.tab]) then s.tab = "overview" end
     s.section, s.open, s.w, s.h = nil, nil, nil, nil -- the old window's saved layout
 
-    frame = CreateFrame("Frame", "EncoreQoLFrame", UIParent, "PortraitFrameTemplate")
-    frame:Hide()
-    tinsert(UISpecialFrames, "EncoreQoLFrame")
-    local size = type(s.size) == "table" and s.size or {}
-    frame:SetSize(math.max(MIN_W, tonumber(size[1]) or DEFAULT_W), math.max(MIN_H, tonumber(size[2]) or DEFAULT_H))
-    if frame.SetDontSavePosition then frame:SetDontSavePosition(true) end
-    frame:SetFrameStrata("HIGH")
-    frame:SetToplevel(true)
-    frame:SetClampedToScreen(true)
-    frame:SetMovable(true)
-    frame:SetResizable(true)
-    if frame.SetResizeBounds then
-        frame:SetResizeBounds(MIN_W, MIN_H)
-    elseif frame.SetMinResize then
-        frame:SetMinResize(MIN_W, MIN_H)
-    end
-    frame:EnableMouse(true)
-    frame:RegisterForDrag("LeftButton")
-    local function savePosition()
-        local p, _, rp, x, y = frame:GetPoint(1)
-        saved().point = { p, rp, x, y }
-    end
-    frame:SetScript("OnDragStart", frame.StartMoving)
-    frame:SetScript("OnDragStop", function(self)
-        self:StopMovingOrSizing()
-        savePosition()
-    end)
-    local p = s.point
-    if type(p) == "table" and p[1] then frame:SetPoint(p[1], UIParent, p[2], p[3], p[4]) else frame:SetPoint("CENTER") end
-    if frame.CloseButton then frame.CloseButton:SetScript("OnClick", function() frame:Hide() end) end
-    -- The shared Encore frame with the Encore-QoL icon (EncoreEssentials/UI/Kit.lua); 1100 x 680 carries the mark
-    UI.Skin(frame, Q.ICON)
+    -- The shared Encore window with the Encore-QoL icon (EncoreEssentials/UI/Kit.lua); 1100 x 680 carries the mark.
+    frame = UI.Window({
+        name = "EncoreQoLFrame", title = "Encore-QoL", icon = Q.ICON, strata = "HIGH", bare = true,
+        width = DEFAULT_W, height = DEFAULT_H, minW = MIN_W, minH = MIN_H, saved = s,
+        onResized = function() layoutAll() end,
+    })
     -- The panes start under the title bar; the Encore frame also leaves room for the portrait.
     PANE_TOP = UI.PaneTop()
 
@@ -1379,52 +1353,6 @@ local function create()
     local version = UI.Text(frame, "GameFontHighlightSmall", "v" .. Q.version .. "  ·  /eqol", UI.DIM)
     version:SetPoint("BOTTOMRIGHT", -26, 12)
 
-    -- Resize grip, bottom right. Sized by hand from the cursor, as Encore-DB does: the client's StartSizing() snaps
-    -- some frames straight to their maximum size.
-    local grip = CreateFrame("Button", nil, frame)
-    grip:SetSize(16, 16)
-    grip:SetPoint("BOTTOMRIGHT", -5, 5)
-    grip:SetFrameLevel((frame:GetFrameLevel() or 1) + 40)
-    grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
-    grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
-    grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
-    local sizing
-    local function stopSizing()
-        if not sizing then return end
-        sizing = nil
-        grip:SetScript("OnUpdate", nil)
-        saved().size = { math.floor(frame:GetWidth() + 0.5), math.floor(frame:GetHeight() + 0.5) }
-        savePosition()
-        layoutAll()
-    end
-    local function cursor()
-        local x, y = GetCursorPosition()
-        local sc = frame:GetEffectiveScale()
-        return x / sc, y / sc
-    end
-    grip:SetScript("OnMouseDown", function(_, button)
-        if button ~= "LeftButton" then return end
-        local left, top = frame:GetLeft(), frame:GetTop()
-        if not left or not top then return end
-        frame:ClearAllPoints()
-        frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
-        local ratio = UIParent:GetEffectiveScale() / frame:GetEffectiveScale()
-        local cx, cy = cursor()
-        sizing = {
-            x = cx, y = cy, w = frame:GetWidth(), h = frame:GetHeight(),
-            maxW = math.max(MIN_W, UIParent:GetWidth() * ratio - left),
-            maxH = math.max(MIN_H, top),
-        }
-        grip:SetScript("OnUpdate", function()
-            if not IsMouseButtonDown("LeftButton") then return stopSizing() end
-            local x, y = cursor()
-            frame:SetSize(math.min(sizing.maxW, math.max(MIN_W, sizing.w + (x - sizing.x))),
-                math.min(sizing.maxH, math.max(MIN_H, sizing.h + (sizing.y - y))))
-        end)
-    end)
-    grip:SetScript("OnMouseUp", stopSizing)
-    grip:SetScript("OnHide", stopSizing)
-    W.Tooltip(grip, "Resize", "Drag to make the window bigger or smaller.")
 
     -- Lay out again while resizing, at most once a frame.
     frame:SetScript("OnSizeChanged", function() needsLayout = true end)

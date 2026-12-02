@@ -41,6 +41,7 @@ ns.L = setmetatable({
     BIND_WISHLIST = "Open the wishlist",
     HELP_WISHLIST = "  /encore wishlist - open your wishlist in Encore-DB (Alt-click items there to add them)",
     HELP_SHARE = "  /encore export, /encore import - share your settings for every Encore module as one text",
+    UI_RESIZE = "Drag to resize",
     SHARE_TITLE = "Encore settings",
     SHARE_TITLE_EXPORT = "Export Encore settings",
     SHARE_TITLE_IMPORT = "Import Encore settings",

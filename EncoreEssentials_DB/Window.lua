@@ -2485,10 +2485,6 @@ local HIGHLIGHT_OPTIONS = {
     { 1, "Default" }, { 2, "Highlight Forever changes" }, { 3, "Forever only" },
 }
 
-local function savePosition()
-    local point, _, relPoint, x, y = frame:GetPoint(1)
-    if point then settings().point = { point, relPoint, x, y } end
-end
 
 local function setHighlight(v)
     state.highlight = v
@@ -2502,13 +2498,7 @@ local function setIconSize(v)
     renderLoot(true)
 end
 
-local function resetWindow()
-    local s = settings()
-    s.size, s.point = nil, nil
-    frame:SetSize(DEFAULT_W, DEFAULT_H)
-    frame:ClearAllPoints()
-    frame:SetPoint("CENTER")
-end
+local function resetWindow() frame:ResetSize() end
 
 -- The options menu under the cogwheel. More options go here as Encore-DB grows.
 function openOptions(owner)
@@ -2572,147 +2562,18 @@ function DB:ApplyOption(key)
 end
 
 local function createWindow()
-    frame = CreateFrame("Frame", "EncoreDBFrame", UIParent, "PortraitFrameTemplate")
-    frame:Hide()
-    tinsert(UISpecialFrames, "EncoreDBFrame")
-    local saved = settings()
-    local size = type(saved.size) == "table" and saved.size or {}
-    frame:SetSize(math.max(MIN_W, tonumber(size[1]) or DEFAULT_W), math.max(MIN_H, tonumber(size[2]) or DEFAULT_H))
-    local p = saved.point
-    if type(p) == "table" and p[1] then
-        frame:SetPoint(p[1], UIParent, p[2] or p[1], p[3] or 0, p[4] or 0)
-    else
-        frame:SetPoint("CENTER")
-    end
-    if frame.SetDontSavePosition then frame:SetDontSavePosition(true) end
-    frame:SetFrameStrata("HIGH")
-    frame:SetToplevel(true)
-    frame:SetClampedToScreen(true)
-    frame:SetMovable(true)
-    frame:SetResizable(true)
-    if frame.SetResizeBounds then
-        frame:SetResizeBounds(MIN_W, MIN_H)
-    elseif frame.SetMinResize then
-        frame:SetMinResize(MIN_W, MIN_H)
-    end
-    frame:EnableMouse(true)
-    frame:RegisterForDrag("LeftButton")
-    frame:SetScript("OnDragStart", frame.StartMoving)
-    frame:SetScript("OnDragStop", function(self)
-        self:StopMovingOrSizing()
-        savePosition()
-    end)
-    frame:SetTitle("Encore-DB")
-    if frame.CloseButton then
-        frame.CloseButton:SetScript("OnClick", function() frame:Hide() end)
-    end
-
-    -- Keep our title-bar and corner buttons above the window border. When the window
-    -- is raised the client resets child frame levels, which let the border art
-    -- (NineSlice) draw over them: they still took the mouse but looked invisible.
-    local onTop = {}
-    local function keepOnTop()
-        local level = frame:GetFrameLevel() + 40
-        if frame.NineSlice then level = math.max(level, frame.NineSlice:GetFrameLevel() + 5) end
-        if frame.CloseButton then level = math.max(level, frame.CloseButton:GetFrameLevel()) end
-        for _, b in ipairs(onTop) do b:SetFrameLevel(level) end
-    end
-    frame:HookScript("OnShow", keepOnTop)
-    frame:HookScript("OnMouseDown", keepOnTop) -- a click raises the window
-    hooksecurefunc(frame, "Raise", keepOnTop)
-    hooksecurefunc(frame, "SetFrameLevel", keepOnTop)
-
-    -- Options: a cogwheel left of the close button
-    local cog = CreateFrame("Button", nil, frame)
-    onTop[#onTop + 1] = cog
-    cog:SetSize(18, 18)
-    if frame.CloseButton then
-        cog:SetPoint("RIGHT", frame.CloseButton, "LEFT", -2, 0)
-    else
-        cog:SetPoint("TOPRIGHT", -30, -4)
-    end
-    local function cogTexture(layer)
-        local t = cog:CreateTexture(nil, layer, nil, 7)
-        t:SetAllPoints()
-        -- Bundled texture: the client's own gear atlases/files don't render on every client version
-        if t:SetTexture("Interface\\AddOns\\EncoreEssentials_DB\\Media\\cogwheel") == false then
-            t:SetTexture(ICONS .. "Trade_Engineering") -- file not found: the game's own gear icon
-            t:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-        end
-        return t
-    end
-    cogTexture("OVERLAY")
-    local cogLit = cogTexture("HIGHLIGHT")
-    cogLit:SetBlendMode("ADD")
-    cogLit:SetAlpha(0.5)
-    cog:SetScript("OnClick", function(self) openOptions(self) end)
-    cog:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_CURSOR")
-        GameTooltip:SetText("Encore-DB options")
-        GameTooltip:Show()
-    end)
-    cog:SetScript("OnLeave", function() GameTooltip:Hide() end)
-
-    -- The shared Encore frame with the Encore-DB icon (EncoreEssentials/UI/Kit.lua)
-    _G.EncoreEssentials.UI.Skin(frame, TEX.icon)
-
-    -- Resize grip in the bottom-right corner
-    local grip = CreateFrame("Button", nil, frame)
-    grip:SetSize(16, 16)
-    grip:SetPoint("BOTTOMRIGHT", -5, 5)
-    onTop[#onTop + 1] = grip
-    keepOnTop()
-    grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
-    grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
-    grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
-    -- Sized by hand from the cursor: the client's StartSizing() snaps this frame
-    -- straight to its maximum size on some client versions.
-    local sizing
-    local function stopSizing()
-        if not sizing then return end
-        sizing = nil
-        grip:SetScript("OnUpdate", nil)
-        settings().size = { math.floor(frame:GetWidth() + 0.5), math.floor(frame:GetHeight() + 0.5) }
-        savePosition()
-    end
-    local function cursor()
-        local x, y = GetCursorPosition()
-        local s = frame:GetEffectiveScale()
-        return x / s, y / s
-    end
-    grip:SetScript("OnMouseDown", function(_, button)
-        if button ~= "LeftButton" then return end
-        hidePopup()
-        -- Pin the top-left corner so only the bottom-right edge follows the cursor
-        local left, top = frame:GetLeft(), frame:GetTop()
-        if not left or not top then return end
-        frame:ClearAllPoints()
-        frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
-        local ratio = UIParent:GetEffectiveScale() / frame:GetEffectiveScale()
-        local cx, cy = cursor()
-        sizing = {
-            x = cx, y = cy, w = frame:GetWidth(), h = frame:GetHeight(),
-            maxW = math.max(MIN_W, UIParent:GetWidth() * ratio - left),
-            maxH = math.max(MIN_H, top),
-        }
-        grip:SetScript("OnUpdate", function()
-            if not IsMouseButtonDown("LeftButton") then return stopSizing() end
-            local x, y = cursor()
-            local w = math.min(sizing.maxW, math.max(MIN_W, sizing.w + (x - sizing.x)))
-            local h = math.min(sizing.maxH, math.max(MIN_H, sizing.h + (sizing.y - y)))
-            frame:SetSize(w, h)
-        end)
-    end)
-    grip:SetScript("OnMouseUp", stopSizing)
-    grip:SetScript("OnHide", stopSizing)
-    grip:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_CURSOR")
-        GameTooltip:SetText("Drag to resize")
-        GameTooltip:Show()
-    end)
-    grip:SetScript("OnLeave", function() GameTooltip:Hide() end)
-
+    -- The shared Encore window (EncoreEssentials/UI/Kit.lua): Encore-DB icon, cogwheel, resize grip, Escape to
+    -- close, size and place kept in the Encore-DB settings.
     local UI = _G.EncoreEssentials.UI
+    frame = UI.Window({
+        name = "EncoreDBFrame", title = "Encore-DB", icon = TEX.icon, strata = "HIGH", bare = true,
+        width = DEFAULT_W, height = DEFAULT_H, minW = MIN_W, minH = MIN_H, saved = settings(),
+        onResizeStart = hidePopup,
+        -- Bundled cogwheel texture: the client's own gear atlases/files don't render on every client version
+        cog = { tip = "Encore-DB options", onClick = function(self) openOptions(self) end,
+            texture = "Interface\\AddOns\\EncoreEssentials_DB\\Media\\cogwheel" },
+    })
+
     -- The panes start under the title bar; the Encore frame also leaves room for the portrait.
     PANE_TOP = UI.PaneTop()
 

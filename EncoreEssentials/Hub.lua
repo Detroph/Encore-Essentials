@@ -32,7 +32,8 @@ Encore.MODULE_LIST = {
         buttons = { { L.HUB_OPEN, function() Encore:ToggleDB() end } },
         options = function() return Encore.dbOptionsCategory end,
         status = function()
-            local q, line = Encore.Questie:Status()
+            local q, line
+            if Encore.Questie then q, line = Encore.Questie:Status() end
             if q == "old" or line then return L.STATUS_QUESTIE_PROBLEM, "bad" end
             if Encore.modules.DB then return L.STATUS_DB_READY, "good" end
             return L.STATUS_DB_IDLE, "dim"
