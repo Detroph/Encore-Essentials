@@ -1,5 +1,10 @@
 # Encore Essentials
 
+## 0.2.10
+
+- The Encore window closes when you open a module from it (Open, Deals, History or a click on a module tile). The Encore-Professions guide switch keeps it open.
+- The version in the Encore window and the Encore-QoL window no longer shows a double v ("vv0.2.9").
+
 ## 0.2.9
 
 Full release of everything in the 0.2.9.1 and 0.2.9.2 betas below, plus the changes since, listed here. In short:
