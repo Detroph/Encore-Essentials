@@ -731,21 +731,8 @@ local TABS = {
 local TAB_BY_KEY = {}
 for _, t in ipairs(TABS) do TAB_BY_KEY[t.key] = t end
 
--- One list of dungeons by level (Data\Loot.lua keeps them in level order), then raids once WoW Forever has one.
-local DUNGEON_GROUPS = {
-    { key = "dungeons", text = "Dungeons", test = function(i) return i.kind ~= "raid" end },
-    { key = "raids", text = "Raids", test = function(i) return i.kind == "raid" end },
-}
-
-local function levelText(inst)
-    if inst.kind == "raid" then return (inst.size or "?") .. "-player" end
-    local lv = inst.levels
-    if not (lv and lv[1]) then return "" end
-    return lv[2] and (lv[1] .. "-" .. lv[2]) or tostring(lv[1])
-end
-
 local function firstInstance()
-    for _, g in ipairs(DUNGEON_GROUPS) do
+    for _, g in ipairs(ns.DungeonView.GROUPS) do
         for i, inst in ipairs(Loot.instances or {}) do
             if g.test(inst) then return i end
         end
@@ -805,19 +792,7 @@ local function treeRows()
         group("recent", "Recent searches", recent)
         return rows
     elseif state.tab == "dungeons" then
-        for _, g in ipairs(DUNGEON_GROUPS) do
-            local entries = {}
-            for i, inst in ipairs(Loot.instances or {}) do
-                if g.test(inst) then
-                    entries[#entries + 1] = {
-                        kind = "leaf", text = inst.name, right = levelText(inst), pip = stats[inst].forever,
-                        isNew = inst.new, selected = state.inst == i,
-                        onClick = function() state.inst, state.boss = i, 1; pick() end,
-                    }
-                end
-            end
-            group(g.key, g.text, entries)
-        end
+        for _, g in ipairs(ns.DungeonView.tree(pick)) do group(g.key, g.text, g.entries) end
     elseif state.tab == "professions" then
         for _, g in ipairs(PROF_GROUPS) do
             local entries = {}
@@ -835,20 +810,7 @@ local function treeRows()
             group(g.key, g.text, entries)
         end
     elseif tab and tab.vendorKind then
-        -- Factions by kind (Layout.lua), PvP by battleground faction; the other side's last, marked.
-        local setOn = state.tab == "pvp" and state.pvpSet ~= nil
-        for _, g in ipairs(ns.Layout.vendorGroups(Loot.vendors or {}, tab.vendorKind)) do
-            local entries = {}
-            for _, v in ipairs(g.list) do
-                local vendor = Loot.vendors[v]
-                entries[#entries + 1] = {
-                    kind = "leaf", text = ns.Layout.vendorName(vendor), right = tostring(#(vendor.items or {})), pip = vendorForever(vendor),
-                    selected = not setOn and state.vendor[state.tab] == v,
-                    onClick = function() state.vendor[state.tab] = v; state.pvpSet = nil; pick() end,
-                }
-            end
-            group(tab.vendorKind .. g.key, g.text, entries)
-        end
+        for _, g in ipairs(ns.VendorView.tree(pick, tab)) do group(g.key, g.text, g.entries) end
         if state.tab == "pvp" and ns.CollectionsView then
             group("pvpSets", "PvP sets", ns.CollectionsView.pvpEntries(pick))
         end
@@ -883,136 +845,21 @@ local function treeRows()
     return rows
 end
 
-local function vendorStandings(vendor)
-    local keys, seen = {}, {}
-    for _, e in ipairs(vendor.items or {}) do
-        local s = e[2]
-        if s ~= nil and not seen[s] then
-            seen[s] = true
-            keys[#keys + 1] = s
-        end
-    end
-    table.sort(keys, function(a, b)
-        local ta, tb = type(a), type(b)
-        if ta ~= tb then return ta == "number" end
-        if ta == "number" then return a < b end
-        return (tonumber(a:match("%d+")) or 0) < (tonumber(b:match("%d+")) or 0)
-    end)
-    return keys
-end
-
 -- The picked entry's parts (bosses, skill brackets or standings), shown under it in the browse list, and its
 -- heading (the "head" row), shown over the items.
 function sectionRows()
     local rows = {}
     local tab = TAB_BY_KEY[state.tab]
     if state.tab == "dungeons" then
-        local inst = state.inst and Loot.instances[state.inst]
-        if not inst then return rows end
-        local meta = {}
-        meta[#meta + 1] = inst.kind == "raid" and "Raid" or "Dungeon"
-        if inst.size then meta[#meta + 1] = inst.size .. " players" end
-        if inst.levels and inst.levels[1] then meta[#meta + 1] = "levels " .. levelText(inst) end
-        if inst.new and highlightOn() then meta[#meta + 1] = TEAL_HEX .. "New in WoW Forever|r" end
-        rows[#rows + 1] = { kind = "head", title = inst.name, meta = table.concat(meta, "  ·  ") }
-        -- The instance's quests and quest chains (QuestView.lua), above the bosses.
-        local quests = DB.Quests and DB.Quests:ForInstance(inst)
-        -- Quests come from the QuestieDB addon (QuestieLive.lua): while it is missing or still being read, the row
-        -- says so and its page explains.
-        local live = DB.QuestieLive
-        local waiting = live and live.state ~= "ready" and (quests == nil or quests.count == 0)
-        if (quests and quests.count > 0) or waiting then
-            rows[#rows + 1] = {
-                kind = "sec", text = "Quests",
-                sub = waiting and (({ loading = "Reading QuestieDB...", old = "Update QuestieDB", failed = "QuestieDB could not be read" })[live.state]
-                    or "Needs the QuestieDB addon")
-                    or quests.count .. (quests.count == 1 and " quest" or " quests")
-                    .. (quests.chains > 0 and ("  ·  %d %s"):format(quests.chains, quests.chains == 1 and "chain" or "chains") or ""),
-                npc = false, badge = "Interface\\GossipFrame\\AvailableQuestIcon", selected = state.boss == "quests",
-                onClick = function() state.boss = "quests"; clearSearch(); renderAll() end,
-            }
-        end
-        local bossRows = {}
-        for b, boss in ipairs(inst.bosses or {}) do
-            local bs = stats[inst].bosses[b]
-            local sub = bs.items .. (bs.items == 1 and " item" or " items")
-            if boss.kills then sub = sub .. ("  ·  %d kills seen"):format(boss.kills) end
-            bossRows[b] = (ns.BossAttach and ns.BossAttach[boss.name]) and false or {
-                kind = "sec", text = boss.name, sub = sub, pip = bs.forever, selected = state.boss == b, npc = boss.npc or false, boss = boss, rare = boss.rare, level = boss.level,
-                onClick = function() state.boss = b; clearSearch(); renderAll() end,
-            }
-        end
-        -- Instances with wings (Data\Wings.lua) get a heading per wing; bosses no wing names
-        -- (trash, rare spawns we have not placed) follow under "Other".
-        local wings = ns.Wings and ns.Wings[inst.key]
-        if wings then
-            local wingOf = {}
-            for w, wing in ipairs(wings) do
-                for _, name in ipairs(wing.bosses) do wingOf[name] = w end
-            end
-            local function addGroup(title, pick)
-                local first = true
-                for pass = 1, 2 do -- bosses, then rare spawns
-                    for b, boss in ipairs(inst.bosses or {}) do
-                        if bossRows[b] and pick(boss) and (pass == 2) == (boss.rare == true) then
-                            if first then rows[#rows + 1] = { kind = "heading", text = title }; first = false end
-                            rows[#rows + 1] = bossRows[b]
-                        end
-                    end
-                end
-            end
-            for w, wing in ipairs(wings) do
-                addGroup(wing.name, function(boss) return not boss.trash and wingOf[boss.name] == w end)
-            end
-            addGroup("Other", function(boss) return not boss.trash and not wingOf[boss.name] end)
-            for b, boss in ipairs(inst.bosses or {}) do
-                if boss.trash and bossRows[b] then rows[#rows + 1] = bossRows[b] end
-            end
-        else
-            -- Bosses in kill order, then rare spawns, then trash (as in AtlasLoot)
-            for pass = 1, 3 do
-                for b, r in ipairs(bossRows) do
-                    local boss = inst.bosses[b]
-                    local p = boss.trash and 3 or boss.rare and 2 or 1
-                    if r and p == pass then rows[#rows + 1] = r end
-                end
-            end
-        end
+        ns.DungeonView.sections(rows)
     elseif World.on() then
-        rows[#rows + 1] = { kind = "head", title = World.catText(state.worldQuality), meta = "Dropped by creatures in the open world, by the level needed to use them" }
-        for b, band in ipairs(World.bands) do
-            local n = #World.items(state.worldQuality, b)
-            if n > 0 then
-                rows[#rows + 1] = {
-                    kind = "sec", text = band.text, sub = n .. (n == 1 and " item" or " items"), selected = state.band == b,
-                    onClick = function() state.band = b; clearSearch(); renderAll() end,
-                }
-            end
-        end
+        ns.WorldView.sections(rows)
     elseif state.tab == "pvp" and state.pvpSet and ns.CollectionsView then
         ns.CollectionsView.sections(rows, "pvp")
     elseif state.tab == "professions" then
         ns.ProfessionView.sections(rows)
     elseif tab and tab.vendorKind then
-        local v = state.vendor[state.tab]
-        local vendor = v and Loot.vendors[v]
-        if not vendor then return rows end
-        local side = vendor.side == "A" and "Alliance" or vendor.side == "H" and "Horde" or "Both factions"
-        rows[#rows + 1] = { kind = "head", title = vendor.name,
-            meta = side .. "  ·  " .. (vendor.kind == "pvp" and "PvP rewards" or "Reputation rewards") }
-        rows[#rows + 1] = {
-            kind = "sec", text = "All standings", sub = #(vendor.items or {}) .. " items", pip = vendorForever(vendor),
-            selected = state.standing == nil,
-            onClick = function() state.standing = nil; clearSearch(); renderAll() end,
-        }
-        for _, s in ipairs(vendorStandings(vendor)) do
-            local n = 0
-            for _, e in ipairs(vendor.items) do if e[2] == s then n = n + 1 end end
-            rows[#rows + 1] = {
-                kind = "sec", text = standingText(s), sub = n .. (n == 1 and " item" or " items"), selected = state.standing == s,
-                onClick = function() state.standing = s; clearSearch(); renderAll() end,
-            }
-        end
+        ns.VendorView.sections(rows, tab)
     elseif state.tab == "collections" and ns.CollectionsView then
         ns.CollectionsView.sections(rows)
     elseif state.tab == "wishlist" and ns.WishlistView then
@@ -1100,153 +947,13 @@ local function lootBlocks()
     end
 
     if state.tab == "dungeons" then
-        local inst = state.inst and Loot.instances[state.inst]
-        if inst and state.boss == "quests" and ns.QuestView then return ns.QuestView.blocks(inst) end
-        local boss = inst and inst.bosses and inst.bosses[state.boss]
-        if not boss then
-            blocks[1] = emptyLine(inst and "No bosses recorded for this instance yet." or "Pick an instance on the left.")
-            return blocks, inst and inst.name or ""
-        end
-        local function addList(list)
-            local cells, total = {}, 0
-            for _, e in ipairs(list or {}) do
-                local id, chance = entryOf(e)
-                total = total + 1
-                local info = itemInfo(id)
-                if passesInfo(info) then cells[#cells + 1] = cellFromInfo(id, info, { chance = fmtChance(chance) }) end
-            end
-            if #cells > 0 then blocks[#blocks + 1] = grid(cells) end
-            return #cells, total
-        end
-        blocks[#blocks + 1] = heading(boss.name)
-        if ns.BossNotes and ns.BossNotes[boss.name] then blocks[#blocks + 1] = textLine(ns.BossNotes[boss.name]) end
-        local shown, total = addList(boss.items)
-        if total == 0 then
-            blocks[#blocks + 1] = emptyLine("No loot recorded for this boss in WoW Forever yet.")
-        elseif shown == 0 then
-            blocks[#blocks + 1] = emptyLine(FILTERED)
-        end
-        -- Loot of attached bosses (Data\Wings.lua), each under its own heading
-        for _, other in ipairs(ns.AttachedBosses and ns.AttachedBosses(inst, boss) or {}) do
-            blocks[#blocks + 1] = heading(other.name)
-            local n, t = addList(other.items)
-            if t > 0 and n == 0 then blocks[#blocks + 1] = textLine("|cff9d9d9dNone match the filters.|r") end
-            shown = shown + n
-        end
-        if boss.also and #boss.also > 0 then
-            -- Random drops: closed until the player opens them (or sets them to open in the options).
-            local key = state.inst .. "/" .. state.boss
-            local open = state.randomOpen[key]
-            if open == nil then open = settings().randomOpen == true end
-            blocks[#blocks + 1] = {
-                kind = "toggle", open = open,
-                text = ("Random drops, also seen dropping (%d)"):format(#boss.also),
-                onClick = function()
-                    state.randomOpen[key] = not open
-                    renderLoot(true)
-                end,
-            }
-            if open then
-                local alsoShown = addList(boss.also)
-                if alsoShown == 0 then blocks[#blocks + 1] = textLine("|cff9d9d9dNone match the filters.|r") end
-                shown = shown + alsoShown
-            end
-        end
-        if inst.recipes and #inst.recipes > 0 and not boss.trash then
-            -- Profession recipes every boss of this level range can drop: one list per instance, closed by default.
-            local key = inst.key or tostring(state.inst)
-            local open = state.recipesOpen[key]
-            if open == nil then open = settings().randomOpen == true end
-            blocks[#blocks + 1] = {
-                kind = "toggle", open = open,
-                text = ("Recipes any boss here can drop (%d)"):format(#inst.recipes),
-                onClick = function()
-                    state.recipesOpen[key] = not open
-                    renderLoot(true)
-                end,
-            }
-            if open then
-                local n = addList(inst.recipes)
-                if n == 0 then blocks[#blocks + 1] = textLine("|cff9d9d9dNone match the filters.|r") end
-                shown = shown + n
-            end
-        end
-        -- All grids on a boss page share one layout (same columns, same items per row)
-        local all = {}
-        for _, bl in ipairs(blocks) do
-            if bl.kind == "grid" then
-                for _, c in ipairs(bl.cells) do all[#all + 1] = c end
-                bl.layoutCells = all
-            end
-        end
-        return blocks, ("%s, %s: %d items shown"):format(boss.name, inst.name, shown)
+        return ns.DungeonView.blocks()
     elseif World.on() then
-        local band = World.bands[state.band]
-        local list = band and World.items(state.worldQuality, state.band) or {}
-        if #list == 0 then -- nothing in this level range: show the first one with items
-            for b in ipairs(World.bands) do
-                if #World.items(state.worldQuality, b) > 0 then state.band, band, list = b, World.bands[b], World.items(state.worldQuality, b); break end
-            end
-        end
-        if #list == 0 then return { emptyLine("No world drops recorded in WoW Forever yet.") }, tab.text end
-        local title = World.catText(state.worldQuality)
-        blocks[#blocks + 1] = heading(title .. ", " .. band.text:lower())
-        local cells, total = {}, 0
-        for _, id in ipairs(list) do
-            total = total + 1
-            local info = itemInfo(id)
-            if passesInfo(info) then cells[#cells + 1] = cellFromInfo(id, info) end
-        end
-        if #cells > 0 then
-            blocks[#blocks + 1] = grid(cells)
-        else
-            blocks[#blocks + 1] = emptyLine(total > 0 and FILTERED or "No items.")
-        end
-        return blocks, ("%s, %s: %d items shown"):format(title, band.text:lower(), #cells)
+        return ns.WorldView.blocks(tab)
     elseif state.tab == "professions" then
         return ns.ProfessionView.blocks()
     elseif tab.vendorKind then
-        local v = state.vendor[state.tab]
-        local vendor = v and Loot.vendors[v]
-        if not vendor then return { emptyLine("No vendors players have seen in WoW Forever yet.") }, "" end
-        blocks[#blocks + 1] = heading(vendor.name .. (state.standing ~= nil and (": " .. standingText(state.standing)) or ""))
-        local cells, total = {}, 0
-        for _, e in ipairs(vendor.items or {}) do
-            if state.standing == nil or e[2] == state.standing then
-                total = total + 1
-                local info = itemInfo(e[1])
-                if passesInfo(info) then
-                    cells[#cells + 1] = cellFromInfo(e[1], info, {
-                        cost = e[3] and coin(e[3]), noPrice = true,
-                        standing = (state.standing == nil and e[2] ~= nil) and standingText(e[2]) or nil,
-                        from = e[4],
-                        sortv = { cost = e[3], standing = type(e[2]) == "number" and e[2] or e[2] == "q" and 9 or tonumber(tostring(e[2]):match("%d+") or "") },
-                    })
-                end
-            end
-        end
-        if #cells > 0 and tab.vendorKind == "faction" and ns.VendorGroups then
-            -- Reputation rewards in groups (armour, weapons, recipes ...) the player can close and open again.
-            for _, g in ipairs(ns.VendorGroups(cells)) do
-                local open = state.repOpen[g.key] ~= false
-                blocks[#blocks + 1] = {
-                    kind = "toggle", open = open, text = ("%s (%d)"):format(g.text, #g.cells),
-                    onClick = function()
-                        state.repOpen[g.key] = not open
-                        renderLoot(true)
-                    end,
-                }
-                if open then
-                    blocks[#blocks + 1] = grid(g.cells)
-                    blocks[#blocks].layoutCells = cells -- all groups share one layout
-                end
-            end
-        elseif #cells > 0 then
-            blocks[#blocks + 1] = grid(cells)
-        else
-            blocks[#blocks + 1] = emptyLine(total > 0 and FILTERED or "No items.")
-        end
-        return blocks, ("%s: %d items shown"):format(vendor.name, #cells)
+        return ns.VendorView.blocks(tab)
     end
     return blocks, ""
 end
@@ -2779,7 +2486,8 @@ ns.UI = {
     mapName = mapName, setPin = setPin, highlightOn = highlightOn,
     setColor = setColor, gradient = gradient, addBorder = addBorder, onRowClick = onRowClick,
     colors = { TEAL = TEAL, TEAL_SOFT = TEAL_SOFT, COPPER = COPPER, GOLD = GOLD, INK = INK, DIM = DIM, TEAL_HEX = TEAL_HEX },
-    world = World, storedForever = storedForever,
+    world = World, storedForever = storedForever, loot = Loot, stats = stats, entryOf = entryOf, fmtChance = fmtChance,
+    filtered = FILTERED, standingText = standingText, vendorForever = vendorForever,
     goTo = function(w) goTo(w) end, linkItem = function(id) linkItem(id) end, qualityColor = qualityColor,
     tabText = function(key) return TAB_BY_KEY[key] and TAB_BY_KEY[key].text end,
     renderLoot = function(keepScroll) renderLoot(keepScroll) end,
