@@ -12,6 +12,12 @@
 - Encore-DB Wishlist: a "Tell me when" list under your wished items turns each alert on or off on its own: it drops near me, it comes up for a roll, someone links it in chat, it is on the auction house.
 - The setup window is redesigned in three steps: Look (Soft, Encore or Blizzlike, and the battleground widgets' look), Modules (a switch per module, with what it needs and whether that is found) and Ready (your choices, what's new and where to find things).
 - Encore-DB Collections: the Zul'Gurub, Ruins of Ahn'Qiraj and Temple of Ahn'Qiraj sets and 10 of the 15 Other sets show again. The check that hides Burning Crusade PvP sets read the item level as a required level and hid every set above item level 60; it now only applies to PvP sets.
+- Encore-QoL one-button fishing: the right-click cast is let go when combat starts and when it ends, so right-click is never left casting Fishing after a fight.
+- Import settings checks the text first: only settings Encore knows are taken, numbers are kept in range, and pressing Check lists what the import would switch on before Apply changes anything.
+- Encore-DB and Encore-Professions read QuestieDB through one shared reader in the core. When QuestieDB is missing or too old, the Encore window and the Encore-QoL self-test say which part is missing.
+- Encore-Stonks: when the hook into Auctionator's scan fails, the Encore window and the self-test say so instead of recording nothing in silence.
+- Encore-Stonks guild sharing no longer runs work every frame while idle, asks again after a busy spell drops messages, and only checks for scans while sharing is on. The minimap button no longer checks its position every frame.
+- Smaller download: the Encore mark texture is 256 px instead of 512 px.
 
 ## 0.2.9.2-beta
 
