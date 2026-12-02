@@ -1,7 +1,9 @@
 -- Encore Essentials: settings sharing. /encore export shows one text with the settings of every Encore module
 -- (core, Encore-DB window options, Encore-QoL and Encore-PvP features, Encore-Stonks options); /encore import takes
 -- such a text and applies it after a /reload. Window positions, learned data, price history and wishlists are not
--- included. The text is read by a small parser, never run as code, so a text from someone else is safe to paste.
+-- included. The text is read by a small parser, never run as code. Before anything is saved it is checked against
+-- the settings Encore knows (unknown keys dropped, numbers kept finite and in range, choices kept to their list), and
+-- the window lists what the text would switch on, so the player sees that before pressing Apply again.
 local _, ns = ...
 local Encore = ns.Encore
 local L = ns.L
@@ -116,7 +118,7 @@ end
 
 -- Places, sizes and learned data stay with each player.
 local SKIP_CORE = { dbWindow = true }
-local SKIP_DBWINDOW = { displays = true, displaysBuild = true, size = true, point = true, inst = true, boss = true, tab = true }
+local SKIP_DBWINDOW = { displays = true, displaysBuild = true, size = true, point = true, inst = true, boss = true, tab = true, recent = true }
 
 local function collect()
     local s = {}
@@ -150,6 +152,185 @@ function Encore:ReadSettingsText(text)
     return t.settings
 end
 
+---------------------------------------------------------------------------
+-- Checking a text before it is applied. A key is accepted when Encore knows it: it is in the lists below, it is a
+-- declared option of an Encore-QoL / Encore-PvP feature, or this player's own saved settings already hold it with
+-- the same type. Numbers must be finite (no inf or nan) and are clamped where a range is known.
+---------------------------------------------------------------------------
+local MAX_STRING = 500
+local B, N, S, T = "boolean", "number", "string", "table"
+
+local function finite(n) return type(n) == "number" and n == n and n > -math.huge and n < math.huge end
+
+local function enumOf(list)
+    local set = {}
+    for _, v in ipairs(list) do set[type(v) == "table" and v[1] or v] = true end
+    return set
+end
+
+-- rule: a type name, or { type, min =, max =, enum = set, each = rule, fields = { key = rule } }
+local function rulesOf(r) if type(r) == "string" then return { r } end return r end
+
+local clean
+-- Any value this player already has, checked by its own type (tables one level at a time, up to depth 6).
+local function cleanLike(v, have, depth)
+    if depth > 6 or type(v) ~= type(have) then return nil end
+    if type(v) == "number" then return finite(v) and v or nil end
+    if type(v) == "string" then return #v <= MAX_STRING and v or nil end
+    if type(v) == "boolean" then return v end
+    if type(v) == "table" then
+        local out = {}
+        for k, x in pairs(v) do
+            if have[k] ~= nil then out[k] = cleanLike(x, have[k], depth + 1)
+            elseif type(k) == "number" and type(x) ~= "table" and (type(x) ~= "number" or finite(x)) and (type(x) ~= "string" or #x <= MAX_STRING) then
+                out[k] = x -- list entries (item IDs, names) of a list the player already keeps
+            end
+        end
+        return out
+    end
+end
+
+clean = function(v, rule, have, depth)
+    rule = rulesOf(rule)
+    if type(v) ~= rule[1] then return nil end
+    if rule[1] == N then
+        if not finite(v) then return nil end
+        if rule.enum then return rule.enum[v] and v or nil end
+        if rule.min and v < rule.min then v = rule.min end
+        if rule.max and v > rule.max then v = rule.max end
+        return v
+    elseif rule[1] == S then
+        if #v > MAX_STRING then return nil end
+        if rule.enum and not rule.enum[v] then return nil end
+        return v
+    elseif rule[1] == T then
+        if depth > 8 then return nil end
+        local out = {}
+        for k, x in pairs(v) do
+            local sub = rule.fields and rule.fields[k] or rule.each
+            local mine = type(have) == "table" and have[k] or nil
+            if sub then out[k] = clean(x, sub, mine, depth + 1)
+            elseif mine ~= nil then out[k] = cleanLike(x, mine, depth + 1) end
+        end
+        return out
+    end
+    return v
+end
+
+local function cleanSection(src, fields, have)
+    if type(src) ~= "table" then return nil end
+    return clean(src, { T, fields = fields }, have, 0)
+end
+
+local UNIT = { N, min = 0, max = 1 }
+local COLOR = { T, fields = { UNIT, UNIT, UNIT, UNIT } }
+
+local function coreFields()
+    local looks = Encore.UI and Encore.UI.LOOKS or { "encore", "modern" }
+    local widgets = { "look" }
+    for _, k in ipairs(looks) do widgets[#widgets + 1] = k end
+    return {
+        showLoginMessage = B,
+        look = { S, enum = enumOf(looks) },
+        widgetLook = { S, enum = enumOf(widgets) },
+        wishAlerts = B,
+        wishAlertOff = { T, each = B },
+        minimap = { T, fields = { hide = B, detached = B, locked = B, square = B, size = { N, min = 24, max = 72 } } },
+    }
+end
+
+local DB_FIELDS = {
+    highlight = { N, enum = { [1] = true, [2] = true, [3] = true } },
+    iconSize = { S, enum = enumOf({ "small", "normal", "large" }) },
+    randomOpen = { T, each = B },
+    ahPrices = B, tooltipSources = B, splitBRS = B,
+}
+
+local STONKS_FIELDS = {
+    keepDays = { N, enum = { [7] = true, [14] = true, [30] = true } },
+    useAuctionator = B, dockAH = B, dealsTab = B, tooltip = B,
+    sync = { T, fields = { mode = { S, enum = enumOf({ "share", "receive", "off" }) }, v = { N, min = 0, max = 100 }, muted = { T, each = B } } },
+    deals = { T, fields = {
+        mode = { S, enum = enumOf({ "vendor", "market" }) }, pct = { N, min = 0, max = 100 },
+        avg = { N, enum = { [3] = true, [7] = true, [14] = true } }, minDays = B, greys = B, gear = B,
+        minProfit = { N, min = 0, max = 1e9 },
+    } },
+}
+-- Window places and open tabs stay with each player.
+local SKIP_STONKS = { window = true, tab = true }
+
+-- Rules for one Encore-QoL / Encore-PvP feature: "on" plus each declared option, with its range or choices.
+local function featureFields(f)
+    local fields = { on = B }
+    for _, o in ipairs(f.options or {}) do
+        if o.key then
+            if o.kind == "check" then fields[o.key] = B
+            elseif o.kind == "slider" then fields[o.key] = { N, min = tonumber(o.min), max = tonumber(o.max) }
+            elseif o.kind == "choice" and type(o.choices) == "table" then
+                local set = enumOf(o.choices)
+                local kind = type(o.choices[1]) == "table" and type(o.choices[1][1]) or type(o.choices[1])
+                fields[o.key] = { kind == N and N or S, enum = set }
+            elseif o.kind == "color" then fields[o.key] = COLOR
+            elseif o.kind == "edit" then fields[o.key] = S end
+        end
+    end
+    for k, v in pairs(f.defaults or {}) do
+        if fields[k] == nil and type(v) ~= "table" then fields[k] = type(v) end
+    end
+    -- Per-battleground copies (Encore-PvP) use the same rules.
+    local per = {}
+    for k, r in pairs(fields) do if k ~= "on" then per[k] = r end end
+    fields.bg = { T, each = { T, fields = per } }
+    return fields
+end
+
+-- The QoL/PvP/Professions feature tables in the text, checked. Features of modules that aren't loaded keep the
+-- player's own settings (they can't be checked, so they aren't imported).
+local function cleanFeatures(src, root, profTab)
+    local Q = _G.EncoreQoL
+    if type(src) ~= "table" or not (Q and Q.features) or type(root) ~= "table" then return nil end
+    local out = {}
+    for id, f in pairs(Q.features) do
+        if (f.tab == "professions") == profTab then
+            local t = src[id]
+            local mine = type(root.features) == "table" and root.features[id] or nil
+            out[id] = type(t) == "table" and cleanSection(t, featureFields(f), mine) or {}
+        end
+    end
+    return out
+end
+
+-- Returns the checked settings ready to save, and the list of things it would switch on.
+function Encore:CheckSettings(s)
+    local core = EncoreEssentialsDB and EncoreEssentialsDB.settings or {}
+    local out = {}
+    out.core = cleanSection(s.core, coreFields(), core)
+    if out.core then out.core.dbWindow = nil end
+    out.dbWindow = cleanSection(s.dbWindow, DB_FIELDS, core.dbWindow)
+    local stonks = type(s.stonks) == "table" and copy(s.stonks, SKIP_STONKS) or nil
+    out.stonks = type(EncoreStonksDB) == "table" and cleanSection(stonks, STONKS_FIELDS, EncoreStonksDB.settings) or nil
+    out.qol = cleanFeatures(s.qol, EncoreQoLDB, false)
+    out.prof = cleanFeatures(s.prof, EncoreQoLProfDB, true)
+
+    local turnsOn = {}
+    local Q = _G.EncoreQoL
+    for _, part in ipairs({ { out.qol, EncoreQoLDB }, { out.prof, EncoreQoLProfDB } }) do
+        local new, root = part[1], part[2]
+        for id, t in pairs(new or {}) do
+            local before = type(root) == "table" and type(root.features) == "table" and root.features[id]
+            if t.on == true and not (type(before) == "table" and before.on == true) then
+                turnsOn[#turnsOn + 1] = Q.features[id].name or id
+            end
+        end
+    end
+    table.sort(turnsOn)
+    local nowSync = type(EncoreStonksDB) == "table" and type(EncoreStonksDB.settings) == "table" and type(EncoreStonksDB.settings.sync) == "table" and EncoreStonksDB.settings.sync.mode
+    if out.stonks and out.stonks.sync and out.stonks.sync.mode == "share" and nowSync ~= "share" then
+        turnsOn[#turnsOn + 1] = L.SHARE_ON_SYNC
+    end
+    return out, turnsOn
+end
+
 local function merge(target, source)
     for k, v in pairs(source) do
         if type(v) == "table" then
@@ -161,20 +342,31 @@ local function merge(target, source)
     end
 end
 
-function Encore:ImportSettings(text)
+-- What the text would switch on, or nil and why not.
+function Encore:PreviewSettings(text)
     local s, err = self:ReadSettingsText(text)
-    if not s then return false, err end
-    if type(s.core) == "table" then
-        s.core.dbWindow = nil
-        merge(EncoreEssentialsDB.settings, s.core) -- keeps your own minimap button position
-    end
-    if type(s.dbWindow) == "table" then
+    if not s then return nil, err end
+    local _, turnsOn = self:CheckSettings(s)
+    return turnsOn
+end
+
+function Encore:ImportSettings(text)
+    local raw, err = self:ReadSettingsText(text)
+    if not raw then return false, err end
+    local s = self:CheckSettings(raw)
+    if s.core then merge(EncoreEssentialsDB.settings, s.core) end -- keeps your own minimap button position
+    if s.dbWindow then
         if type(EncoreEssentialsDB.settings.dbWindow) ~= "table" then EncoreEssentialsDB.settings.dbWindow = {} end
         merge(EncoreEssentialsDB.settings.dbWindow, s.dbWindow)
     end
-    if type(s.qol) == "table" and type(EncoreQoLDB) == "table" then EncoreQoLDB.features = copy(s.qol) end
-    if type(s.prof) == "table" and type(EncoreQoLProfDB) == "table" then EncoreQoLProfDB.features = copy(s.prof) end
-    if type(s.stonks) == "table" and type(EncoreStonksDB) == "table" then
+    for _, part in ipairs({ { s.qol, EncoreQoLDB }, { s.prof, EncoreQoLProfDB } }) do
+        local new, root = part[1], part[2]
+        if new and type(root) == "table" then
+            if type(root.features) ~= "table" then root.features = {} end
+            for id, t in pairs(new) do root.features[id] = t end
+        end
+    end
+    if s.stonks then
         if type(EncoreStonksDB.settings) ~= "table" then EncoreStonksDB.settings = {} end
         merge(EncoreStonksDB.settings, s.stonks)
     end
@@ -201,7 +393,22 @@ local function window()
     win.scroll:SetPoint("TOPLEFT", 6, -6)
     win.scroll:SetPoint("BOTTOMRIGHT", -26, 6)
     win.apply = UI.Button(win.content, L.SHARE_APPLY, function()
-        local ok, err = Encore:ImportSettings(win.scroll.box:GetText())
+        local text = win.scroll.box:GetText()
+        -- First press: show what the text switches on. Second press with the same text: apply it.
+        if win.checked ~= text then
+            local turnsOn, why = Encore:PreviewSettings(text)
+            if not turnsOn then
+                win.info:SetText(why)
+                UI.Color(win.info, UI.RED)
+                return
+            end
+            win.checked = text
+            win.info:SetText(#turnsOn > 0 and L.SHARE_TURNS_ON:format(table.concat(turnsOn, ", ")) or L.SHARE_TURNS_ON_NONE)
+            UI.Color(win.info, #turnsOn > 0 and UI.GOLD or UI.INK)
+            win.apply:SetText(L.SHARE_APPLY_NOW)
+            return
+        end
+        local ok, err = Encore:ImportSettings(text)
         if ok then
             win.info:SetText(L.SHARE_DONE)
             UI.Color(win.info, UI.GREEN)
@@ -237,6 +444,8 @@ function Encore:ShowImport()
     w.info:SetText(L.SHARE_IMPORT_INFO)
     Encore.UI.Color(w.info, Encore.UI.INK)
     w.scroll:SetText("")
+    w.checked = nil
+    w.apply:SetText(L.SHARE_APPLY)
     w.apply:Show()
     w.reload:Hide()
     w:Show()
