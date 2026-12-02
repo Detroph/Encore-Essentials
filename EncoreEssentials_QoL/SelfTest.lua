@@ -22,8 +22,8 @@ function T.IsTestBuild()
 end
 
 ---------------------------------------------------------------------------
--- Catching errors. The game's error handler is wrapped (and BugGrabber listened to, when it holds the handler),
--- so errors are seen even when the game is set to hide Lua errors.
+-- Catching errors. In test builds the game's error handler is wrapped from load (and BugGrabber listened to, when
+-- it holds the handler), so errors are seen even when the game is set to hide Lua errors.
 ---------------------------------------------------------------------------
 local function isOurs(text) return type(text) == "string" and text:find("EncoreEssentials", 1, true) ~= nil end
 
@@ -65,7 +65,8 @@ local function wrapHandler()
     wrapped[handler] = true
     seterrorhandler(handler)
 end
-wrapHandler()
+-- Released versions leave the game's error handler alone until /eqol selftest runs (T.Run wraps it then).
+if T.IsTestBuild() then wrapHandler() end
 
 local bugGrabberHooked = false
 local function hookBugGrabber()
@@ -199,12 +200,34 @@ local function checkErrors()
     return problems, "No Lua errors or blocked actions from Encore addons"
 end
 
+-- Encore reads two other addons' insides: Auctionator (Stonks recording and tooltip times) and QuestieDB
+-- (quests, boss levels, trainers). When an update of theirs moves something, say so here instead of failing quietly.
+local function checkOtherAddons()
+    local problems, seen = {}, {}
+    local Encore = _G.EncoreEssentials
+    local stonks = Encore and Encore.modules and Encore.modules.Stonks
+    if stonks and stonks.HookProblem then
+        local p = stonks:HookProblem()
+        if p then problems[#problems + 1] = "Encore-Stonks: " .. p .. "." end
+        if stonks:HasAuctionator() then seen[#seen + 1] = "Auctionator" end
+    end
+    local Qd = Encore and Encore.Questie
+    if Qd and C_AddOns.IsAddOnLoaded("QuestieDB") then
+        local state, line = Qd:Status()
+        if state == "old" then problems[#problems + 1] = "QuestieDB is too old for Encore: " .. tostring(line)
+        elseif line then problems[#problems + 1] = "QuestieDB data Encore couldn't read: " .. line .. "." end
+        seen[#seen + 1] = "QuestieDB"
+    end
+    return problems, #seen > 0 and ("Read from other addons: " .. table.concat(seen, ", ")) or nil
+end
+
 local CHECKS = {
     { "Errors", checkErrors },
     { "Addons", checkAddons },
     { "Features", checkFeatures },
     { "Window", checkWindow },
     { "Saved data", checkSaved },
+    { "Other addons", checkOtherAddons },
 }
 
 function T.Run()

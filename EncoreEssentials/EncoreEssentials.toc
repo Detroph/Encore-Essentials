@@ -17,6 +17,7 @@ Setup.lua
 Services.lua
 Wishlist.lua
 Share.lua
+Questie.lua
 GroupQuests.lua
 Hub.lua
 Minimap.lua

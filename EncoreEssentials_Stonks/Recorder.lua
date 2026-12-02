@@ -216,6 +216,21 @@ end
 function Stonks:IsRecording() return hooked end
 function Stonks:HasAuctionator() return C_AddOns.IsAddOnLoaded("Auctionator") end
 
+-- Auctionator's price saving and tooltip are not a public API, so a new Auctionator can move them. Once both tries
+-- at login are done, this says which hook is missing (nil when all is well or Auctionator isn't loaded); the
+-- Encore window and the Encore-QoL self-test show it.
+local hookGaveUp = false
+function Stonks:HookProblem()
+    if not hookGaveUp or not self:HasAuctionator() then return nil end
+    local missing = {}
+    if not hooked then missing[#missing + 1] = "Auctionator.Database.SetPrice (prices are not recorded)" end
+    if self.HookAuctionatorTooltip and not self.HookAuctionatorTooltip() then
+        missing[#missing + 1] = "Auctionator.Tooltip (no price times on tooltips)"
+    end
+    if #missing == 0 then return nil end
+    return "Auctionator hook missing: " .. table.concat(missing, "; ")
+end
+
 ---------------------------------------------------------------------------
 -- Folding: samples older than the kept number of days go into the item's running totals, a few hundred items
 -- per frame after login.
@@ -372,6 +387,7 @@ events:SetScript("OnEvent", function(self, event, arg1)
             -- Auctionator missing, disabled or changed: try once more after its own late setup.
             C_Timer.After(2, hookAuctionator)
         end
+        C_Timer.After(3, function() hookGaveUp = true end)
         Stonks:MigrateSavedData()
         C_Timer.After(10, function() Stonks:Prune() end)
     elseif event == "PLAYER_LOGOUT" then
