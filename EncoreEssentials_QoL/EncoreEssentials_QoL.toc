@@ -11,8 +11,6 @@
 
 Core.lua
 SelfTest.lua
-Detect.lua
-UI\Widgets.lua
 Features\QoL.lua
 Features\Rolls.lua
 Features\ActionBars.lua
@@ -22,4 +20,3 @@ Features\Combat.lua
 Features\Errands.lua
 Professions\Fishing.lua
 Professions\Trainer.lua
-UI\Window.lua

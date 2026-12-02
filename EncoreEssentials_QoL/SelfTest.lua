@@ -172,7 +172,9 @@ local function checkSaved()
     local problems = {}
     local db = Q.db
     if type(db) ~= "table" then return { "EncoreQoLDB is missing." }, nil end
-    for _, root in ipairs({ { "EncoreQoLDB", db }, { "EncoreQoLProfDB", Q.profDB } }) do
+    local roots = { { "EncoreQoLDB", db }, { "EncoreQoLProfDB", Q.profDB } }
+    if C_AddOns.IsAddOnLoaded("EncoreEssentials_PvP") then roots[#roots + 1] = { "EncorePvPDB", Q.pvpDB } end
+    for _, root in ipairs(roots) do
         local t = root[2]
         if type(t) ~= "table" or type(t.features) ~= "table" then
             problems[#problems + 1] = root[1] .. ".features is missing."

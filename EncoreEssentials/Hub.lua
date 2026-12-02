@@ -11,7 +11,7 @@ local MEDIA = "Interface\\AddOns\\EncoreEssentials\\Media\\"
 local COG = "Interface\\Buttons\\UI-OptionsButton"
 
 local function stonks() return Encore.modules.Stonks end
-local function qol() return Encore.modules.QoL or _G.EncoreQoL end
+local function qol() return Encore.modules.QoL end
 
 local function loadPvP() return Encore:LoadModule("PvP", "EncoreEssentials_PvP", L.PVP_MISSING) end
 local function loadProfessions()
@@ -94,7 +94,6 @@ Encore.MODULE_LIST = {
         short = L.SETUP_PVP_SHORT,
         slash = "/epvp",
         missing = L.PVP_MISSING,
-        needs = "EncoreEssentials_QoL",
         buttons = {
             { L.HUB_OPEN, function()
                 local p = loadPvP()
@@ -107,7 +106,7 @@ Encore.MODULE_LIST = {
         },
         status = function()
             local p = Encore.modules.PvP
-            local q = Encore.modules.QoL
+            local q = _G.EncoreQoL -- the feature engine (in the core), loaded with or without Encore-QoL
             if not (p and q and q.features) then return nil end
             local h = q.features.bgHistory
             local list = type(EncorePvPDB) == "table" and EncorePvPDB.history
@@ -313,7 +312,7 @@ local function refreshCard(c)
     local installed = isInstalled(module)
     local waiting = installed and pending[module.folder]
     local on = installed and isOn(module) and not waiting
-        and not (module.needs and not Encore:IsModuleEnabled(module.needs)) -- PvP can't load while QoL is off
+        and not (module.needs and not Encore:IsModuleEnabled(module.needs)) -- a module can't load while one it needs is off
     local off = installed and not on
 
     c.icon:SetDesaturated(not on)

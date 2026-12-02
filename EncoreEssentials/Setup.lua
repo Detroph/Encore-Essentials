@@ -1,6 +1,6 @@
 -- Encore Essentials: the setup window, in three steps down a rail on the left.
 --   Look     pick Soft or Encore (a small drawing of a window in each), and the battleground widgets' look
---   Modules  a switch for each module, with what it needs (Auctionator, Encore-QoL, ...) and whether that is found
+--   Modules  a switch for each module, with what it needs (Auctionator, QuestieDB, ...) and whether that is found
 --   Ready    the choices, what's new and where to find things
 -- Nothing changes until the button at the bottom of the last step: "Done" when everything is as it was, "Reload UI"
 -- when something changed (the game only loads or unloads addons on a reload, and a new look shows after one).
@@ -25,7 +25,7 @@ local MODULES = {
     { folder = "EncoreEssentials_QoL", name = "Encore-QoL", icon = MEDIA .. "encore-qol-icon",
       short = L.SETUP_QOL_SHORT, text = L.SETUP_QOL_TEXT, slash = "/eqol", slashText = L.SETUP_SLASH_QOL },
     { folder = "EncoreEssentials_PvP", name = "Encore-PvP", icon = MEDIA .. "encore-pvp-icon",
-      short = L.SETUP_PVP_SHORT, text = L.SETUP_PVP_TEXT, needs = "EncoreEssentials_QoL", slash = "/epvp",
+      short = L.SETUP_PVP_SHORT, text = L.SETUP_PVP_TEXT, slash = "/epvp",
       slashText = L.SETUP_SLASH_PVP },
     { folder = "EncoreEssentials_Professions", name = "Encore-Professions", icon = MEDIA .. "encore-professions-icon",
       short = L.SETUP_PROF_SHORT, text = L.SETUP_PROF_TEXT, uses = "GatherLite", slash = "/eprof",

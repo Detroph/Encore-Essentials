@@ -209,7 +209,7 @@ end
 
 -- Opens or closes the Encore-QoL window. It loads with the game, since its features run from login.
 function Encore:ToggleQoL()
-    local qol = self.modules.QoL or _G.EncoreQoL
+    local qol = self.modules.QoL
     if not qol then
         self:Print(L.QOL_MISSING)
         return

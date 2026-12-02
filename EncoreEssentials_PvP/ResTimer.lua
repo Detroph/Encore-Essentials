@@ -5,7 +5,7 @@
 -- as the wave comes) with the graveyard's name, or with a list of all your side's graveyards under it. In the last
 -- 3 seconds it turns red and a "Die now" box shows underneath. Drawn with the shared Encore UI kit, so it follows
 -- the Look setting. Idea from HighGround (MIT); no HighGround code is used.
-local Q = _G.EncoreQoL -- Encore-PvP plugs its features into Encore-QoL (same window, same saved settings)
+local Q = _G.EncoreQoL -- the shared feature engine in EncoreEssentials/Features (window, switches, saved settings)
 local W = Q.W
 local UI = _G.EncoreEssentials.UI
 local BG = Q.BG
@@ -790,8 +790,8 @@ local BUILD = {
 }
 
 local function savedPos()
-    local t = Q.db.frames.resTimer
-    if type(t) ~= "table" then t = {}; Q.db.frames.resTimer = t end
+    local t = Q.pvpDB.frames.resTimer
+    if type(t) ~= "table" then t = {}; Q.pvpDB.frames.resTimer = t end
     return t
 end
 
