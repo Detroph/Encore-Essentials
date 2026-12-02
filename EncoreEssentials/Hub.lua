@@ -198,33 +198,44 @@ end
 
 local function createCard(module, index)
     local UI = Encore.UI
-    local c = CreateFrame("Frame", nil, frame)
+    -- the whole tile is a button: a click opens the module like its first button (Det 2026-12-02); the cog and the
+    -- module's own buttons on it still do their own thing
+    local c = CreateFrame("Button", nil, frame)
     c:SetSize(TILE_W, TILE_H)
     c:SetPoint("TOPLEFT", SIDE + (index - 1) * (TILE_W + GAP), -topY())
     UI.Card(c)
+    c:RegisterForClicks("LeftButtonUp")
+    c:SetScript("OnClick", function()
+        local first = module.buttons and module.buttons[1]
+        if c.on and first then
+            PlaySound(SOUNDKIT and SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or 856)
+            first[2]()
+            if frame:IsShown() then Encore:RefreshHub() end
+        end
+    end)
+    local hover = c:CreateTexture(nil, "BACKGROUND", nil, 7)
+    hover:SetPoint("TOPLEFT", 1, -1); hover:SetPoint("BOTTOMRIGHT", -1, 1)
+    hover:SetColorTexture(UI.GOLD[1], UI.GOLD[2], UI.GOLD[3], 0.06)
+    hover:Hide()
 
-    -- the icon at full size; a click opens the module like its first button, hover tells what it does
-    c.iconButton = CreateFrame("Button", nil, c)
+    -- the icon at full size; it glows with the tile while the mouse is over it
+    c.iconButton = CreateFrame("Frame", nil, c)
     c.iconButton:SetSize(ICON, ICON)
     c.iconButton:SetPoint("TOP", 0, -12)
     c.icon = c.iconButton:CreateTexture(nil, "ARTWORK")
     c.icon:SetAllPoints()
     c.icon:SetTexture(module.icon)
-    local glow = c.iconButton:CreateTexture(nil, "HIGHLIGHT")
+    local glow = c.iconButton:CreateTexture(nil, "OVERLAY")
     glow:SetAllPoints()
     glow:SetTexture(module.icon)
     glow:SetBlendMode("ADD")
     glow:SetAlpha(0.25)
-    c.iconButton:SetScript("OnClick", function()
-        local first = module.buttons and module.buttons[1]
-        if c.on and first then
-            first[2]()
-            if frame:IsShown() then Encore:RefreshHub() end
-        end
-    end)
-    UI.Tooltip(c.iconButton, module.name, function()
+    glow:Hide()
+    UI.Tooltip(c, module.name, function()
         return (module.short or module.desc or "") .. "\n\n" .. L.HUB_TYPE:format(module.slash or "")
     end)
+    c:HookScript("OnEnter", function() if c.on then hover:Show(); glow:Show() end end)
+    c:HookScript("OnLeave", function() hover:Hide(); glow:Hide() end)
 
     c.name = UI.Text(c, "GameFontNormalLarge", module.name)
     c.name:SetPoint("TOP", 0, -(12 + ICON + 8))
