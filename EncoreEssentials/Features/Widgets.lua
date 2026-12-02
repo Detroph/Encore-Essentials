@@ -1,7 +1,6 @@
--- Encore-QoL: small controls in the Encore look (copper, gold, dark panels), built from plain frames so they
+-- Encore feature engine: small controls in the Encore look (copper, gold, dark panels), built from plain frames so they
 -- work on every client without depending on Blizzard option templates.
-local _, ns = ...
-local Q = ns.QoL
+local Q = _G.EncoreQoL
 local W = {}
 Q.W = W
 

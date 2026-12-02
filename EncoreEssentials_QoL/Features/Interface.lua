@@ -4,23 +4,7 @@ local _, ns = ...
 local Q = ns.QoL
 local W = Q.W
 
--- Hides a frame and keeps it hidden when the game shows it again, until restored.
-local hidden = {}
-local function keepHidden(frame)
-    if not frame or hidden[frame] then return end
-    hidden[frame] = true
-    frame:Hide()
-    if not frame.encoreQoLHook then
-        frame.encoreQoLHook = true
-        hooksecurefunc(frame, "Show", function(self) if hidden[self] then self:Hide() end end)
-    end
-end
-local function unhide(frame, show)
-    if not frame or not hidden[frame] then return end
-    hidden[frame] = nil
-    if show ~= false then frame:Show() end
-end
-Q.KeepHidden, Q.Unhide = keepHidden, unhide
+local keepHidden, unhide = Q.KeepHidden, Q.Unhide -- in the feature engine, shared with Encore-PvP
 
 ---------------------------------------------------------------------------
 -- Minimap

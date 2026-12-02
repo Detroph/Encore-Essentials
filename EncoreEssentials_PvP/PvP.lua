@@ -1,6 +1,7 @@
 -- Encore-PvP: the module itself. Its features (timers, frames, enemy bars, resurrection timer, helpers) register
--- into Encore-QoL and show on the PvP page of the Encore-QoL window, with their settings kept in EncoreQoLDB as
--- before. This file adds the module's hub tile, /epvp, and Battleground history (saved in EncorePvPDB).
+-- with the shared feature engine (EncoreEssentials/Features) and show on the PvP page of its window, which is the
+-- Encore-QoL window when that is on, and Encore-PvP's own otherwise. Settings and frame positions are kept in
+-- EncorePvPDB. This file adds the module's hub tile, /epvp, and Battleground history.
 local addonName = ...
 local Q = _G.EncoreQoL
 local Encore = _G.EncoreEssentials
@@ -287,6 +288,8 @@ SlashCmdList.ENCOREPVP = function(input)
         P:ShowHistory()
     elseif cmd == "history clear" then
         StaticPopup_Show("ENCORE_PVP_CLEAR_HISTORY")
+    elseif cmd == "preview" and Q.TogglePreview then
+        Q:TogglePreview()
     elseif cmd == "bgpoi" and Q.BG and Q.BG.DumpPOIs then
         Q.BG:DumpPOIs()
     else

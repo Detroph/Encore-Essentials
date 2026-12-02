@@ -1,6 +1,6 @@
 -- Encore Essentials: the setup window, in three steps down a rail on the left.
---   Look     pick Soft, Encore or Blizzlike (a small drawing of a window in each), and the battleground widgets' look
---   Modules  a switch for each module, with what it needs (Auctionator, Encore-QoL, ...) and whether that is found
+--   Look     pick Soft or Encore (a small drawing of a window in each), and the battleground widgets' look
+--   Modules  a switch for each module, with what it needs (Auctionator, QuestieDB, ...) and whether that is found
 --   Ready    the choices, what's new and where to find things
 -- Nothing changes until the button at the bottom of the last step: "Done" when everything is as it was, "Reload UI"
 -- when something changed (the game only loads or unloads addons on a reload, and a new look shows after one).
@@ -25,7 +25,7 @@ local MODULES = {
     { folder = "EncoreEssentials_QoL", name = "Encore-QoL", icon = MEDIA .. "encore-qol-icon",
       short = L.SETUP_QOL_SHORT, text = L.SETUP_QOL_TEXT, slash = "/eqol", slashText = L.SETUP_SLASH_QOL },
     { folder = "EncoreEssentials_PvP", name = "Encore-PvP", icon = MEDIA .. "encore-pvp-icon",
-      short = L.SETUP_PVP_SHORT, text = L.SETUP_PVP_TEXT, needs = "EncoreEssentials_QoL", slash = "/epvp",
+      short = L.SETUP_PVP_SHORT, text = L.SETUP_PVP_TEXT, slash = "/epvp",
       slashText = L.SETUP_SLASH_PVP },
     { folder = "EncoreEssentials_Professions", name = "Encore-Professions", icon = MEDIA .. "encore-professions-icon",
       short = L.SETUP_PROF_SHORT, text = L.SETUP_PROF_TEXT, uses = "GatherLite", slash = "/eprof",
@@ -40,7 +40,6 @@ local VIEW_W = WIDTH - 12 - RAIL_W - 8 - 12
 local LOOKS = {
     { key = "modern", name = L.LOOK_MODERN, text = L.SETUP_LOOK_SOFT, sketch = MEDIA .. "setup-look-soft" },
     { key = "encore", name = L.LOOK_ENCORE, text = L.SETUP_LOOK_ENCORE, sketch = MEDIA .. "setup-look-encore" },
-    { key = "blizz", name = L.LOOK_BLIZZ, text = L.SETUP_LOOK_BLIZZ, sketch = MEDIA .. "setup-look-blizz" },
 }
 local SKETCH_U, SKETCH_V = 240 / 256, 225 / 256 -- the drawing's part of its 256 x 256 texture
 local STEPS = { L.SETUP_STEP_LOOK, L.SETUP_STEP_MODULES, L.SETUP_STEP_READY }
@@ -134,7 +133,7 @@ local function buildLook(v)
     intro:SetPoint("TOPLEFT", 4, -28)
     intro:SetWidth(VIEW_W - 8)
 
-    local cw = math.floor((VIEW_W - 20) / 3)
+    local cw = math.floor((VIEW_W - 10 * (#LOOKS - 1)) / #LOOKS)
     page.cards = {}
     for i, l in ipairs(LOOKS) do
         local c = CreateFrame("Button", nil, page)
@@ -145,8 +144,8 @@ local function buildLook(v)
         hl:SetPoint("TOPLEFT", 1, -1); hl:SetPoint("BOTTOMRIGHT", -1, 1)
         hl:SetColorTexture(1, 0.9, 0.6, 0.05)
         local sketch = c:CreateTexture(nil, "ARTWORK")
-        sketch:SetPoint("TOPLEFT", 12, -12)
-        sketch:SetSize(cw - 24, 150)
+        sketch:SetPoint("TOP", 0, -12)
+        sketch:SetSize(math.floor(150 * SKETCH_U / SKETCH_V + 0.5), 150) -- the drawing keeps its own shape
         sketch:SetTexture(l.sketch)
         sketch:SetTexCoord(0, SKETCH_U, 0, SKETCH_V)
         c.name = UI.Text(c, "GameFontNormalLarge", l.name)
@@ -555,7 +554,7 @@ local function createWindow()
         end
     end
 
-    local top = UI.IsSoft() and 40 or 66 -- the Encore and Blizzlike frames have the portrait in the corner
+    local top = -UI.PaneTop(-66, -40) -- the Encore frame has the portrait in the corner
     frame.rail = buildRail(top)
     local v = CreateFrame("Frame", nil, frame)
     v:SetPoint("TOPLEFT", 12 + RAIL_W + 8, -top)
@@ -622,8 +621,8 @@ function Encore:ShowSetup(notes, update)
     state.update = update
     state.step = 1
     state.localOnly = false
-    state.look = settings().look or "encore"
-    state.widgetLook = settings().widgetLook or "look"
+    state.look = settings().look == "modern" and "modern" or "encore"
+    state.widgetLook = (settings().widgetLook == "modern" or settings().widgetLook == "encore") and settings().widgetLook or "look"
     frame:Refresh()
     frame:Show()
 end

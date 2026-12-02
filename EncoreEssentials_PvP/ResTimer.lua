@@ -5,7 +5,7 @@
 -- as the wave comes) with the graveyard's name, or with a list of all your side's graveyards under it. In the last
 -- 3 seconds it turns red and a "Die now" box shows underneath. Drawn with the shared Encore UI kit, so it follows
 -- the Look setting. Idea from HighGround (MIT); no HighGround code is used.
-local Q = _G.EncoreQoL -- Encore-PvP plugs its features into Encore-QoL (same window, same saved settings)
+local Q = _G.EncoreQoL -- the shared feature engine in EncoreEssentials/Features (window, switches, saved settings)
 local W = Q.W
 local UI = _G.EncoreEssentials.UI
 local BG = Q.BG
@@ -186,25 +186,22 @@ end
 ---------------------------------------------------------------------------
 -- The medallion: the resurrection spell icon in a bevelled ring. A cooldown swipe darkens the part of the wave
 -- still to wait, so the icon lights up clockwise as the wave comes, like a spell coming off cooldown. The look
--- follows the Encore Look setting (UI.look): copper ring and gem, a flat dark ring, or the game's grey metal ring.
+-- follows the Encore Look setting through the kit's widget style (UI.Widget(), Kit.lua): copper ring and gem in
+-- Encore, a flat dark ring in Soft.
 local holder, f
 
 local RES_ICON = "Interface\\Icons\\Spell_Holy_Resurrection"
-local RIM = {
-    encore = { light = { 0.98, 0.70, 0.34 }, dark = { 0.33, 0.19, 0.07 } },
-    modern = { light = { 0.23, 0.19, 0.16 }, dark = { 0.23, 0.19, 0.16 } },
-    blizz = { light = { 0.86, 0.81, 0.69 }, dark = { 0.29, 0.27, 0.24 } },
-}
 local RIM_LATE = { light = { 1, 0.42, 0.32 }, dark = { 0.36, 0.05, 0.03 } }
 
-local function rim() return RIM[UI.look] or RIM.encore end
-local function numColour() return UI.look == "modern" and UI.INK or UI.GOLD end
+local function S() return UI.Widget() end
+local function rim() return S().rim end
+local function numColour() return S().num end
+local function shown(name) return S().caps and name:upper() or name end
 
--- Numbers and names in the look's own font: Marcellus SC (Encore), Barlow (Modern), the game font (Blizzlike).
+-- Numbers and names in the look's own font: Marcellus SC (Encore), Barlow (Soft).
 local function font(fs, size, title)
     local file = STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF"
-    if title and UI.look == "modern" then file = UI.FONT_MODERN
-    elseif title and UI.look ~= "blizz" then file = UI.FONT_TITLE end
+    if title then file = S().titleFont end
     if not fs:SetFont(file, size, "OUTLINE") then fs:SetFont(STANDARD_TEXT_FONT or "Fonts\\FRIZQT__.TTF", size, "OUTLINE") end
 end
 
@@ -287,7 +284,7 @@ local function medallion(parent, size, withNumber)
         top:SetAllPoints()
         top:SetFrameLevel(over:GetFrameLevel() + 3)
         m.num = top:CreateFontString(nil, "OVERLAY")
-        font(m.num, math.floor(size * (UI.look == "modern" and 0.36 or 0.33) + 0.5), true)
+        font(m.num, math.floor(size * S().numScale + 0.5), true)
         m.num:SetPoint("CENTER", 0, -1)
         m.num:SetShadowOffset(1, -1)
         m.num:SetShadowColor(0, 0, 0, 1)
@@ -349,7 +346,7 @@ local function buildSingle()
     local plate = box(s, 100, 20)
     plate:SetPoint("TOP", s.med, "BOTTOM", 0, 8)
     plate:SetFrameLevel(s.med:GetFrameLevel() + 6)
-    if UI.look == "modern" then
+    if S().plateLine then
         local line = plate:CreateTexture(nil, "ARTWORK")
         line:SetColorTexture(UI.COPPER[1], UI.COPPER[2], UI.COPPER[3], 1)
         line:SetPoint("BOTTOMLEFT", 1, 1)
@@ -357,19 +354,19 @@ local function buildSingle()
         line:SetHeight(2)
     end
     plate.text = plate:CreateFontString(nil, "OVERLAY")
-    font(plate.text, UI.look == "modern" and 11 or 12, UI.look ~= "blizz")
-    plate.text:SetPoint("CENTER", 0, UI.look == "modern" and 1 or 0)
+    font(plate.text, S().plateSize, true)
+    plate.text:SetPoint("CENTER", 0, S().plateY)
     plate.text:SetWordWrap(false)
     s.plate = plate
     function s:Draw(g, late)
         self.med:Draw(g.left, late)
-        local name = UI.look == "modern" and g.name:upper() or g.name
+        local name = shown(g.name)
         if self.plate.name ~= name then
             self.plate.name = name
             self.plate.text:SetText(name)
             self.plate:SetWidth(math.max(70, math.min(190, self.plate.text:GetStringWidth() + 26)))
         end
-        UI.Color(self.plate.text, UI.look == "encore" and UI.INK or (UI.look == "blizz" and UI.GOLD or UI.INK))
+        UI.Color(self.plate.text, UI.INK)
         self:SetWidth(math.max(110, self.plate:GetWidth()))
     end
     function s:DrawList(list) self:Draw(list[1], list[1].left and list[1].left <= LATE) end
@@ -390,17 +387,10 @@ local function buildList()
     b.med = medallion(b, 64, true)
     b.med:SetPoint("TOPLEFT", 8, -8)
     local title = b:CreateFontString(nil, "OVERLAY")
-    if UI.look == "modern" then
-        font(title, 11, true)
-        title:SetText("RESURRECTION")
-        UI.Color(title, UI.COPPER)
-    else
-        UI.TitleFont(title, 13)
-        title:SetText("Resurrection")
-    end
+    UI.WidgetTitle(title, "Resurrection")
     title:SetPoint("TOPLEFT", b.med, "TOPRIGHT", 10, -8)
     b.first = b:CreateFontString(nil, "OVERLAY")
-    font(b.first, 14, UI.look ~= "blizz")
+    font(b.first, 14, true)
     b.first:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -4)
     b.first:SetWidth(LIST_W - 64 - 30)
     b.first:SetJustifyH("LEFT")
@@ -413,8 +403,8 @@ local function buildList()
     b.sep:SetPoint("TOPLEFT", 8, -HEAD_H + 4)
     b.sep:SetPoint("TOPRIGHT", -8, -HEAD_H + 4)
     b.sep:SetHeight(1)
-    local sc = UI.look == "modern" and { 0.16, 0.14, 0.13 } or UI.COPPER
-    if UI.look == "encore" and UI.Fade then
+    local sc = S().sep
+    if S().sepFade and UI.Fade then
         UI.Fade(b.sep, "HORIZONTAL", sc[1], sc[2], sc[3], 0, sc[1], sc[2], sc[3], 0.7)
         -- Brightest in the middle: two halves fading out to the sides.
         b.sep:ClearAllPoints()
@@ -426,7 +416,7 @@ local function buildList()
         b.sep2:SetHeight(1)
         UI.Fade(b.sep2, "HORIZONTAL", sc[1], sc[2], sc[3], 0.7, sc[1], sc[2], sc[3], 0)
     else
-        b.sep:SetColorTexture(sc[1], sc[2], sc[3], UI.look == "modern" and 1 or 0.5)
+        b.sep:SetColorTexture(sc[1], sc[2], sc[3], S().sepAlpha)
     end
     b.rows = {}
     for i = 1, MAX_LIST - 1 do
@@ -454,7 +444,7 @@ local function buildList()
         local late1 = g1.left and g1.left <= LATE
         self.med:Draw(g1.left, late1)
         self.first:SetText(g1.name)
-        UI.Color(self.first, late1 and RED_TEXT or (UI.look == "modern" and UI.INK or UI.GOLD))
+        UI.Color(self.first, late1 and RED_TEXT or S().name)
         local n = math.min(#list, MAX_LIST)
         for i = 1, MAX_LIST - 1 do
             local r, g = self.rows[i], list[i + 1]
@@ -482,25 +472,15 @@ end
 ---------------------------------------------------------------------------
 -- Shared bits for the cast bar and dial styles
 ---------------------------------------------------------------------------
-local MODERN_EDGE = { 0.23, 0.19, 0.16 }
--- The look's edge for small parts: copper (Encore), the quiet dark edge (Modern), grey (Blizzlike).
-local function edgeColour() return UI.look == "modern" and MODERN_EDGE or UI.COPPER end
--- The other graveyards' fill, quieter than the leading one.
-local OTHER = { encore = { 0.69, 0.54, 0.29 }, modern = { 0.44, 0.39, 0.35 }, blizz = { 0.62, 0.55, 0.36 } }
-local function otherColour() return OTHER[UI.look] or OTHER.encore end
+-- The look's edge for small parts and the other graveyards' (quieter) fill.
+local function edgeColour() return S().edge end
+local function otherColour() return S().other end
 local function pulse() return 0.55 + 0.45 * math.abs(math.sin(GetTime() * 6)) end
 
--- "Resurrection" over a list: the look's title font, copper capitals in Modern.
+-- "Resurrection" over a list, in the look's heading style (Kit.lua).
 local function listTitle(parent)
     local title = parent:CreateFontString(nil, "OVERLAY")
-    if UI.look == "modern" then
-        font(title, 11, true)
-        title:SetText("RESURRECTION")
-        UI.Color(title, UI.COPPER)
-    else
-        UI.TitleFont(title, 13)
-        title:SetText("Resurrection")
-    end
+    UI.WidgetTitle(title, "Resurrection")
     return title
 end
 
@@ -539,13 +519,13 @@ local function castBar(parent, h, big)
     local bg = track:CreateTexture(nil, "BACKGROUND")
     bg:SetPoint("TOPLEFT", 1, -1)
     bg:SetPoint("BOTTOMRIGHT", -1, 1)
-    if UI.look == "modern" then bg:SetColorTexture(0.055, 0.047, 0.05, 0.95)
+    if S().flatBars then bg:SetColorTexture(0.055, 0.047, 0.05, 0.95)
     else UI.Fade(bg, "VERTICAL", 0.10, 0.08, 0.06, 0.95, 0, 0, 0, 0.95) end
     UI.Border(track, edgeColour(), 1)
     r.track = track
     r.trackW = BARS_W - 16 - h - 1 - 2
     local fill = track:CreateTexture(nil, "ARTWORK")
-    if UI.look == "modern" then fill:SetColorTexture(1, 1, 1, 1) else fill:SetTexture(BAR_TEX) end
+    if S().flatBars then fill:SetColorTexture(1, 1, 1, 1) else fill:SetTexture(BAR_TEX) end
     fill:SetPoint("TOPLEFT", 1, -1)
     fill:SetPoint("BOTTOMLEFT", 1, 1)
     r.fill = fill
@@ -557,7 +537,7 @@ local function castBar(parent, h, big)
     end
     if big then
         local spark = track:CreateTexture(nil, "OVERLAY")
-        if UI.look == "modern" then
+        if S().flatBars then
             spark:SetColorTexture(1, 1, 1, 0.95)
             spark:SetSize(2, h - 2)
         else
@@ -568,7 +548,7 @@ local function castBar(parent, h, big)
         r.spark = spark
     end
     r.name = track:CreateFontString(nil, "OVERLAY")
-    font(r.name, big and (UI.look == "modern" and 12 or 13) or 11, big and UI.look ~= "blizz")
+    font(r.name, big and S().nameSize or 11, big)
     r.name:SetPoint("LEFT", 6, 0)
     r.name:SetWidth(r.trackW - 40)
     r.name:SetJustifyH("LEFT")
@@ -582,7 +562,7 @@ local function castBar(parent, h, big)
         local l = g.left
         local late = l and l <= LATE
         local p = l and (1 - l / WAVE) or 0
-        local c = late and RED or (big and (UI.look == "modern" and UI.COPPER or UI.GOLD) or otherColour())
+        local c = late and RED or (big and S().accent or otherColour())
         self.fill:SetVertexColor(c[1], c[2], c[3], 1)
         self.fill:SetWidth(math.max(0.01, self.trackW * p))
         self.fill:SetShown(l ~= nil and p > 0.005)
@@ -597,7 +577,7 @@ local function castBar(parent, h, big)
         if self.iconEdge.SetBorderColor then self.iconEdge:SetBorderColor(edge, 1) end
         self.icon:SetDesaturated(l == nil)
         self.icon:SetAlpha(l and 1 or 0.5)
-        self.name:SetText(UI.look == "modern" and g.name:upper() or g.name)
+        self.name:SetText(shown(g.name))
         UI.Color(self.name, l and { 1, 1, 1 } or UI.DIM)
         self.time:SetText(l and math.ceil(l) or "?")
         UI.Color(self.time, (late and RED_TEXT) or (l and { 1, 1, 1 }) or UI.DIM)
@@ -638,30 +618,27 @@ end
 ---------------------------------------------------------------------------
 -- Dial: thirty marks around a dark dial, one per second, going out as the wave comes; the last three turn red.
 ---------------------------------------------------------------------------
-local PIP_OFF = { encore = { 0.35, 0.23, 0.11, 0.75 }, modern = { 1, 1, 1, 0.08 }, blizz = { 1, 1, 1, 0.13 } }
-
 local function dial(parent, size, withSec)
     local d = CreateFrame("Frame", nil, parent)
     d:SetSize(size + 8, size + 8)
-    local look = UI.look
-    if look == "modern" then
+    local st = S()
+    if st.flatDial then
         local edge = circle(d, "BACKGROUND", size + 2, 0)
-        edge:SetVertexColor(MODERN_EDGE[1], MODERN_EDGE[2], MODERN_EDGE[3], 1)
+        edge:SetVertexColor(st.edge[1], st.edge[2], st.edge[3], 1)
     else
-        local r = RIM[look] or RIM.encore
+        local r = st.rim
         local outer = circle(d, "BACKGROUND", size + 6, 0)
         shade(outer, r.light, r.dark)
         local black = circle(d, "BACKGROUND", size + 2, 1)
         black:SetVertexColor(0, 0, 0, 1)
     end
     local disc = circle(d, "BORDER", size, 0)
-    if look == "modern" then disc:SetVertexColor(0.07, 0.063, 0.066, 0.96)
-    elseif look == "blizz" then shade(disc, { 0.17, 0.17, 0.17 }, { 0.02, 0.02, 0.02 })
+    if st.disc then disc:SetVertexColor(st.disc[1], st.disc[2], st.disc[3], 0.96)
     else shade(disc, { 0.17, 0.12, 0.08 }, { 0.03, 0.02, 0.015 }) end
     d.pips = {}
     local radius = size / 2 - (size >= 100 and 9 or 7)
     local len = size >= 100 and 11 or 8
-    local wid = look == "modern" and 2 or 3
+    local wid = st.pipWidth
     for i = 1, WAVE do
         local a = (i - 1) * 2 * math.pi / WAVE
         local t = d:CreateTexture(nil, "ARTWORK")
@@ -672,22 +649,22 @@ local function dial(parent, size, withSec)
         d.pips[i] = t
     end
     d.num = d:CreateFontString(nil, "OVERLAY")
-    font(d.num, math.floor(size * (look == "modern" and 0.36 or 0.31) + 0.5), true)
+    font(d.num, math.floor(size * st.dialNumScale + 0.5), true)
     d.num:SetPoint("CENTER", 0, withSec and 4 or 0)
     d.num:SetShadowOffset(1, -1)
     d.num:SetShadowColor(0, 0, 0, 1)
     if withSec then
         d.sec = d:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
         d.sec:SetPoint("TOP", d.num, "BOTTOM", 0, -2)
-        d.sec:SetText(look == "modern" and "SEC" or "sec")
+        d.sec:SetText(st.sec)
         UI.Color(d.sec, UI.DIM)
         d.gem = UI.Gem(d, "BOTTOM", 0, 5)
     end
     function d:Draw(l)
         local late = l and l <= LATE
         local on = l and math.ceil(l) or 0
-        local lit = late and RED or (UI.look == "modern" and UI.COPPER or UI.GOLD)
-        local off = PIP_OFF[UI.look] or PIP_OFF.encore
+        local lit = late and RED or S().accent
+        local off = S().pipOff
         local a = late and pulse() or 1
         for i, t in ipairs(self.pips) do
             if i <= on then t:SetVertexColor(lit[1], lit[2], lit[3], a) else t:SetVertexColor(off[1], off[2], off[3], off[4]) end
@@ -706,14 +683,14 @@ local function buildDialSingle()
     s.dial = dial(s, 118, true)
     s.dial:SetPoint("TOP")
     s.name = s:CreateFontString(nil, "OVERLAY")
-    font(s.name, UI.look == "modern" and 12 or 13, UI.look ~= "blizz")
+    font(s.name, S().nameSize, true)
     s.name:SetPoint("TOP", s.dial, "BOTTOM", 0, 0)
     s.name:SetWordWrap(false)
     function s:DrawList(list)
         local g = list[1]
         self.dial:Draw(g.left)
-        self.name:SetText(UI.look == "modern" and g.name:upper() or g.name)
-        UI.Color(self.name, UI.look == "blizz" and UI.INK or (UI.look == "modern" and UI.INK or UI.GOLD))
+        self.name:SetText(shown(g.name))
+        UI.Color(self.name, S().name)
         self:SetWidth(math.max(126, self.name:GetStringWidth() + 8))
     end
     return s
@@ -731,14 +708,14 @@ local function buildDialList()
     local title = listTitle(b)
     title:SetPoint("TOPLEFT", b.dial, "TOPRIGHT", 8, -6)
     b.first = b:CreateFontString(nil, "OVERLAY")
-    font(b.first, UI.look == "modern" and 12 or 13, UI.look ~= "blizz")
+    font(b.first, S().nameSize, true)
     b.first:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -3)
     b.first:SetWidth(side)
     b.first:SetJustifyH("LEFT")
     b.first:SetWordWrap(false)
     b.sep = b:CreateTexture(nil, "ARTWORK")
-    local sc = UI.look == "modern" and { 0.16, 0.14, 0.13 } or UI.COPPER
-    b.sep:SetColorTexture(sc[1], sc[2], sc[3], UI.look == "modern" and 1 or 0.45)
+    local sc = S().sep
+    b.sep:SetColorTexture(sc[1], sc[2], sc[3], S().soft and 1 or 0.45)
     b.sep:SetPoint("TOPLEFT", b.first, "BOTTOMLEFT", 0, -5)
     b.sep:SetSize(side, 1)
     b.rows = {}
@@ -770,11 +747,11 @@ local function buildDialList()
     function b:DrawList(list)
         local g1 = list[1]
         self.dial:Draw(g1.left)
-        self.first:SetText(UI.look == "modern" and g1.name:upper() or g1.name)
+        self.first:SetText(shown(g1.name))
         local late1 = g1.left and g1.left <= LATE
-        UI.Color(self.first, late1 and RED_TEXT or (UI.look == "modern" and UI.INK or UI.GOLD))
+        UI.Color(self.first, late1 and RED_TEXT or S().name)
         local n = math.min(#list, MAX_LIST)
-        local oc, off = otherColour(), PIP_OFF[UI.look] or PIP_OFF.encore
+        local oc, off = otherColour(), S().pipOff
         for i = 1, MAX_LIST - 1 do
             local r, g = self.rows[i], list[i + 1]
             if g and i + 1 <= n then
@@ -813,8 +790,8 @@ local BUILD = {
 }
 
 local function savedPos()
-    local t = Q.db.frames.resTimer
-    if type(t) ~= "table" then t = {}; Q.db.frames.resTimer = t end
+    local t = Q.pvpDB.frames.resTimer
+    if type(t) ~= "table" then t = {}; Q.pvpDB.frames.resTimer = t end
     return t
 end
 
@@ -858,14 +835,14 @@ local function makeHolder()
     tag:SetPoint("BOTTOM", holder.mover, "TOP", 0, 3)
     tag:SetText("Drag to move · right-click to lock")
 
-    -- Red-edged in Encore and Blizzlike; Modern fills it red with white capitals.
+    -- Red-edged in Encore; Soft fills it red with white capitals.
     holder.die = box(holder, 100, 24)
     holder.die:SetPoint("TOP", holder, "BOTTOM", 0, -6)
     if holder.die.SetBorderColor then holder.die:SetBorderColor(RED, 1) end
     local dt = holder.die:CreateFontString(nil, "OVERLAY")
-    font(dt, UI.look == "modern" and 12 or 14, true)
+    font(dt, S().dieSize, true)
     dt:SetPoint("CENTER")
-    if UI.look == "modern" then
+    if S().dieFilled then
         local fill = holder.die:CreateTexture(nil, "BACKGROUND", nil, 1)
         fill:SetPoint("TOPLEFT", 1, -1)
         fill:SetPoint("BOTTOMRIGHT", -1, 1)

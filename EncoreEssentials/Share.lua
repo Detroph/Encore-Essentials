@@ -128,6 +128,7 @@ local function collect()
     s.dbWindow = copy(core and core.dbWindow, SKIP_DBWINDOW)
     s.qol = EncoreQoLDB and copy(EncoreQoLDB.features)
     s.prof = EncoreQoLProfDB and copy(EncoreQoLProfDB.features)
+    s.pvp = EncorePvPDB and copy(EncorePvPDB.features)
     s.stonks = EncoreStonksDB and copy(EncoreStonksDB.settings)
     return s
 end
@@ -284,14 +285,15 @@ local function featureFields(f)
     return fields
 end
 
--- The QoL/PvP/Professions feature tables in the text, checked. Features of modules that aren't loaded keep the
--- player's own settings (they can't be checked, so they aren't imported).
-local function cleanFeatures(src, root, profTab)
+-- The QoL, Professions and PvP feature tables in the text, checked. Features of modules that aren't loaded keep
+-- the player's own settings (they can't be checked, so they aren't imported).
+local function partOf(f) return f.tab == "professions" and "prof" or f.tab == "pvp" and "pvp" or "qol" end
+local function cleanFeatures(src, root, part)
     local Q = _G.EncoreQoL
     if type(src) ~= "table" or not (Q and Q.features) or type(root) ~= "table" then return nil end
     local out = {}
     for id, f in pairs(Q.features) do
-        if (f.tab == "professions") == profTab then
+        if partOf(f) == part then
             local t = src[id]
             local mine = type(root.features) == "table" and root.features[id] or nil
             out[id] = type(t) == "table" and cleanSection(t, featureFields(f), mine) or {}
@@ -309,12 +311,14 @@ function Encore:CheckSettings(s)
     out.dbWindow = cleanSection(s.dbWindow, DB_FIELDS, core.dbWindow)
     local stonks = type(s.stonks) == "table" and copy(s.stonks, SKIP_STONKS) or nil
     out.stonks = type(EncoreStonksDB) == "table" and cleanSection(stonks, STONKS_FIELDS, EncoreStonksDB.settings) or nil
-    out.qol = cleanFeatures(s.qol, EncoreQoLDB, false)
-    out.prof = cleanFeatures(s.prof, EncoreQoLProfDB, true)
+    out.qol = cleanFeatures(s.qol, EncoreQoLDB, "qol")
+    out.prof = cleanFeatures(s.prof, EncoreQoLProfDB, "prof")
+    -- Before 0.2.9.3 the PvP features were exported with Encore-QoL's.
+    out.pvp = cleanFeatures(type(s.pvp) == "table" and s.pvp or s.qol, EncorePvPDB, "pvp")
 
     local turnsOn = {}
     local Q = _G.EncoreQoL
-    for _, part in ipairs({ { out.qol, EncoreQoLDB }, { out.prof, EncoreQoLProfDB } }) do
+    for _, part in ipairs({ { out.qol, EncoreQoLDB }, { out.prof, EncoreQoLProfDB }, { out.pvp, EncorePvPDB } }) do
         local new, root = part[1], part[2]
         for id, t in pairs(new or {}) do
             local before = type(root) == "table" and type(root.features) == "table" and root.features[id]
@@ -359,7 +363,7 @@ function Encore:ImportSettings(text)
         if type(EncoreEssentialsDB.settings.dbWindow) ~= "table" then EncoreEssentialsDB.settings.dbWindow = {} end
         merge(EncoreEssentialsDB.settings.dbWindow, s.dbWindow)
     end
-    for _, part in ipairs({ { s.qol, EncoreQoLDB }, { s.prof, EncoreQoLProfDB } }) do
+    for _, part in ipairs({ { s.qol, EncoreQoLDB }, { s.prof, EncoreQoLProfDB }, { s.pvp, EncorePvPDB } }) do
         local new, root = part[1], part[2]
         if new and type(root) == "table" then
             if type(root.features) ~= "table" then root.features = {} end

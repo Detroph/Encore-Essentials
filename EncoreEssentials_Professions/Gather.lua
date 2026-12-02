@@ -210,11 +210,12 @@ end
 ---------------------------------------------------------------------------
 -- Encore-QoL Fishing
 ---------------------------------------------------------------------------
-function P.HasQoL() return _G.EncoreQoL and type(_G.EncoreQoL.ShowPage) == "function" end
+-- The feature engine is in the core; the Fishing page is there only while Encore-QoL is loaded.
+function P.HasQoL() return _G.EncoreQoL and _G.EncoreQoL.HasQoL and _G.EncoreQoL.HasQoL() and type(_G.EncoreQoL.ShowPage) == "function" end
 
 function P.OpenQoLFishing()
     local q = _G.EncoreQoL
-    if not (q and q.ShowPage) then return false end
+    if not P.HasQoL() then return false end
     q:ShowPage("professions", "Fishing")
     return true
 end

@@ -1,4 +1,4 @@
--- Encore-QoL: conflict detection. Answers "does another addon already do this, and which one?"
+-- Encore feature engine: conflict detection. Answers "does another addon already do this, and which one?"
 --
 -- A feature lists checks in f.detect, tried in order; the first that finds an owner wins:
 --   { eqol = "autoRepair" }                      Enhance QoL setting on in the character's profile
@@ -9,8 +9,7 @@
 --   { addon = "Bartender4", replaced = true }    the addon replaces the frame ("Replaced")
 --   { fn = function(f) return "Addon name" or nil end }
 -- Only saved settings are read; Encore never changes them.
-local _, ns = ...
-local Q = ns.QoL
+local Q = _G.EncoreQoL
 
 local IsLoaded = C_AddOns.IsAddOnLoaded
 
@@ -96,7 +95,7 @@ end
 function Q.TaintOwner(name)
     local secure, owner = issecurevariable(name)
     if secure then return nil end
-    if owner and owner ~= "" and owner ~= "EncoreEssentials_QoL" then return Q.AddonTitle(owner) end
+    if owner and owner ~= "" and not owner:find("^EncoreEssentials") then return Q.AddonTitle(owner) end
     return nil
 end
 
@@ -110,6 +109,6 @@ function Q:ReportNewOverlaps()
     end
     if #names == 0 then return end
     self.db.seen.overlapDay = today
-    self:Print("Another addon already runs: %s. Turn it off there to use Encore's. /eqol shows the overview.",
-        table.concat(names, ", "))
+    self:Print("Another addon already runs: %s. Turn it off there to use Encore's. %s shows the overview.",
+        table.concat(names, ", "), Q.Slash())
 end

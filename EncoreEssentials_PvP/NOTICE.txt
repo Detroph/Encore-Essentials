@@ -2,8 +2,8 @@ Encore-PvP - credits and licences
 =================================
 
 Encore-PvP is part of Encore Essentials, Copyright (C) 2026 the Encore Essentials
-authors, licensed under GPL-3.0 (see LICENSE in the repository). Its features plug
-into Encore-QoL: their settings are on the PvP page of the Encore-QoL window.
+authors, licensed under GPL-3.0 (see LICENSE in the repository). Its features use the
+feature engine in the Encore Essentials core, shared with Encore-QoL; /epvp opens their settings.
 
 Ideas, not code
   The battleground data plan was worked out by reading how Capping (BigWigsMods,
