@@ -1,8 +1,8 @@
 -- Encore Essentials: the Encore window. Opens in the middle of the screen from the minimap button (left-click) or
--- the addon compartment. A card for each module (three to a row): what it does, what it is doing right now, the
--- slash command and its buttons, with a cog for the module's options page. The last card is Encore Essentials itself:
--- the look, Options, What's new and Setup. A module that is turned off gets a Turn on button (one reload).
--- 780 x 440, so it carries the Encore mark (UI.Mark).
+-- the addon compartment. A tile for each module, side by side: its icon at full size (click it to open the module,
+-- hover for what it does and its slash command), its name, what it is doing right now, and big buttons, with a cog
+-- for the module's options page. A module that is turned off gets a big Turn on button (one reload). Under the tiles
+-- is Encore Essentials itself: the look, Options, What's new and Setup. 822 wide, so it carries the Encore mark.
 local _, ns = ...
 local L = ns.L
 local Encore = ns.Encore
@@ -141,8 +141,14 @@ Encore.MODULE_LIST = {
     },
 }
 
-local WIDTH, HEIGHT = 780, 440
-local COLUMNS, GAP, SIDE, FOOT = 3, 10, 16, 44
+-- Five module tiles in a row, each led by its icon at full size with big buttons under it; Encore Essentials itself
+-- is the bar under them.
+local TILES, TILE_W, TILE_H, GAP, SIDE, FOOT, BASE_H = 5, 150, 270, 10, 16, 34, 66
+local ICON = 96
+local WIDTH = 2 * SIDE + TILES * TILE_W + (TILES - 1) * GAP
+local function topY() return Encore.UI.IsSoft() and 40 or 66 end -- the Encore and Blizzlike frames have the portrait
+local function height() return topY() + TILE_H + GAP + BASE_H + FOOT end
+local BIG = 30 -- button height
 local LOOKS = { { "modern", L.LOOK_MODERN }, { "encore", L.LOOK_ENCORE }, { "blizz", L.LOOK_BLIZZ } }
 
 local frame
@@ -179,79 +185,83 @@ local function turnOn(module)
     StaticPopup_Show("ENCORE_RELOAD_MODULE")
 end
 
-local function cardGeometry()
-    local top = Encore.UI.IsSoft() and 40 or 66 -- the Encore and Blizzlike frames have the portrait in the corner
-    local cw = math.floor((WIDTH - 2 * SIDE - (COLUMNS - 1) * GAP) / COLUMNS)
-    local ch = math.floor((HEIGHT - top - FOOT - GAP) / 2)
-    return top, cw, ch
-end
-
-local function placeCard(card, index)
-    local top, cw, ch = cardGeometry()
-    local col = (index - 1) % COLUMNS
-    local line = math.floor((index - 1) / COLUMNS)
-    card:SetSize(cw, ch)
-    card:SetPoint("TOPLEFT", SIDE + col * (cw + GAP), -(top + line * (ch + GAP)))
+local function bigButton(parent, text, onClick, style)
+    local b = Encore.UI.Button(parent, text, onClick, TILE_W - 20, style)
+    b:SetHeight(BIG)
+    b:SetNormalFontObject(GameFontNormal)
+    b:SetHighlightFontObject(GameFontHighlight)
+    return b
 end
 
 local function createCard(module, index)
     local UI = Encore.UI
-    local _, cw = cardGeometry()
     local c = CreateFrame("Frame", nil, frame)
-    placeCard(c, index)
+    c:SetSize(TILE_W, TILE_H)
+    c:SetPoint("TOPLEFT", SIDE + (index - 1) * (TILE_W + GAP), -topY())
     UI.Card(c)
 
-    c.icon = c:CreateTexture(nil, "ARTWORK")
-    c.icon:SetSize(48, 48)
-    c.icon:SetPoint("TOPLEFT", 12, -12)
+    -- the icon at full size; a click opens the module like its first button, hover tells what it does
+    c.iconButton = CreateFrame("Button", nil, c)
+    c.iconButton:SetSize(ICON, ICON)
+    c.iconButton:SetPoint("TOP", 0, -12)
+    c.icon = c.iconButton:CreateTexture(nil, "ARTWORK")
+    c.icon:SetAllPoints()
     c.icon:SetTexture(module.icon)
+    local glow = c.iconButton:CreateTexture(nil, "HIGHLIGHT")
+    glow:SetAllPoints()
+    glow:SetTexture(module.icon)
+    glow:SetBlendMode("ADD")
+    glow:SetAlpha(0.25)
+    c.iconButton:SetScript("OnClick", function()
+        local first = module.buttons and module.buttons[1]
+        if c.on and first then
+            first[2]()
+            if frame:IsShown() then Encore:RefreshHub() end
+        end
+    end)
+    UI.Tooltip(c.iconButton, module.name, function()
+        return (module.short or module.desc or "") .. "\n\n" .. L.HUB_TYPE:format(module.slash or "")
+    end)
 
     c.name = UI.Text(c, "GameFontNormalLarge", module.name)
-    c.name:SetPoint("TOPLEFT", 70, -14)
-    c.name:SetWidth(cw - 70 - 32)
+    c.name:SetPoint("TOP", 0, -(12 + ICON + 8))
+    c.name:SetWidth(TILE_W - 12)
     c.name:SetWordWrap(false)
 
-    c.dot = UI.Dot(c)
-    c.dot:SetPoint("TOPLEFT", 71, -42)
-    c.status = UI.Text(c, "GameFontHighlightSmall")
-    c.status:SetPoint("TOPLEFT", 84, -38)
-    c.status:SetWidth(cw - 96)
+    -- status: a dot and a short line, centred under the name
+    c.statusLine = CreateFrame("Frame", nil, c)
+    c.statusLine:SetSize(TILE_W - 12, 14)
+    c.statusLine:SetPoint("TOP", 0, -(12 + ICON + 32))
+    c.dot = UI.Dot(c.statusLine)
+    c.status = UI.Text(c.statusLine, "GameFontHighlightSmall")
     c.status:SetWordWrap(false)
 
-    c.short = UI.Text(c, "GameFontHighlightSmall", module.short or module.desc)
-    c.short:SetPoint("TOPLEFT", 12, -70)
-    c.short:SetWidth(cw - 24)
-    c.short:SetSpacing(2)
-
-    c.slash = UI.Text(c, "GameFontHighlightSmall", L.HUB_TYPE:format(module.slash or ""), UI.DIM)
-    c.slash:SetPoint("TOPLEFT", 12, -104)
-
-    -- the module's own buttons, and the Turn on / Reload button shown instead while it is off
+    -- the module's own buttons, full width at the bottom (first button lowest), and Turn on / Reload instead while
+    -- it is off
     c.buttons = {}
-    for k, b in ipairs(module.buttons or {}) do
+    local list = module.buttons or {}
+    for k, b in ipairs(list) do
         local label = type(b[1]) == "function" and "" or b[1]
-        local button = UI.Button(c, label, function()
+        local button = bigButton(c, label, function()
             b[2]()
             if frame:IsShown() then Encore:RefreshHub() end
-        end, 80, k == 1 and type(b[1]) ~= "function" and "on" or nil)
-        button:SetHeight(24)
-        button:SetPoint("BOTTOMLEFT", 12 + (k - 1) * 86, 10)
+        end, k == 1 and type(b[1]) ~= "function" and "on" or nil)
+        button:SetPoint("BOTTOM", 0, 10 + (k - 1) * (BIG + 6))
         if b[3] then UI.Tooltip(button, label ~= "" and label or module.name, b[3]) end
         button.label = b[1]
         c.buttons[k] = button
     end
-    c.turnOn = UI.Button(c, L.HUB_TURN_ON, function()
+    c.turnOn = bigButton(c, L.HUB_TURN_ON, function()
         if pending[module.folder] then ReloadUI() return end
         turnOn(module)
         Encore:RefreshHub()
-    end, 90, "on")
-    c.turnOn:SetHeight(24)
-    c.turnOn:SetPoint("BOTTOMLEFT", 12, 10)
+    end, "on")
+    c.turnOn:SetPoint("BOTTOM", 0, 10)
 
     if module.options then
         c.cog = CreateFrame("Button", nil, c)
-        c.cog:SetSize(16, 16)
-        c.cog:SetPoint("TOPRIGHT", -10, -10)
+        c.cog:SetSize(18, 18)
+        c.cog:SetPoint("TOPRIGHT", -8, -8)
         c.cog:SetNormalTexture(COG)
         c.cog:SetHighlightTexture(COG, "ADD")
         c.cog:SetAlpha(0.75)
@@ -267,39 +277,42 @@ local function createCard(module, index)
     return c
 end
 
--- The last card: Encore Essentials itself
-local function createBaseCard(index)
+-- Encore Essentials itself: a bar under the tiles with the look and big Options, What's new and Setup buttons
+local function createBaseCard()
     local UI = Encore.UI
-    local _, cw = cardGeometry()
     local c = CreateFrame("Frame", nil, frame)
-    placeCard(c, index)
+    c:SetSize(WIDTH - 2 * SIDE, BASE_H)
+    c:SetPoint("TOPLEFT", SIDE, -(topY() + TILE_H + GAP))
     UI.Card(c, true)
     local icon = c:CreateTexture(nil, "ARTWORK")
-    icon:SetSize(48, 48)
-    icon:SetPoint("TOPLEFT", 12, -12)
+    icon:SetSize(52, 52)
+    icon:SetPoint("LEFT", 8, 0)
     icon:SetTexture(MEDIA .. "encore-icon")
     local name = UI.Text(c, "GameFontNormalLarge", "Encore Essentials")
     name:SetPoint("TOPLEFT", 70, -14)
     local sub = UI.Text(c, "GameFontHighlightSmall", L.HUB_BASE_DESC, UI.DIM)
     sub:SetPoint("TOPLEFT", 70, -38)
 
-    local look = UI.Choice(c, L.HUB_LOOK, LOOKS, function(v) Encore:SetLook(v) end, cw - 62)
-    look:SetPoint("TOPLEFT", 12, -71)
-    look:SetWidth(cw - 24)
-    UI.Color(look.label, UI.DIM)
-    c.look = look
-
-    local bw = math.floor((cw - 24 - 12) / 3)
+    local bw = 112
     local list = {
         { L.HUB_OPTIONS, function() frame:Hide(); Encore:OpenOptions() end },
         { L.HUB_WHATSNEW, function() frame:Hide(); Encore:ShowWhatsNew() end },
         { L.HUB_SETUP, function() frame:Hide(); Encore:ShowSetup() end },
     }
-    for k, b in ipairs(list) do
-        local button = UI.Button(c, b[1], b[2], bw)
-        button:SetHeight(24)
-        button:SetPoint("BOTTOMLEFT", 12 + (k - 1) * (bw + 6), 10)
+    local x = -12
+    for k = #list, 1, -1 do
+        local button = UI.Button(c, list[k][1], list[k][2], bw)
+        button:SetHeight(BIG)
+        button:SetNormalFontObject(GameFontNormal)
+        button:SetHighlightFontObject(GameFontHighlight)
+        button:SetPoint("RIGHT", x, 0)
+        x = x - bw - 8
     end
+    local look = UI.Choice(c, L.HUB_LOOK, LOOKS, function(v) Encore:SetLook(v) end, 140)
+    look:SetWidth(190)
+    look:SetPoint("RIGHT", x - 8, 0)
+    UI.Color(look.label, UI.DIM)
+    c.look = look
     return c
 end
 
@@ -316,8 +329,7 @@ local function refreshCard(c)
     local shade = on and 1 or 0.55
     c.icon:SetVertexColor(shade, shade, shade)
     UI.Color(c.name, on and UI.GOLD or UI.DIM)
-    UI.Color(c.short, on and UI.INK or UI.DIM)
-    c.slash:SetShown(on)
+    c.on = on
     if c.cog then c.cog:SetShown(on) end
 
     local text, tone
@@ -335,6 +347,13 @@ local function refreshCard(c)
     c.dot:SetShown(text ~= nil)
     UI.Color(c.status, tone == "good" and UI.GREEN or tone == "bad" and UI.ToneColor("bad") or UI.DIM)
     c.status:SetText(text or "")
+    -- centre the dot and the line together
+    local w = math.min(TILE_W - 26, c.status:GetStringWidth() or 0)
+    c.status:SetWidth(w + 2)
+    c.status:ClearAllPoints()
+    c.status:SetPoint("CENTER", c.statusLine, "CENTER", (text and 6 or 0), 0)
+    c.dot:ClearAllPoints()
+    c.dot:SetPoint("RIGHT", c.status, "LEFT", -5, 0)
 
     for _, button in ipairs(c.buttons) do
         button:SetShown(on)
@@ -372,7 +391,7 @@ local function createWindow()
     frame = CreateFrame("Frame", "EncoreEssentialsHubFrame", UIParent, "PortraitFrameTemplate")
     frame:Hide()
     tinsert(UISpecialFrames, "EncoreEssentialsHubFrame") -- Escape closes it
-    frame:SetSize(WIDTH, HEIGHT)
+    frame:SetSize(WIDTH, height())
     frame:SetPoint("CENTER")
     if frame.SetDontSavePosition then frame:SetDontSavePosition(true) end
     frame:SetFrameStrata("HIGH")
@@ -394,16 +413,16 @@ local function createWindow()
     for i, module in ipairs(Encore.MODULE_LIST) do
         frame.cards[i] = createCard(module, i)
     end
-    frame.base = createBaseCard(#Encore.MODULE_LIST + 1)
+    frame.base = createBaseCard()
 
     local hint = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    hint:SetPoint("BOTTOMLEFT", SIDE, 14)
+    hint:SetPoint("BOTTOMLEFT", SIDE, 12)
     hint:SetWidth(WIDTH - SIDE - 170)
     hint:SetJustifyH("LEFT")
     hint:SetWordWrap(false)
     frame.hint = hint
     local version = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-    version:SetPoint("BOTTOMRIGHT", -26, 14)
+    version:SetPoint("BOTTOMRIGHT", -26, 12)
     version:SetText("v" .. tostring(Encore.version) .. "  ·  /encore")
 
     frame:SetScript("OnShow", function(self)
