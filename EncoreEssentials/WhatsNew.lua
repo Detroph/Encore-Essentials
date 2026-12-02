@@ -7,6 +7,10 @@ local L = ns.L
 -- Newest first. A version here is the tag without the leading v ("0.2.6.1-beta" is written "0.2.6.1").
 -- A full release (three numbers) sums up its betas: players updating to it see only that entry.
 local NOTES = {
+    { version = "0.2.10", lines = {
+        "The Encore window closes when you open a module from it.",
+        "The version in the Encore and Encore-QoL windows no longer shows a double v.",
+    } },
     { version = "0.2.9", lines = {
         "New looks: Encore (default) and Soft, with new module icons and colours to match (/encore look). Blizzlike is gone and Modern is now Soft.",
         "The Encore window has a big tile for each module: click one to open it. The setup window (/encore setup) walks through Look, Modules and Ready.",
