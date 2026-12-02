@@ -427,7 +427,7 @@ local function createWindow()
 
     -- Search, like the auction house's Name box
     local label = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    label:SetPoint("TOPLEFT", _G.EncoreEssentials.UI.TitleInset(70, 14), -34)
+    label:SetPoint("TOPLEFT", _G.EncoreEssentials.UI.TitleInset(70, _G.EncoreEssentials.UI.SOFT_LEFT + 4), -34)
     label:SetText("Name")
     searchBox = CreateFrame("EditBox", "EncoreStonksSearchBox", frame, "SearchBoxTemplate")
     searchBox:SetSize(200, 20)

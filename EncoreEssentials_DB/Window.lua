@@ -62,7 +62,7 @@ local RecipeNames = ns.RecipeNames or {}
 local DEFAULT_W, DEFAULT_H = 1100, 680
 local MIN_W, MIN_H = 1000, 560
 local TREE_W = 250
-local PANE_TOP, PANE_BOTTOM = -62, 34 -- PANE_TOP: -34 in the Soft look (no portrait), set in createWindow
+local PANE_TOP, PANE_BOTTOM = -62, 34 -- PANE_TOP: under the medallion in the Soft look, set in createWindow
 local TILE_GAP, COL_GAP, NAME_MIN = 12, 6, 110
 -- Item icon sizes in the item grid (pixels); "normal" is twice "small", "large" three times.
 local ICON_SIZES = { small = 18, normal = 36, large = 54 }

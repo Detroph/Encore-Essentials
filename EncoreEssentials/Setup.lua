@@ -501,7 +501,7 @@ local function buildRail(top)
         end)
         if i < #STEPS then
             local line = rail:CreateTexture(nil, "ARTWORK")
-            line:SetColorTexture(0.92, 0.58, 0.22, 0.3)
+            line:SetColorTexture(0.85, 0.69, 0.47, 0.3)
             line:SetSize(1, 6)
             line:SetPoint("TOPLEFT", 24, -(y + 38))
         end
@@ -554,7 +554,7 @@ local function createWindow()
         end
     end
 
-    local top = -UI.PaneTop(-66, -40) -- the Encore frame has the portrait in the corner
+    local top = -UI.PaneTop(-66) -- the Encore frame has the portrait in the corner
     frame.rail = buildRail(top)
     local v = CreateFrame("Frame", nil, frame)
     v:SetPoint("TOPLEFT", 12 + RAIL_W + 8, -top)

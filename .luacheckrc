@@ -41,7 +41,7 @@ read_globals = {
     "DeclineGroup", "Dismount", "ERR_FISH_ESCAPED", "ERR_FISH_NOT_HOOKED", "ERR_INV_FULL", "ERR_ITEM_MAX_COUNT",
     "EditModeManagerFrame", "Enum", "EquipItemByName", "FACTION_ALLIANCE", "FACTION_HORDE",
     "FCF_OpenTemporaryWindow", "FauxScrollFrame_GetOffset", "FlashClientIcon", "FocusFrame",
-    "GameFontDisableSmall", "GameFontHighlightSmall", "GameFontNormalLarge", "GameFontNormalSmall",
+    "GameFontDisableSmall", "GameFontNormal", "GameFontHighlight", "GameFontHighlightSmall", "GameFontNormalLarge", "GameFontNormalSmall",
     "GameTimeFrame", "GameTooltip", "GatherLite", "GeneralDockManager", "GetActiveTitle",
     "GetAreaSpiritHealerTime", "GetAuctionItemLink", "GetAuctionSellItemInfo", "GetAvailableQuestInfo",
     "GetBattlefieldArenaFaction", "GetBattlefieldPortExpiration", "GetBattlefieldScore", "GetBattlefieldStatus",

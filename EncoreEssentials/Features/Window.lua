@@ -21,7 +21,7 @@ local TREE_ROW = 26         -- one feature row in the tree
 local GROUP_ROW = 22        -- a heading or plain entry in a list
 local GRID_ROW = 54         -- one result in Search all and the Overview
 local CARD_MIN = 380        -- a card column is at least this wide (but there are always two, unless one card)
-local PANE_TOP, PANE_BOTTOM = -62, 34 -- PANE_TOP is -34 in the Soft look (no portrait), set in create()
+local PANE_TOP, PANE_BOTTOM = -62, 34 -- PANE_TOP sits under the medallion in the Soft look, set in create()
 local ICONS = "Interface\\Icons\\"
 
 -- Side tabs, top to bottom. A gap follows Search all and the Overview.

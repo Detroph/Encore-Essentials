@@ -18,14 +18,14 @@ local Encore = ns.Encore
 local UI = {}
 Encore.UI = UI
 
-UI.COPPER = { 0.92, 0.58, 0.22 }
-UI.GOLD = { 1, 0.82, 0 }
-UI.INK = { 0.95, 0.90, 0.81 }
-UI.DIM = { 0.64, 0.57, 0.47 }
-UI.RED = { 0.78, 0.15, 0.11 }
+UI.COPPER = { 0.85, 0.69, 0.47 }
+UI.GOLD = { 0.96, 0.84, 0.60 }
+UI.INK = { 0.94, 0.91, 0.86 }
+UI.DIM = { 0.62, 0.59, 0.56 }
+UI.RED = { 0.66, 0.17, 0.26 }
 UI.GREEN = { 0.45, 0.85, 0.40 }
-UI.TEAL = { 0.07, 0.78, 0.78 }
-UI.BG = { 0.08, 0.06, 0.04 }
+UI.TEAL = { 0.40, 0.72, 0.72 }
+UI.BG = { 0.07, 0.06, 0.07 }
 
 UI.FONT_TITLE = "Interface\\AddOns\\EncoreEssentials\\Media\\MarcellusSC.ttf"
 UI.FONT_MODERN = "Interface\\AddOns\\EncoreEssentials\\Media\\BarlowSemiCondensed-SemiBold.ttf"
@@ -33,21 +33,22 @@ UI.FONT_MODERN = "Interface\\AddOns\\EncoreEssentials\\Media\\BarlowSemiCondense
 UI.LOOKS = { "encore", "modern" }
 UI.look = "encore"
 local LOOK_COLOURS = {
-    encore = { COPPER = { 0.92, 0.58, 0.22 }, GOLD = { 1, 0.82, 0 }, INK = { 0.95, 0.90, 0.81 }, DIM = { 0.64, 0.57, 0.47 },
-        BG = { 0.08, 0.06, 0.04 }, RED = { 0.78, 0.15, 0.11 }, TEAL = { 0.07, 0.78, 0.78 } },
-    -- Soft: sand instead of copper, a pale gold, warm ink, a muted red and teal
-    modern = { COPPER = { 0.84, 0.67, 0.49 }, GOLD = { 0.96, 0.82, 0.50 }, INK = { 0.93, 0.89, 0.85 }, DIM = { 0.62, 0.57, 0.51 },
-        BG = { 0.118, 0.094, 0.078 }, RED = { 0.80, 0.38, 0.34 }, TEAL = { 0.43, 0.77, 0.75 } },
+    -- Encore: matches the module icons (2026-12): brushed gold rim, wine red, slate teal on near-black slate
+    encore = { COPPER = { 0.85, 0.69, 0.47 }, GOLD = { 0.96, 0.84, 0.60 }, INK = { 0.94, 0.91, 0.86 }, DIM = { 0.62, 0.59, 0.56 },
+        BG = { 0.07, 0.06, 0.07 }, RED = { 0.66, 0.17, 0.26 }, TEAL = { 0.40, 0.72, 0.72 } },
+    -- Soft: a paler gold, warm ink, muted wine and slate teal
+    modern = { COPPER = { 0.82, 0.71, 0.56 }, GOLD = { 0.93, 0.83, 0.64 }, INK = { 0.93, 0.90, 0.87 }, DIM = { 0.61, 0.58, 0.56 },
+        BG = { 0.105, 0.095, 0.10 }, RED = { 0.74, 0.34, 0.41 }, TEAL = { 0.47, 0.73, 0.73 } },
 }
 -- Soft's hairline: a pale sand edge at low alpha (SOFT_EDGE_A), for buttons, panels, wells and dropdowns.
-local MODERN_EDGE = { 0.92, 0.75, 0.57 }
+local MODERN_EDGE = { 0.88, 0.79, 0.66 }
 local SOFT_EDGE_A = 0.14
 function UI.IsSoft() return UI.look == "modern" end
--- Where a window's own content starts. The Encore frame has the portrait in the top-left corner; Soft has a
--- title bar instead. TitleInset: left edge of a strip beside the portrait (tabs, header text); PaneTop: the top
--- of a full-width pane under the title.
-function UI.TitleInset(encore, soft) return UI.look == "modern" and (soft or 10) or (encore or 64) end
-function UI.PaneTop(encore, soft) return UI.look == "modern" and (soft or -34) or (encore or -62) end
+-- Where a window's own content starts. The Encore frame has the portrait in the top-left corner; Soft has the round
+-- medallion there (UI.SOFT_LEFT / UI.SOFT_TOP, set with it below). TitleInset: left edge of a strip beside the
+-- portrait (tabs, header text); PaneTop: the top of a full-width pane under the title.
+function UI.TitleInset(encore, soft) return UI.look == "modern" and (soft or UI.SOFT_LEFT) or (encore or 64) end
+function UI.PaneTop(encore, soft) return UI.look == "modern" and (soft or -UI.SOFT_TOP) or (encore or -62) end
 ---------------------------------------------------------------------------
 -- Small on-screen widgets (Encore-PvP's resurrection timer and the like): every look decision for them lives here,
 -- so widget code reads UI.Widget() instead of checking UI.look. Colours are the kit's own tables (changed in place
@@ -349,10 +350,10 @@ end
 -- picked: b:SetOn(true) lights it (the chosen mode or tab), style "on" starts it lit.
 -- Soft: flat dark with a quiet edge that turns sand on hover, muted red when picked.
 local BUTTON = {
-    encore = { off = { { 0.09, 0.06, 0.04 }, { 0.17, 0.13, 0.09 } }, on = { { 0.23, 0.01, 0 }, { 0.76, 0.08, 0.05 } } },
+    encore = { off = { { 0.07, 0.05, 0.06 }, { 0.15, 0.12, 0.13 } }, on = { { 0.20, 0.03, 0.07 }, { 0.56, 0.13, 0.21 } } },
     -- Soft: a faint sand wash with a hairline and rounded corners; picked = muted red (drawn by softButton)
-    modern = { off = { { 0.92, 0.75, 0.57 } }, offA = 0.07, on = { { 0.69, 0.29, 0.25 } }, edge = MODERN_EDGE, edgeA = SOFT_EDGE_A,
-        onEdge = { 0.80, 0.38, 0.34 }, hoverEdge = { 0.84, 0.67, 0.49 }, hoverA = 0.6 },
+    modern = { off = { { 0.88, 0.79, 0.66 } }, offA = 0.07, on = { { 0.52, 0.19, 0.26 } }, edge = MODERN_EDGE, edgeA = SOFT_EDGE_A,
+        onEdge = { 0.74, 0.34, 0.41 }, hoverEdge = { 0.82, 0.71, 0.56 }, hoverA = 0.6 },
 }
 local function softButton(b, look)
     b.bgOn = UI.Round(b, 5, { look.on[1][1], look.on[1][2], look.on[1][3], 1 }, "BACKGROUND", 0)
@@ -448,7 +449,7 @@ function UI.Well(parent)
     bg:SetAllPoints()
     if UI.look == "modern" then
         bg:Hide()
-        softPane(f, 6, { 0.047, 0.031, 0.02, 0.30 }, 0.07)
+        softPane(f, 6, { 0.04, 0.03, 0.035, 0.30 }, 0.07)
     else
         bg:SetColorTexture(0.016, 0.012, 0.008, 0.72)
         UI.Border(f, { 0, 0, 0 }, 1)
@@ -461,10 +462,10 @@ end
 -- rows). UI.Card(f, warm) paints an existing frame or button; warm = a faint gold fill (the Encore Essentials card).
 -- f:SetPicked(on) gives the card the copper edge of a picked card.
 local CARD = {
-    modern = { fill = { 1, 0.94, 0.88, 0.035 }, warm = { 0.96, 0.82, 0.50, 0.05 }, edge = MODERN_EDGE, edgeA = 0.10 },
-    encore = { fill = { 0, 0, 0, 0.32 }, warm = { 0.92, 0.58, 0.22, 0.07 }, edge = { 0.92, 0.58, 0.22 }, edgeA = 0.22 },
+    modern = { fill = { 1, 0.95, 0.92, 0.035 }, warm = { 0.93, 0.83, 0.64, 0.05 }, edge = MODERN_EDGE, edgeA = 0.10 },
+    encore = { fill = { 0, 0, 0, 0.32 }, warm = { 0.85, 0.69, 0.47, 0.07 }, edge = { 0.85, 0.69, 0.47 }, edgeA = 0.22 },
 }
-local PICKED = { 0.92, 0.58, 0.22 }
+local PICKED = { 0.85, 0.69, 0.47 }
 function UI.Card(f, warm)
     local look = CARD[UI.look] or CARD.encore
     local fill = warm and look.warm or look.fill
@@ -621,8 +622,8 @@ end
 ---------------------------------------------------------------------------
 UI.ICON_MASK, UI.ICON_FRAME = UI.MEDIA .. "icon-mask", UI.MEDIA .. "icon-frame"
 local TAB_FRAME = {
-    modern = { body = { 0.145, 0.118, 0.098, 1 }, ring = { 0.17, 0.137, 0.114 }, line = { 0.96, 0.82, 0.50, 0.85 }, off = { 0.92, 0.75, 0.57, 0.20 }, glow = { 0.96, 0.82, 0.50 } },
-    encore = { body = { 0.05, 0.035, 0.025, 1 }, ring = { 0.03, 0.02, 0.016 }, line = { 0.92, 0.58, 0.22, 1 }, off = { 0.46, 0.29, 0.13, 1 }, glow = { 0.92, 0.58, 0.22 } },
+    modern = { body = { 0.13, 0.12, 0.125, 1 }, ring = { 0.155, 0.14, 0.145 }, line = { 0.93, 0.83, 0.64, 0.85 }, off = { 0.88, 0.79, 0.66, 0.20 }, glow = { 0.93, 0.83, 0.64 } },
+    encore = { body = { 0.055, 0.045, 0.05, 1 }, ring = { 0.03, 0.025, 0.03 }, line = { 0.85, 0.69, 0.47, 1 }, off = { 0.43, 0.35, 0.25, 1 }, glow = { 0.85, 0.69, 0.47 } },
 }
 function UI.SideTab(parent, icon, title, onClick, side)
     local look = TAB_FRAME[UI.look] or TAB_FRAME.encore
@@ -681,8 +682,8 @@ end
 
 -- The Encore frame on a PortraitFrameTemplate frame: the module's icon in the portrait (the Encore crest unless
 -- given), the frame tinted copper, the gem in the bottom corner.
--- Soft hides the frame art and draws a flat panel with
--- a title bar: the module icon at its left, the title beside it, a small teal gem by the close button.
+-- Soft hides the frame art and draws a rounded warm panel with a slim title bar and the module icon in a round
+-- medallion over the top-left corner, the title beside it.
 -- frame.title is the title text, so frame.title:SetText() works on every Encore window.
 local function modernClose(button)
     for _, get in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetHighlightTexture", "GetDisabledTexture" }) do
@@ -702,6 +703,10 @@ local function modernClose(button)
     button:HookScript("OnLeave", function() for _, l in ipairs(lines) do l:SetColorTexture(UI.DIM[1], UI.DIM[2], UI.DIM[3], 1) end end)
 end
 
+-- The Soft medallion: its size, and how far it sticks out past the window's top and left edges
+local MEDALLION, MEDALLION_OUT = 62, 16 -- its centre 15 units in from the top and left edges (Det 2026-12-02)
+-- Where content may start beside it (left) and under it (top), for windows that lay out their own tops
+UI.SOFT_LEFT, UI.SOFT_TOP = MEDALLION - MEDALLION_OUT + 8, MEDALLION - MEDALLION_OUT + 6
 local function modernFrame(f, icon)
     for _, key in ipairs({ "NineSlice", "PortraitContainer", "PortraitButton", "Bg", "TopTileStreaks", "TitleBg" }) do
         local region = f[key]
@@ -713,7 +718,7 @@ local function modernFrame(f, icon)
     UI.Round(f, 9, { 0, 0, 0, 0.5 }, "BACKGROUND", -8, -1)
     UI.Round(f, 8, { 0.125, 0.10, 0.084, 0.95 }, "BACKGROUND", -7)
     UI.RoundEdge(f, 8, { MODERN_EDGE[1], MODERN_EDGE[2], MODERN_EDGE[3], 0.13 }, "BORDER", 0)
-    local tint = { 0.92, 0.75, 0.57, 0.05 }
+    local tint = { 0.88, 0.79, 0.66, 0.05 }
     local bar = UI.Round(f, 8, tint, "BORDER", 1, 1)
     -- the bar is the top 27 units: its lower corners are squared off by a band of the same tint
     for i = 3, 4 do bar.parts[i]:ClearAllPoints() end
@@ -723,12 +728,29 @@ local function modernFrame(f, icon)
     line:SetPoint("TOPLEFT", 1, -27); line:SetPoint("TOPRIGHT", -1, -27)
     line:SetHeight(1)
     line:SetColorTexture(tint[1], tint[2], tint[3], 0.10)
-    f.titleIcon = f:CreateTexture(nil, "ARTWORK")
-    f.titleIcon:SetSize(20, 20)
-    f.titleIcon:SetPoint("TOPLEFT", 8, -4)
+    -- The module icon as a round medallion over the top-left corner, as big as the portrait in the Encore look and
+    -- sticking out of the window by the same amount on the top and the left (Det 2026-12-02). Its own frame, so it
+    -- draws over the window's panes.
+    local m = CreateFrame("Frame", nil, f)
+    m:SetSize(MEDALLION, MEDALLION)
+    m:SetPoint("TOPLEFT", -MEDALLION_OUT, MEDALLION_OUT)
+    m:SetFrameLevel((f:GetFrameLevel() or 1) + 20)
+    local function disc(layer, sub, size, colour)
+        local t = m:CreateTexture(nil, layer, nil, sub)
+        t:SetTexture(CORNER)
+        t:SetSize(size, size)
+        t:SetPoint("CENTER", 0, size > MEDALLION + 2 and -2 or 0)
+        t:SetVertexColor(colour[1], colour[2], colour[3], colour[4])
+        return t
+    end
+    -- the module icons carry their own gold rim (Det's upscaled set), so only a soft shadow goes under the icon
+    disc("BACKGROUND", 0, MEDALLION + 6, { 0, 0, 0, 0.45 })
+    f.titleIcon = m:CreateTexture(nil, "ARTWORK")
+    f.titleIcon:SetAllPoints()
     f.titleIcon:SetTexture(icon or UI.CREST)
+    f.medallion = m
     f.title:ClearAllPoints()
-    f.title:SetPoint("LEFT", f.titleIcon, "RIGHT", 7, 0)
+    f.title:SetPoint("LEFT", f, "TOPLEFT", MEDALLION - MEDALLION_OUT + 8, -14)
     f.title:SetPoint("RIGHT", f, "TOPRIGHT", -64, -14)
     f.title:SetJustifyH("LEFT")
     UI.TitleFont(f.title, 14)
@@ -741,6 +763,7 @@ local function modernFrame(f, icon)
     if f.CloseButton then modernClose(f.CloseButton) end
 end
 
+local PORTRAIT_UP = 2
 function UI.Skin(f, icon, dark)
     -- The frame's own background, as Encore-DB has it; dark = true lays a dark brown one over it (the profession
     -- window's darkness, for panels beside it).
@@ -764,6 +787,16 @@ function UI.Skin(f, icon, dark)
     if portrait then
         portrait:SetTexture(icon or UI.CREST)
         portrait:SetTexCoord(0, 1, 0, 1)
+        -- The Encore icons carry their own round rim; centre it in the ring of the frame art (measured on Det's
+        -- 2026-12-02 screenshot: 2 units above the game's portrait slot)
+        if not f.encorePortraitMoved and portrait.GetPoint then
+            local points = {}
+            for i = 1, (portrait.GetNumPoints and portrait:GetNumPoints() or 1) do points[i] = { portrait:GetPoint(i) } end
+            if points[1] and points[1][1] then
+                for _, pt in ipairs(points) do portrait:SetPoint(pt[1], pt[2], pt[3], pt[4] or 0, (pt[5] or 0) + PORTRAIT_UP) end
+                f.encorePortraitMoved = true
+            end
+        end
     end
     if f.NineSlice then
         for _, region in ipairs({ f.NineSlice:GetRegions() }) do
