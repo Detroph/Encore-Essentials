@@ -26,5 +26,4 @@ GroupQuests.lua
 Hub.lua
 Minimap.lua
 QuestRewards.lua
-Skins\AtlasLoot.lua
 Options.lua

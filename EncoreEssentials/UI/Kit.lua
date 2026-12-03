@@ -445,11 +445,6 @@ end
 -- Soft: flat and darker with one quiet edge.
 function UI.Well(parent)
     local f = CreateFrame("Frame", nil, parent)
-    UI.PaintWell(f)
-    return f
-end
--- The well's look drawn on a frame that already exists (another addon's inset panel, for the skins).
-function UI.PaintWell(f)
     local bg = f:CreateTexture(nil, "BACKGROUND")
     bg:SetAllPoints()
     if UI.look == "modern" then
@@ -460,7 +455,7 @@ function UI.PaintWell(f)
         UI.Border(f, { 0, 0, 0 }, 1)
         innerBorder(f, UI.COPPER, 0.22)
     end
-    return bg
+    return f
 end
 
 -- A card: a lighter pane for one item of a grid (the Encore window's modules, the setup window's looks and module
@@ -630,10 +625,10 @@ local TAB_FRAME = {
     modern = { body = { 0.13, 0.12, 0.125, 1 }, ring = { 0.155, 0.14, 0.145 }, line = { 0.93, 0.83, 0.64, 0.85 }, off = { 0.88, 0.79, 0.66, 0.20 }, glow = { 0.93, 0.83, 0.64 } },
     encore = { body = { 0.055, 0.045, 0.05, 1 }, ring = { 0.03, 0.025, 0.03 }, line = { 0.85, 0.69, 0.47, 1 }, off = { 0.43, 0.35, 0.25, 1 }, glow = { 0.85, 0.69, 0.47 } },
 }
--- The side tab's art on a button that already has its icon texture (UI.SideTab, and the skins for other addons'
--- tabs). grow = true: the picked tab gets wider (only for tabs the kit lays out itself).
-function UI.DressSideTab(b, icon, side, grow)
+function UI.SideTab(parent, icon, title, onClick, side)
     local look = TAB_FRAME[UI.look] or TAB_FRAME.encore
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(50, 50)
     b.side = side or "LEFT"
     if UI.look == "modern" then
         UI.Round(b, 8, look.body, "BACKGROUND", 0)
@@ -646,7 +641,10 @@ function UI.DressSideTab(b, icon, side, grow)
         b.edge = innerBorder(b, { 0.29, 0.22, 0.16 }, 1)
     end
     -- the icon, cut to a rounded square by the mask, so the game's own black icon edge never shows
-    b.icon = icon
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetSize(36, 36)
+    b.icon:SetPoint("CENTER", b.side == "LEFT" and -2 or 2, 0)
+    b.icon:SetTexture(icon)
     b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
     if b.CreateMaskTexture and b.icon.AddMaskTexture then
         local mask = b:CreateMaskTexture()
@@ -674,20 +672,9 @@ function UI.DressSideTab(b, icon, side, grow)
         self.frame:SetVertexColor(c[1], c[2], c[3], c[4] or 1)
         self.glow:SetShown(self.on)
         self.dim:SetShown(not self.on)
-        if grow then self:SetWidth(self.on and 54 or 50) end
+        self:SetWidth(self.on and 54 or 50)
     end
     b:SetOn(false)
-    return b
-end
-
-function UI.SideTab(parent, icon, title, onClick, side)
-    local b = CreateFrame("Button", nil, parent)
-    b:SetSize(50, 50)
-    local tex = b:CreateTexture(nil, "ARTWORK")
-    tex:SetSize(36, 36)
-    tex:SetPoint("CENTER", (side or "LEFT") == "LEFT" and -2 or 2, 0)
-    tex:SetTexture(icon)
-    UI.DressSideTab(b, tex, side, true)
     if title then UI.Tooltip(b, title) end
     b:SetScript("OnClick", function(self, button) if onClick then onClick(self, button) end end)
     return b
