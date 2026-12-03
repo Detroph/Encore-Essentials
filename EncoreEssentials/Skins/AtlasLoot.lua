@@ -7,9 +7,6 @@
 -- Soft medallion), UI.PaintWell for the panels, UI.DressSideTab for the module tabs, UI.StyleTooltip for tooltips.
 -- Nothing of AtlasLoot's code is copied; only its theme API and the names of its frame builders are used.
 --
--- Load order: AtlasLoot builds its window while it loads, so this has to be in place first. The tiny addon
--- !EncoreEssentials_Early ("!" sorts first, depends on EncoreEssentials) makes the game load Encore before AtlasLoot.
---
 -- Optional: Options > Encore Essentials > "Encore look for AtlasLoot" (settings.skinAtlasLoot, on unless false).
 -- While it is on, AtlasLoot shows the Encore theme whatever theme is picked in AtlasLoot's own settings; turned off,
 -- AtlasLoot's own choice is back after a reload. AtlasLoot themes apply when its window is first built, so changes
@@ -210,13 +207,6 @@ function Skin.Install()
     if not (Theme and type(Theme.Register) == "function" and type(Theme.GetKey) == "function") then return false end
     Skin.installed = true
     if not Skin.Enabled() then return true end
-    -- AtlasLoot builds its window while it loads. Encore gets there first only with the "load early" addon
-    -- (!EncoreEssentials_Early); without it the window is already drawn in AtlasLoot's own look.
-    if gui.frame then
-        Skin.late = true
-        Encore:Print(ns.L.ATLASLOOT_SKIN_LATE)
-        return true
-    end
     local ok, err = pcall(function()
         Theme.Register(KEY, theme())
         -- while the skin is on, AtlasLoot's window uses the Encore theme (AtlasLoot's own saved choice is untouched)
@@ -224,21 +214,6 @@ function Skin.Install()
         Theme.GetKey = function(...)
             if Skin.Enabled() and Theme.themes and Theme.themes[KEY] then return KEY end
             return getKey(...)
-        end
-        -- The Encore look is drawn on AtlasLoot's Atlas Nav window. A player on AtlasLoot's Classic window gets Atlas
-        -- Nav while the skin is on: the choice is set back right after the window is built, so it stays saved and
-        -- returns when the skin is turned off.
-        if type(gui.Create) == "function" then
-            local create = gui.Create
-            gui.Create = function(...)
-                local db = AL.db and AL.db.GUI
-                local saved = db and db.style
-                if saved == "legacy" and Skin.Enabled() then db.style = "nav" end
-                local results = { pcall(create, ...) }
-                if saved == "legacy" and db then db.style = saved end
-                if not results[1] then error(results[2], 0) end
-                return unpack(results, 2)
-            end
         end
         local chrome = gui.NavChrome
         if chrome then
@@ -271,9 +246,8 @@ StaticPopupDialogs["ENCORE_RELOAD_ATLASLOOT"] = {
     hideOnEscape = true,
 }
 
--- AtlasLoot builds its window in its own ADDON_LOADED. With !EncoreEssentials_Early, Encore loads first, so this frame
--- is registered before AtlasLoot's and runs first on AtlasLoot's ADDON_LOADED: AtlasLoot's files are loaded by then
--- (the theme list exists), its window is not built yet.
+-- AtlasLoot usually loads before Encore (A before E), and its window is built when it is first opened: install as
+-- soon as both Encore's settings and AtlasLoot are there.
 local events = CreateFrame("Frame")
 events:RegisterEvent("ADDON_LOADED")
 events:RegisterEvent("PLAYER_LOGIN")
