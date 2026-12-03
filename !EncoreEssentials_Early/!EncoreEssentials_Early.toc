@@ -1,0 +1,10 @@
+## Interface: 16001
+## Title: |cffeb9339Encore|r Essentials (load early)
+## Notes: Loads Encore Essentials before AtlasLoot, so the Encore look for AtlasLoot can apply. Has no settings of its own.
+## Author: Encore
+## X-License: GPL-3.0
+## Version: @project-version@
+## IconTexture: Interface\AddOns\EncoreEssentials\Media\encore-icon
+## Dependencies: EncoreEssentials
+
+Early.lua

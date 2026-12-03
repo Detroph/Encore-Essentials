@@ -1,0 +1,4 @@
+-- Encore Essentials (load early): this addon holds no code. The game loads addons in folder-name order, so AtlasLoot
+-- (A) loads before EncoreEssentials (E) and builds its window while loading, before Encore can add its look. The "!" at
+-- the start of this folder's name puts it first in that order, and its dependency on EncoreEssentials makes the game
+-- load EncoreEssentials before it, so before AtlasLoot. The AtlasLoot look itself is EncoreEssentials\Skins\AtlasLoot.lua.
