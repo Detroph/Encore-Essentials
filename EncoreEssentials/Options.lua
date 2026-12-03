@@ -25,10 +25,13 @@ local root -- the "Encore Essentials" category
 --   { kind = "dropdown", key = ..., name = ..., tooltip = ..., get = fn, set = fn(value), default = v,
 --     options = { { value, label }, ... }, varType = "number" | "string" }
 --   { kind = "button", name = ..., text = ..., tooltip = ..., onClick = fn }
+--   any entry may have only = fn: left out when it returns false
 local function build(category, layout, list)
     local byKey = {}
     for _, o in ipairs(list) do
-        if o.kind == "header" then
+        if o.only and not o.only() then
+            -- left out: shown only when it applies (o.only, e.g. the AtlasLoot skin without AtlasLoot)
+        elseif o.kind == "header" then
             if CreateSettingsListSectionHeaderInitializer then
                 layout:AddInitializer(CreateSettingsListSectionHeaderInitializer(o.text))
             end
@@ -93,6 +96,10 @@ local MAIN = {
         options = { { "encore", L.LOOK_ENCORE }, { "modern", L.LOOK_MODERN } },
         get = function() return Encore.db.settings.look == "modern" and "modern" or "encore" end,
         set = function(v) Encore:SetLook(v) end },
+    { kind = "checkbox", key = "SkinAtlasLoot", name = L.OPT_ATLASLOOT_SKIN, tooltip = L.OPT_ATLASLOOT_SKIN_TIP, default = true,
+        only = function() return Encore.AtlasLootSkin and Encore.AtlasLootSkin.Present() end,
+        get = function() return Encore.AtlasLootSkin.Enabled() end,
+        set = function(v) Encore.AtlasLootSkin.SetEnabled(v) end },
     { kind = "checkbox", key = "LoginMessage", name = L.MENU_LOGIN_MESSAGE, tooltip = L.OPT_LOGIN_MESSAGE_TIP, default = false,
         get = function() return Encore.db.settings.showLoginMessage end,
         set = function(v) Encore.db.settings.showLoginMessage = v end },
