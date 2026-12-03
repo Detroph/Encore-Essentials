@@ -4,8 +4,7 @@
 -- switches that its own window code reads. This file adds an "Encore" theme built from the Encore UI kit's colours,
 -- and dresses the parts AtlasLoot makes from the game's frame templates (AtlasLoot.GUI.NavChrome: the window, the inner
 -- panels, the side tabs) with the kit, the way every Encore window is drawn: UI.Skin for the window (portrait frame or
--- Soft medallion), UI.PaintWell for the panels, UI.StyleTooltip for tooltips. The module tabs keep
--- AtlasLoot's own drawing (it adds its own icon, frame and glow on them), in the theme's Encore colours.
+-- Soft medallion), UI.PaintWell for the panels, UI.DressSideTab for the module tabs, UI.StyleTooltip for tooltips.
 -- Nothing of AtlasLoot's code is copied; only its theme API and the names of its frame builders are used.
 --
 -- Load order: AtlasLoot builds its window while it loads, so this has to be in place first. The tiny addon
@@ -155,6 +154,18 @@ local function dressInset(inset)
     UI.PaintWell(inset)
 end
 
+-- A module tab on the right edge: the Encore side tab
+local function dressTab(tab)
+    if not tab or tab.encoreDressed or not tab.Icon then return end
+    tab.encoreDressed = true
+    hideArt(tab, tab.Icon)
+    UI.DressSideTab(tab, tab.Icon, "RIGHT")
+    if type(tab.SetChecked) == "function" then
+        hooksecurefunc(tab, "SetChecked", function(self, checked) self:SetOn(checked) end)
+    end
+    if tab.GetChecked then tab:SetOn(tab:GetChecked()) end
+end
+
 -- Wraps one of AtlasLoot's builders so what it returns is dressed; a dressing that fails leaves AtlasLoot's part as is.
 local function wrap(chrome, name, dress)
     local original = chrome[name]
@@ -233,6 +244,7 @@ function Skin.Install()
         if chrome then
             wrap(chrome, "Window", dressWindow)
             wrap(chrome, "Inset", dressInset)
+            wrap(chrome, "SideTab", dressTab)
         end
         hookTooltip()
         Skin.active = true
