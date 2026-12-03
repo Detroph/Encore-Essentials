@@ -260,6 +260,11 @@ local function buildCraft(p)
     }, {
         sort = { key = "skill", desc = false },
         tooltip = function(st, tt) return P.StepTooltip(tt, st) end,
+        onRowClick = function(st)
+            if st.kind ~= "done" then return end
+            P:DB().doneOpen = not st.open
+            P:Refresh()
+        end,
     })
 
     v.shop = CreateFrame("CheckButton", nil, v, "UICheckButtonTemplate")
@@ -511,6 +516,9 @@ function P.StepTooltip(tt, st)
             tt:AddLine((t.text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")), 1, 1, 1, true)
             if t.sub ~= "" then tt:AddLine(t.sub, 0.64, 0.57, 0.47, true) end
         end
+    elseif st.kind == "done" then
+        tt:SetText("Completed", 1, 0.82, 0)
+        tt:AddLine(("The %d steps your skill has already passed. Click to %s them."):format(st.count, st.open and "hide" or "show"), 1, 1, 1, true)
     elseif st.kind == "gap" then
         tt:SetText("No trainer or vendor recipe", 1, 0.82, 0)
         tt:AddLine("No recipe from a trainer or a vendor gives skill-ups here. Recipes from drops, quests and reputation could.", 1, 1, 1, true)
@@ -520,8 +528,17 @@ end
 ---------------------------------------------------------------------------
 -- Showing a crafting route
 ---------------------------------------------------------------------------
-local function stepText(st, key)
+-- Where each listed step stands against the player's skill: "done", "now" or nil (still to come).
+local stepState = {}
+
+local function stepCell(st, key)
     local U = UI()
+    if st.kind == "done" then
+        -- The folding "Completed" heading
+        if key == "skill" then return st.open and "[-]" or "[+]", U.GOLD end
+        if key == "name" then return ("Completed (%d)"):format(st.count), U.GOLD end
+        return ""
+    end
     if key == "skill" then
         if st.kind == "rank" then return tostring(st.at) end
         return st.from .. "-" .. st.to
@@ -552,6 +569,16 @@ local function stepText(st, key)
         if n == 0 then return P.Coins(0) end
         return "-" .. P.Coins(n), st.unknown and { 1, 0.5, 0.25 } or NEG
     end
+end
+
+-- Steps already done read dim; the step being worked on now is marked in the Skill column.
+local function stepText(st, key)
+    local U = UI()
+    local text, colour, icon = stepCell(st, key)
+    local state = stepState[st]
+    if state == "done" then return text, U.DIM, icon end
+    if state == "now" and key == "skill" then return "> " .. text, U.COPPER, icon end
+    return text, colour, icon
 end
 
 local function stepValue(st, key)
@@ -612,6 +639,7 @@ local function showCraft(o)
         end
         for k = n + 1, #now.reag do now.reag[k]:Hide(); now.reag[k].item = nil end
         now.back:ClearAllPoints()
+        now.back:SetWordWrap(false)
         now.back:SetPoint("TOPLEFT", 8, -60 - n * 14)
         if st.sellTo and st.back then
             local back = st.back * left
@@ -622,6 +650,24 @@ local function showCraft(o)
         else
             now.back:SetText("|cffa39178Nothing to sell back from this step.|r")
         end
+    elseif st and st.kind == "rank" then
+        -- The skill has reached the cap: training the next rank is what to do now, before any craft.
+        v.nowStep = st
+        now:Show()
+        local r = st.rank
+        now.head:SetText(("NOW · AT %d"):format(st.at))
+        local tex = r.spell and C_Spell and C_Spell.GetSpellTexture and C_Spell.GetSpellTexture(r.spell)
+        now.icon:SetTexture(tex or "Interface\\Icons\\INV_Misc_Book_11")
+        now.title:SetText(hex(UI().COPPER) .. ("Train %s|r"):format(st.name))
+        local how = r.how == "book" and "Read the book" or r.how == "quest" and "Quest" or "At a trainer"
+        now.sub:SetText(("%s · %s"):format(how, P.Coins(st.cost or 0)))
+        for k = 1, #now.reag do now.reag[k]:Hide(); now.reag[k].item = nil end
+        now.back:ClearAllPoints()
+        now.back:SetPoint("TOPLEFT", 8, -60)
+        now.back:SetWordWrap(true)
+        local nxt = route.steps[idx + 1]
+        now.back:SetText(("Your skill stops at %d until you do.%s"):format(o.max,
+            nxt and nxt.kind == "craft" and (" Then: " .. nxt.name .. ", " .. nxt.from .. " to " .. nxt.to .. ".") or ""))
     else
         v.nowStep = nil
         now:Hide()
@@ -649,9 +695,24 @@ local function showCraft(o)
     v.table:ClearAllPoints()
     v.table:SetPoint("TOPLEFT", 0, -22)
     v.table:SetPoint("BOTTOMRIGHT", v, "BOTTOMLEFT", LEFTW, 38)
-    local rows = {}
-    for i = idx + 1, #route.steps do rows[#rows + 1] = route.steps[i] end
-    v.table:SetRows(rows, stepText, stepValue)
+    -- The list shows the whole route: the step in progress and those to come, sortable, and above them a
+    -- "Completed" group with the steps already done, folded unless the player opened it.
+    local rows, top = {}, {}
+    stepState = {}
+    local doneOpen = P:DB().doneOpen == true
+    for i, s in ipairs(route.steps) do
+        if i < idx then
+            stepState[s] = "done"
+            if doneOpen then top[#top + 1] = s end
+        else
+            if i == idx then stepState[s] = "now" end
+            rows[#rows + 1] = s
+        end
+    end
+    if idx > 1 then
+        table.insert(top, 1, { kind = "done", count = idx - 1, open = doneOpen })
+    end
+    v.table:SetRows(rows, stepText, stepValue, top)
 
     -- Shopping list
     local hasAPI = P.HasShoppingAPI()
