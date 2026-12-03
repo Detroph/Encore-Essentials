@@ -184,7 +184,10 @@ for (const sid of leads.setIds) {
   (setGroups[group] ||= []).push({ id: sid, name: set.name, cls: CLASS[set.reqclass] || null, side, quality: set.quality, level: set.maxlevel || set.minlevel || null, pieces });
 }
 const SET_ORDER = ['PvP sets (epic)', 'PvP sets (rare)', "Zul'Gurub", "Ruins of Ahn'Qiraj", "Temple of Ahn'Qiraj", 'Other sets'];
-const sets = SET_ORDER.filter((k) => setGroups[k]).map((k) => ({ text: k, sets: setGroups[k].sort((a, b) => (a.cls || '').localeCompare(b.cls || '') || (a.side || '').localeCompare(b.side || '') || a.name.localeCompare(b.name)) }));
+// Raids are not open in WoW Forever yet (Det, 2026-12-01): their set groups say which raid, and the Collections tab shows
+// "Drops in <raid>, once WoW Forever opens it." Drop a raid from this list when it opens.
+const RAID_NOT_OPEN = { "Zul'Gurub": "Zul'Gurub", "Ruins of Ahn'Qiraj": "Ruins of Ahn'Qiraj", "Temple of Ahn'Qiraj": "Temple of Ahn'Qiraj" };
+const sets = SET_ORDER.filter((k) => setGroups[k]).map((k) => ({ text: k, raid: RAID_NOT_OPEN[k], sets: setGroups[k].sort((a, b) => (a.cls || '').localeCompare(b.cls || '') || (a.side || '').localeCompare(b.side || '') || a.name.localeCompare(b.name)) }));
 
 // ---- Rogue poisons: learned from the rogue trainer by level ----------------------------------------------------
 const poisons = [];
@@ -245,7 +248,7 @@ L.push('}');
 L.push('-- Item sets: { text, sets = { { id, name, class, side, quality, level, pieces = { itemID, ... } } } }.');
 L.push('ns.ItemSets = {');
 for (const g of sets) {
-  L.push(`  { text = ${q(g.text)}, sets = {`);
+  L.push(`  { text = ${q(g.text)}${g.raid ? `, cat = "raid", raid = ${q(g.raid)}` : ''}, sets = {`);
   for (const s of g.sets) L.push(`    { id = ${s.id}, name = ${q(s.name)}${s.cls ? `, class = ${q(s.cls)}` : ''}${s.side ? `, side = ${q(s.side)}` : ''}, quality = ${n(s.quality)}, level = ${n(s.level)}, pieces = { ${s.pieces.join(', ')} } },`);
   L.push('  } },');
 }
