@@ -44,13 +44,13 @@ local function module(name)
     if ok and type(data) == "table" then return data end
     if not loading[name] and not skipped[name] and AL.Loader and AL.Loader.LoadModule then
         loading[name] = true
-        local ok, result = pcall(AL.Loader.LoadModule, AL.Loader, name, function()
+        local loadOk, result = pcall(AL.Loader.LoadModule, AL.Loader, name, function()
             loading[name] = nil
             local U = ui()
             if U and U.isShown() and U.state.tab == "atlasloot" then U.renderAll() end
         end)
         -- a module that is missing or turned off answers with its state and never loads: asked once only
-        if not ok or (type(result) == "string" and result ~= "InCombat") then
+        if not loadOk or (type(result) == "string" and result ~= "InCombat") then
             loading[name], skipped[name] = nil, true
         end
     end
