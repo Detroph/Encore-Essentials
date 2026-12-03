@@ -6,7 +6,7 @@
 ## Version: @project-version@
 ## IconTexture: Interface\AddOns\EncoreEssentials\Media\encore-icon
 ## Dependencies: EncoreEssentials
-## OptionalDeps: QuestieDB
+## OptionalDeps: QuestieDB, AtlasLootContinued
 ## LoadOnDemand: 1
 
 Data\Loot.lua
@@ -22,6 +22,7 @@ QuestData.lua
 QuestieLive.lua
 Templates.xml
 Layout.lua
+AtlasLootView.lua
 Window.lua
 DungeonView.lua
 WorldView.lua

@@ -145,6 +145,7 @@ local state = {
     recipesOpen = {}, -- [instance] = true or false once the player opens or closes its shared recipe drops
     band = 1, worldQuality = 4, -- World drops: level range and category shown (4 = World Epics, 3 = World Rares)
     lookIn = "all", pick = nil, -- Search all: what to look in ("all", "items", "recipes") and the result shown in detail
+    alModule = nil, alKey = nil, alPage = 1, -- AtlasLoot tab: the AtlasLoot module and list picked, and its page (boss)
     pvpSet = nil, pvpPart = nil, -- PvP tab: the PvP set group shown instead of a vendor (CollectionsView.lua), and its class
 }
 
@@ -728,6 +729,10 @@ local TABS = {
     -- the reputation frame's gold star (top left quarter of the file)
     { key = "wishlist", text = "Wishlist", icon = "Interface\\Common\\ReputationStar", coords = { 0, 0.5, 0, 0.5 } },
 }
+-- AtlasLoot: AtlasLoot's own lists, read live from the AtlasLoot addon (AtlasLootView.lua), only when it is installed
+if ns.AtlasLootView and ns.AtlasLootView.Present() then
+    table.insert(TABS, #TABS, { key = "atlasloot", text = "AtlasLoot (live)", icon = ICONS .. "INV_Box_02" })
+end
 local TAB_BY_KEY = {}
 for _, t in ipairs(TABS) do TAB_BY_KEY[t.key] = t end
 
@@ -757,11 +762,21 @@ end
 local function treeRows()
     local rows = {}
     local tab = TAB_BY_KEY[state.tab]
+    -- One group open at a time (Det 2026-12-03): opening a group closes the others in this tab.
+    local keys = {}
     local function group(key, text, entries)
         if #entries == 0 then return end
+        keys[#keys + 1] = key
         local open = not state.collapsed[key]
         rows[#rows + 1] = { kind = "cat", text = text, open = open, onClick = function()
-            state.collapsed[key] = open or nil
+            if open then
+                state.collapsed[key] = true
+            else
+                state.collapsed[key] = nil
+                for _, k in ipairs(keys) do
+                    if k ~= key then state.collapsed[k] = true end
+                end
+            end
             renderAll()
         end }
         if open then
@@ -818,6 +833,8 @@ local function treeRows()
         for _, g in ipairs(ns.CollectionsView.tree(pick)) do group(g.key, g.text, g.entries) end
     elseif state.tab == "wishlist" and ns.WishlistView then
         for _, g in ipairs(ns.WishlistView.tree(pick)) do group(g.key, g.text, g.entries) end
+    elseif state.tab == "atlasloot" and ns.AtlasLootView then
+        for _, g in ipairs(ns.AtlasLootView.tree(pick)) do group(g.key, g.text, g.entries) end
     end
     -- The picked entry opens in place: its bosses, brackets, standings or classes follow it, indented, as compact
     -- rows (the page heading moves to the top of the item list).
@@ -864,6 +881,8 @@ function sectionRows()
         ns.CollectionsView.sections(rows)
     elseif state.tab == "wishlist" and ns.WishlistView then
         ns.WishlistView.sections(rows)
+    elseif state.tab == "atlasloot" and ns.AtlasLootView then
+        ns.AtlasLootView.sections(rows)
     end
     return rows
 end
@@ -941,6 +960,7 @@ local function lootBlocks()
     if state.tab == "collections" and ns.CollectionsView and not World.on() then return ns.CollectionsView.blocks() end
     if state.tab == "pvp" and state.pvpSet and ns.CollectionsView then return ns.CollectionsView.blocks("pvp") end
     if state.tab == "wishlist" and ns.WishlistView then return ns.WishlistView.blocks() end
+    if state.tab == "atlasloot" and ns.AtlasLootView then return ns.AtlasLootView.blocks() end
     if tab.soon then
         blocks[1] = emptyLine("Nothing here yet. " .. tab.text .. " comes in a later version of Encore-DB.")
         return blocks, tab.text
@@ -2148,7 +2168,22 @@ end
 -- The browse list again (its open entry's rows change: portraits arrive, profession counts fill in)
 function renderSections()
     if not frame then return end
-    setRows(treeList, treeRows(), true)
+    local rows = treeRows()
+    setRows(treeList, rows, true)
+    -- After the window opened on the dungeon the player is in: scroll the list so that dungeon is on screen.
+    if state.scrollToPicked then
+        state.scrollToPicked = nil
+        for i, r in ipairs(rows) do
+            if r.kind == "leaf" and r.selected then
+                local function scroll()
+                    pcall(treeList.ScrollToElementDataIndex, treeList, i, ScrollBoxConstants.AlignCenter)
+                end
+                scroll()
+                C_Timer.After(0, scroll) -- again once the rows are laid out
+                break
+            end
+        end
+    end
 end
 
 function renderAll()
@@ -2517,6 +2552,12 @@ function DB:ShowCurrentInstance()
     if not found then return false end
     state.autoInstance = id
     if state.inst ~= found then state.inst, state.boss = found, 1 end
+    -- its group (Dungeons or Raids) opens, the others close, and the list scrolls to it
+    local inst = Loot.instances[found]
+    for _, g in ipairs(ns.DungeonView.GROUPS or {}) do
+        state.collapsed[g.key] = (not g.test(inst)) or nil
+    end
+    state.scrollToPicked = true
     state.tab = "dungeons"
     settings().tab = "dungeons"
     return true
