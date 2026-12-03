@@ -28,13 +28,10 @@ local root -- the "Encore Essentials" category
 --   any entry may have only = fn: left out when it returns false
 local function build(category, layout, list)
     local byKey = {}
-    local shown = {}
     for _, o in ipairs(list) do
-        -- o.only: listed only when it applies (e.g. the AtlasLoot skin needs AtlasLoot)
-        if not o.only or o.only() then shown[#shown + 1] = o end
-    end
-    for _, o in ipairs(shown) do
-        if o.kind == "header" then
+        if o.only and not o.only() then
+            -- left out: shown only when it applies (o.only, e.g. the AtlasLoot skin without AtlasLoot)
+        elseif o.kind == "header" then
             if CreateSettingsListSectionHeaderInitializer then
                 layout:AddInitializer(CreateSettingsListSectionHeaderInitializer(o.text))
             end
