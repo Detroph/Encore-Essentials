@@ -552,7 +552,7 @@ function Feed.Load()
         end
     end
     if Feed.Build() then
-        if waiting then Feed.state = "loading" end
+        if waiting or next(pending) then Feed.state = "loading" end
         return true
     end
     return false
