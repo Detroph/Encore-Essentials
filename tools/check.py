@@ -73,6 +73,11 @@ def check_syntax(files):
 
 
 # 2. .toc and .xml -------------------------------------------------------------------------------------------
+def is_gitignored(path):
+    return os.path.exists(os.path.join(ROOT, ".git")) and subprocess.run(
+        ["git", "-C", ROOT, "check-ignore", "-q", "--no-index", rel(path)]).returncode == 0
+
+
 def check_toc():
     loaded = set()
     for addon in ADDONS:
@@ -90,6 +95,8 @@ def check_toc():
             if not line or line.startswith("#"):
                 continue
             path = os.path.join(folder, *line.replace("\\", "/").split("/"))
+            if not exists_exact(path) and is_gitignored(path):
+                continue  # local-only file (Encore-DB's data): the game skips a missing .toc entry
             if not exists_exact(path):
                 problems.append(f"toc: {rel(toc)} lists {line}, which doesn't exist (check the letter case)")
                 continue

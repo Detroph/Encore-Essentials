@@ -732,6 +732,11 @@ local TABS = {
 -- AtlasLoot: AtlasLoot's own lists, read live from the AtlasLoot addon (AtlasLootView.lua), only when it is installed
 if ns.AtlasLootView and ns.AtlasLootView.Present() then
     table.insert(TABS, #TABS, { key = "atlasloot", text = "AtlasLoot (live)", icon = ICONS .. "INV_Box_02" })
+    -- without Encore-DB's own data files (they are not in releases) only the AtlasLoot tab has anything to show
+    if not ns.HasData then
+        TABS = { TABS[#TABS - 1] }
+        state.tab = "atlasloot"
+    end
 end
 local TAB_BY_KEY = {}
 for _, t in ipairs(TABS) do TAB_BY_KEY[t.key] = t end
@@ -2357,7 +2362,7 @@ local function createWindow()
         local apply = function()
             if strtrim(self:GetText() or "") ~= text then return end
             state.search = text
-            if text ~= "" and state.tab ~= "search" then
+            if text ~= "" and state.tab ~= "search" and TAB_BY_KEY.search then
                 state.tab = "search"
                 settings().tab = "search"
             end

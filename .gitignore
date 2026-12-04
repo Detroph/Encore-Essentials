@@ -30,3 +30,6 @@ tools/loot/wowhead-*.mjs
 
 # Python wheels (test tooling) never ship
 *.whl
+
+# Encore-DB data files stay in local copies only, out of GitHub and releases (Det, 2026-12-04)
+EncoreEssentials_DB/Data/
