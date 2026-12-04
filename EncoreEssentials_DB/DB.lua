@@ -6,10 +6,11 @@ local Encore = _G.EncoreEssentials
 local DB = Encore:RegisterModule("DB", {})
 ns.DB = DB
 -- The data files (Data\*.lua) are kept out of the public repository and releases (Det, 2026-12-04): they live in
--- local copies only. Without them Encore-DB still opens, with empty lists and the AtlasLoot tab.
+-- local copies only. The lists come from the AtlasLoot addon (AtlasLootData.lua); without both, the lists are empty.
 ns.HasData = ns.Loot ~= nil
 ns.Loot = ns.Loot or {}
 for _, k in ipairs({ "items", "instances", "vendors", "standing", "world" }) do ns.Loot[k] = ns.Loot[k] or {} end
+ns.Loot.standing = next(ns.Loot.standing) and ns.Loot.standing or { [3] = "Unfriendly", [4] = "Neutral", [5] = "Friendly", [6] = "Honored", [7] = "Revered", [8] = "Exalted" }
 ns.Recipes, ns.RecipeSources, ns.RecipeNames = ns.Recipes or {}, ns.RecipeSources or {}, ns.RecipeNames or {}
 DB.Loot = ns.Loot
 DB.Recipes = ns.Recipes

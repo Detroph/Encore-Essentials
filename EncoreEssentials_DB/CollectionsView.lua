@@ -315,7 +315,7 @@ function View.sections(rows, where)
     local function choose(v) return function() p.setPart(v); ui().clearSearch(); ui().renderAll() end end
     local c, sg, k = current(where)
     if c then
-        rows[#rows + 1] = { kind = "head", title = c.text, meta = count(c) .. " items  ·  sources from Wowhead Forever" }
+        rows[#rows + 1] = { kind = "head", title = c.text, meta = count(c) .. " items  ·  " .. (ns.AtlasLootData and ns.AtlasLootData.state ~= "none" and "from AtlasLoot" or "sources from Wowhead Forever") }
         rows[#rows + 1] = { kind = "sec", text = "All sources", sub = count(c) .. " items", selected = p.part == nil, onClick = choose(nil) }
         for i, g in ipairs(c.groups) do
             rows[#rows + 1] = { kind = "sec", text = g.text, sub = #g.items .. (#g.items == 1 and " item" or " items"), selected = p.part == i, onClick = choose(i) }

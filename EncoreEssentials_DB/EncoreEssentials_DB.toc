@@ -16,13 +16,13 @@ Data\Portraits.lua
 Data\Wings.lua
 Data\Quests-fillin.lua
 DB.lua
+AtlasLootData.lua
 LootData.lua
 Tooltip.lua
 QuestData.lua
 QuestieLive.lua
 Templates.xml
 Layout.lua
-AtlasLootView.lua
 Window.lua
 DungeonView.lua
 WorldView.lua

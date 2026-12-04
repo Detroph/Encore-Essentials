@@ -145,7 +145,6 @@ local state = {
     recipesOpen = {}, -- [instance] = true or false once the player opens or closes its shared recipe drops
     band = 1, worldQuality = 4, -- World drops: level range and category shown (4 = World Epics, 3 = World Rares)
     lookIn = "all", pick = nil, -- Search all: what to look in ("all", "items", "recipes") and the result shown in detail
-    alModule = nil, alKey = nil, alPage = 1, -- AtlasLoot tab: the AtlasLoot module and list picked, and its page (boss)
     pvpSet = nil, pvpPart = nil, -- PvP tab: the PvP set group shown instead of a vendor (CollectionsView.lua), and its class
 }
 
@@ -512,7 +511,7 @@ end
 local whereIndex, lowerNames
 local function buildIndexes()
     whereIndex, lowerNames = {}, {}
-    for id, it in pairs(ITEMS) do lowerNames[id] = (it[1] or ""):lower() end
+    for id, it in pairs(ITEMS) do lowerNames[id] = (it[1] or GetItemInfo(id) or ""):lower() end
     for pass = 1, 2 do
         for i, inst in ipairs(Loot.instances or {}) do
             for b, boss in ipairs(inst.bosses or {}) do
@@ -729,15 +728,6 @@ local TABS = {
     -- the reputation frame's gold star (top left quarter of the file)
     { key = "wishlist", text = "Wishlist", icon = "Interface\\Common\\ReputationStar", coords = { 0, 0.5, 0, 0.5 } },
 }
--- AtlasLoot: AtlasLoot's own lists, read live from the AtlasLoot addon (AtlasLootView.lua), only when it is installed
-if ns.AtlasLootView and ns.AtlasLootView.Present() then
-    table.insert(TABS, #TABS, { key = "atlasloot", text = "AtlasLoot (live)", icon = ICONS .. "INV_Box_02" })
-    -- without Encore-DB's own data files (they are not in releases) only the AtlasLoot tab has anything to show
-    if not ns.HasData then
-        TABS = { TABS[#TABS - 1] }
-        state.tab = "atlasloot"
-    end
-end
 local TAB_BY_KEY = {}
 for _, t in ipairs(TABS) do TAB_BY_KEY[t.key] = t end
 
@@ -838,8 +828,6 @@ local function treeRows()
         for _, g in ipairs(ns.CollectionsView.tree(pick)) do group(g.key, g.text, g.entries) end
     elseif state.tab == "wishlist" and ns.WishlistView then
         for _, g in ipairs(ns.WishlistView.tree(pick)) do group(g.key, g.text, g.entries) end
-    elseif state.tab == "atlasloot" and ns.AtlasLootView then
-        for _, g in ipairs(ns.AtlasLootView.tree(pick)) do group(g.key, g.text, g.entries) end
     end
     -- The picked entry opens in place: its bosses, brackets, standings or classes follow it, indented, as compact
     -- rows (the page heading moves to the top of the item list).
@@ -886,8 +874,6 @@ function sectionRows()
         ns.CollectionsView.sections(rows)
     elseif state.tab == "wishlist" and ns.WishlistView then
         ns.WishlistView.sections(rows)
-    elseif state.tab == "atlasloot" and ns.AtlasLootView then
-        ns.AtlasLootView.sections(rows)
     end
     return rows
 end
@@ -965,7 +951,6 @@ local function lootBlocks()
     if state.tab == "collections" and ns.CollectionsView and not World.on() then return ns.CollectionsView.blocks() end
     if state.tab == "pvp" and state.pvpSet and ns.CollectionsView then return ns.CollectionsView.blocks("pvp") end
     if state.tab == "wishlist" and ns.WishlistView then return ns.WishlistView.blocks() end
-    if state.tab == "atlasloot" and ns.AtlasLootView then return ns.AtlasLootView.blocks() end
     if tab.soon then
         blocks[1] = emptyLine("Nothing here yet. " .. tab.text .. " comes in a later version of Encore-DB.")
         return blocks, tab.text
@@ -2452,9 +2437,11 @@ local function createWindow()
         GameTooltip:SetOwner(self, "ANCHOR_CURSOR")
         GameTooltip:SetText("Encore-DB data")
         GameTooltip:AddLine(DB.Credit, 1, 1, 1, true)
-        GameTooltip:AddLine("Filled in from foreverchanges.pro, Wowhead Forever and the game itself.", 1, 1, 1, true)
+        GameTooltip:AddLine(DB.CreditMore or "Filled in from foreverchanges.pro, Wowhead Forever and the game itself.", 1, 1, 1, true)
         GameTooltip:AddLine("Boss portraits from Dungeon Journal by Exehn.", 1, 1, 1, true)
-        GameTooltip:AddLine("Only what players saw in WoW Forever. No Classic or emulator data.", DIM[1], DIM[2], DIM[3], true)
+        if not DB.CreditMore then
+            GameTooltip:AddLine("Only what players saw in WoW Forever. No Classic or emulator data.", DIM[1], DIM[2], DIM[3], true)
+        end
         GameTooltip:Show()
     end)
     credit:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -2534,6 +2521,13 @@ ns.UI = {
     renderAll = function() renderAll() end,
     clearSearch = function() clearSearch() end,
     isShown = function() return frame ~= nil and frame:IsShown() end,
+    -- the lists changed (AtlasLootData.lua read AtlasLoot again, or item names arrived): work out what depends on them again
+    dataChanged = function()
+        if ns.ApplyWings then ns.ApplyWings(Loot, settings().splitBRS == true) end
+        whereIndex, World.byBand = nil, nil
+        for k in pairs(sortedRecipes) do sortedRecipes[k] = nil end
+        if frame and frame:IsShown() then renderAll() end
+    end,
 }
 
 -- Inside a dungeon or raid Encore-DB knows, opening the window shows it (once per visit, so browsing other
