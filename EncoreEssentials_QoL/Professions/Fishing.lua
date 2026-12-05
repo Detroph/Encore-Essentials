@@ -19,6 +19,9 @@ local BUTTON = "EncoreQoLFishButton"
 _G.BINDING_HEADER_ENCOREQOL = "Encore-QoL"
 _G["BINDING_NAME_CLICK " .. BUTTON .. ":LeftButton"] = "One-button fishing"
 
+-- Forever has no global EquipItemByName; it lives under C_Item.
+local EquipItemByName = (C_Item and C_Item.EquipItemByName) or _G.EquipItemByName
+
 local function fishingName() return Q.SpellName(FISHING_ID) or "Fishing" end
 
 local function isPole(link)
@@ -107,7 +110,7 @@ end
 -- Weapons you had before the pole went on.
 local function restoreWeapons()
     local saved = fish and fish:Saved().weapons
-    if type(saved) ~= "table" then return end
+    if type(saved) ~= "table" or not EquipItemByName then return end
     if saved[1] then EquipItemByName(saved[1], INVSLOT_MAINHAND or 16) end
     if saved[2] then EquipItemByName(saved[2], INVSLOT_OFFHAND or 17) end
     fish:Saved().weapons = nil
