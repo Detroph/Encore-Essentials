@@ -95,10 +95,20 @@ end
 
 -- The scoreboard lists everyone. A player stays on the list until the scoreboard has been read in full without
 -- them (a short or empty read, e.g. while it loads or the board is filtered to one side, removes nobody).
+-- SetBattlefieldScoreFaction fires UPDATE_BATTLEFIELD_SCORE straight away, which calls readScores again: without
+-- the guard that loops until the C stack overflows. The filter is also only reset once until the player opens the
+-- scoreboard again (they may filter it there), so each score update doesn't redraw Blizzard's board.
+local readingScores, factionReset
 local function readScores()
-    if not GetNumBattlefieldScores then return end
-    if SetBattlefieldScoreFaction and not (WorldStateScoreFrame and WorldStateScoreFrame:IsShown()) and not (PVPMatchScoreboard and PVPMatchScoreboard:IsShown()) then
-        SetBattlefieldScoreFaction(nil) -- both sides, unless the player is looking at a filtered board
+    if not GetNumBattlefieldScores or readingScores then return end
+    local boardShown = (WorldStateScoreFrame and WorldStateScoreFrame:IsShown()) or (PVPMatchScoreboard and PVPMatchScoreboard:IsShown())
+    if boardShown then
+        factionReset = nil
+    elseif SetBattlefieldScoreFaction and not factionReset then
+        factionReset = true
+        readingScores = true
+        pcall(SetBattlefieldScoreFaction, nil) -- both sides, unless the player is looking at a filtered board
+        readingScores = nil
     end
     local mine = myFactionIndex()
     local seen, total, mineCount = {}, GetNumBattlefieldScores(), 0
@@ -656,6 +666,7 @@ local function zone()
         lastInBG = inside
         wipe(enemies)
         flagCarrier = nil
+        factionReset = nil
         layoutKey = nil
         if inside and RequestBattlefieldScoreData then RequestBattlefieldScoreData() end
     end
