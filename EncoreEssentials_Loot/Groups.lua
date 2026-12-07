@@ -8,7 +8,6 @@ local UI = Encore.UI
 local Loot, W = ns.Loot, ns.W
 
 local RAID_GROUPS = { ["Zul'Gurub"] = true, ["Ruins of Ahn'Qiraj"] = true, ["Temple of Ahn'Qiraj"] = true }
-local CLASS_ICON = "Interface\\Icons\\ClassIcon_"
 
 local function setsOf(kinds)
     local out = {}

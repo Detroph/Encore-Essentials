@@ -6,7 +6,6 @@
 local _, ns = ...
 local Encore = _G.EncoreEssentials
 local UI = Encore.UI
-local Loot = ns.Loot
 local W = {}
 ns.W = W
 
@@ -74,12 +73,12 @@ function W.List(parent, placeholder, onSearch)
                 r.right = UI.Text(r, "GameFontHighlightSmall", "", UI.DIM)
                 r.right:SetPoint("RIGHT", -4, 0)
                 r.right:SetJustifyH("RIGHT")
-                r:SetScript("OnClick", function(self, button) if self.entry and self.entry.onClick then self.entry.onClick(button) end end)
-                r:SetScript("OnEnter", function(self)
-                    local tip = self.entry and self.entry.tip
+                r:SetScript("OnClick", function(row, button) if row.entry and row.entry.onClick then row.entry.onClick(button) end end)
+                r:SetScript("OnEnter", function(row)
+                    local tip = row.entry and row.entry.tip
                     if not tip then return end
-                    GameTooltip:SetOwner(self, "ANCHOR_CURSOR")
-                    GameTooltip:SetText(self.entry.text, UI.GOLD[1], UI.GOLD[2], UI.GOLD[3])
+                    GameTooltip:SetOwner(row, "ANCHOR_CURSOR")
+                    GameTooltip:SetText(row.entry.text, UI.GOLD[1], UI.GOLD[2], UI.GOLD[3])
                     GameTooltip:AddLine(tip, UI.INK[1], UI.INK[2], UI.INK[3], true)
                     UI.StyleTooltip()
                     GameTooltip:Show()
@@ -394,7 +393,7 @@ function W.Strip(parent, size)
         b.sub:SetWidth(STRIP_W - 6)
         b.sub:SetJustifyH("CENTER")
         b.sub:SetWordWrap(false)
-        b:SetScript("OnClick", function(self, button) if self.entry and self.entry.onClick then self.entry.onClick(button) end end)
+        b:SetScript("OnClick", function(self, mouse) if self.entry and self.entry.onClick then self.entry.onClick(mouse) end end)
         b:SetScript("OnEnter", function(self)
             local e = self.entry
             if not (e and e.tip) then return end
