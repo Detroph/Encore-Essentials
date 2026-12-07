@@ -13,6 +13,13 @@ for _, key in ipairs(R.order) do
             tooltip = def.about .. "\n\nIt follows the look picked for Encore (Encore or Soft).",
             get = function() return R.IsOn(key) end,
             set = function(v) R.SetOn(key, v) end }
+        if key == "pallypower" and R.PALLY_STYLES then
+            list[#list + 1] = { kind = "dropdown", key = "Reskin_pallyStyle", name = "PallyPower style", default = "bar",
+                varType = "string", options = R.PALLY_STYLES,
+                tooltip = "Icon bar: one row of small class tiles. Status list: an Encore panel with a row per class. Compact grid: big class tiles three across. Takes effect after a reload.",
+                get = function() return R.PallyStyle() end,
+                set = function(v) R.SetPallyStyle(v) end }
+        end
     end
 end
 if #list == 1 then
