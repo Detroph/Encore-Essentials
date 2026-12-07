@@ -2,11 +2,12 @@
 
 **Hourly auction price graphs with guild sharing, a profession levelling guide, quality of life and battleground tools, built for World of Warcraft: Forever.**
 
-Encore Essentials is the addon suite of **Encore**, a Horde guild on the EU PvP realms. Six addons ship together:
+Encore Essentials is the addon suite of **Encore**, a Horde guild on the EU PvP realms. Seven addons ship together:
 
 | Folder | In-game name | What it does |
 |---|---|---|
 | `EncoreEssentials/` | Encore Essentials | Core: settings, the `/encore` command, the minimap crest button and the Encore Essentials window that opens the modules. Always loaded. |
+| `EncoreEssentials_Loot/` | Encore-Loot | A dungeon journal: each dungeon's bosses in the order you meet them with their loot and drop chances, the dungeon's quests coloured by your progress, recipes by profession with where to learn them, reputation and PvP rewards, item sets, and Search all. `/encore loot` opens it. |
 | `EncoreEssentials_Stonks/` | Encore-Stonks | Auction price history by date, weekday and hour from Auctionator scans, shared with your guild. |
 | `EncoreEssentials_QoL/` | Encore-QoL | Quality of life, interface, visual and combat options, and one-button fishing. Every feature starts off. |
 | `EncoreEssentials_PvP/` | Encore-PvP | Battleground timers for Alterac Valley and Arathi Basin, a resurrection timer, enemy bars and battleground history. Works with or without Encore-QoL: `/epvp` opens its settings, on the PvP page of the Encore-QoL window when that is on. |
@@ -15,6 +16,13 @@ Encore Essentials is the addon suite of **Encore**, a Horde guild on the EU PvP 
 Open everything from the Encore crest on the minimap, the game's addon list button, or `/encore`.
 
 ## Highlights
+
+### Encore-Loot
+- **Dungeons:** every dungeon by level, its bosses as portraits in the order you meet them, and each boss's loot with drop chances (Everything, Gear or Recipes). Opens on the dungeon you are in.
+- **Dungeon quests** for your side: white when not taken, yellow when in your quest log (with your progress), green when done.
+- **Crafting:** your professions across the top, the game's item categories on the left, every recipe coloured for your skill with where to learn it (trainer, boss or mob drop, reputation, vendor, quest) and its reagents at auction prices.
+- **Factions, PvP and Collections:** reputation and PvP rewards, and item sets with a tick on the pieces you own.
+- **Search all** over items, dungeons and bosses, recipes and quests. Raids are not open in WoW Forever yet: their drops show only in search.
 
 ### Encore-Stonks
 - **Hourly price history.** Auctionator keeps one price per item per day; Stonks records every scan by the hour.
@@ -58,6 +66,7 @@ Encore Essentials is in English only. The core's text is in `EncoreEssentials/Lo
 | Command | What it does |
 |---|---|
 | `/encore` | List the commands |
+| `/encore loot` | Open Encore-Loot |
 | `/encore stonks` | Open Encore-Stonks |
 | `/encore qol` or `/eqol` | Open Encore-QoL (`/eqol check` checks your other addons again, `/eqol preview` or `/epvp preview` shows the battleground frames) |
 | `/encore minimap` | Show or hide the minimap button |
@@ -137,7 +146,8 @@ Weekdays and hours use the computer's time zone. Only hours you actually scan in
 
 ```
 EncoreEssentials/        core addon (TOC, Lua, Media/*.tga textures)
-EncoreEssentials_DB/     Encore-DB data (loot, quests, recipes, portraits) for the coming Encore-Loot; not released until then
+EncoreEssentials_Loot/   Encore-Loot module (dungeon journal) and its database, built by tools/loot-db/build.py
+EncoreEssentials_DB/     Encore-DB data (loot, quests, recipes, portraits), the input of the Encore-Loot build; not released
 EncoreEssentials_Stonks/ Encore-Stonks module (auction price graphs, records Auctionator scans)
 docs/                    guild sharing design notes and the Encore-DB window mock-up
 assets/                  Encore crest and icons (SVG sources and PNG exports)
