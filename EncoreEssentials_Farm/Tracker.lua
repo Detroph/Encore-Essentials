@@ -13,10 +13,17 @@ local GetItemInfo = C_Item and C_Item.GetItemInfo or _G.GetItemInfo
 local GetItemIconByID = C_Item and C_Item.GetItemIconByID or _G.GetItemIcon
 local floor = math.floor
 
-local SUM_W, SUM_H = 300, 150 -- the rates block: its width beside the list, its height above it
-local DEFAULT_SIZE = { compact = { 330, 236 }, bottom = { 330, 470 }, side = { 760, 300 } }
+local SUM_W, SUM_H = 270, 150 -- the rates block: its width beside the list, its height above it
+-- Det 2026-12-07 ("too large"): smaller defaults, and a window scale (G.SCALES) in the cog and Options.
+local DEFAULT_SIZE = { compact = { 300, 226 }, bottom = { 300, 400 }, side = { 620, 250 } }
+G.SCALES = { { 0.7, "70%" }, { 0.8, "80%" }, { 0.9, "90%" }, { 1, "100%" } }
 
 local frame, valueFrame, sum, list, ticker
+local function applyScale()
+    local sc = G.Settings().scale or 0.8
+    if frame then frame:SetScale(sc) end
+    if valueFrame then valueFrame:SetScale(sc) end
+end
 local rawTip, profitTip
 local tables = {} -- [mode] = UI.Table, rebuilt when the list's width changes
 local tableWidth
@@ -284,6 +291,7 @@ local function applySize()
     local g = G.Settings()
     local key = stateKey()
     g.win.sizes = type(g.win.sizes) == "table" and g.win.sizes or {}
+    if g.win.sizesV ~= 2 then g.win.sizes, g.win.sizesV = {}, 2 end -- sizes saved before the smaller defaults
     local size = g.win.sizes[key] or DEFAULT_SIZE[key]
     frame:SetSize(size[1], size[2])
     g.win.size = { size[1], size[2] }
@@ -293,6 +301,10 @@ local function setListShown(on)
     G.Settings().listShown = on
     applySize()
     layout()
+end
+function G.SetScale(sc)
+    G.Settings().scale = sc
+    applyScale()
 end
 function G.SetSide(side)
     G.Settings().side = side
@@ -311,7 +323,7 @@ G.Refresh = refreshAll
 
 local QUALITY_NAMES = { [2] = "Uncommon", [3] = "Rare", [4] = "Epic" }
 local function createValueFrame()
-    local f = UI.Window({ name = "EncoreFarmValue", title = "How items are valued", icon = U.TEX.market, width = 300, height = 560 })
+    local f = UI.Window({ name = "EncoreFarmValue", title = "How items are valued", icon = U.TEX.market, width = 300, height = 612 })
     local c = f.content
     local g = G.Settings()
     local y = -2
@@ -392,6 +404,12 @@ local function createValueFrame()
     side:SetWidth(272)
     side:SetPoint("TOPLEFT", 0, y)
     syncs[#syncs + 1] = function() side:SetValue(g.side) end
+    y = y - 34
+    heading("Window size")
+    local scale = UI.Choice(c, "", G.SCALES, function(v) G.SetScale(v) end, 272)
+    scale:SetWidth(272)
+    scale:SetPoint("TOPLEFT", 0, y)
+    syncs[#syncs + 1] = function() scale:SetValue(g.scale or 0.8) end
 
     function f:Sync() for _, fn in ipairs(syncs) do fn() end end
     f:SetScript("OnShow", function(self) self:Sync() end)
@@ -399,7 +417,7 @@ local function createValueFrame()
 end
 
 local function toggleValueFrame()
-    if not valueFrame then valueFrame = createValueFrame() end
+    if not valueFrame then valueFrame = createValueFrame(); applyScale() end
     if valueFrame:IsShown() then valueFrame:Hide() return end
     valueFrame:ClearAllPoints()
     valueFrame:SetPoint("TOPLEFT", frame, "TOPRIGHT", 6, 0)
@@ -453,7 +471,7 @@ local function createWindow()
     local g = G.Settings()
     frame = UI.Window({
         name = "EncoreFarmTracker", title = "Gold per hour", icon = U.TEX.market, strata = "MEDIUM",
-        width = DEFAULT_SIZE.compact[1], height = DEFAULT_SIZE.compact[2], minW = 300, minH = 220, saved = g.win,
+        width = DEFAULT_SIZE.compact[1], height = DEFAULT_SIZE.compact[2], minW = 260, minH = 200, saved = g.win,
         cog = { tip = "How items are valued", onClick = toggleValueFrame,
             texture = C_AddOns.DoesAddOnExist("EncoreEssentials_DB") and U.TEX.cog or nil },
         onResized = function(w, h)
@@ -463,6 +481,7 @@ local function createWindow()
         end,
     })
     applySize()
+    applyScale()
     local h = frame.header
     frame.clock = UI.Text(h, "GameFontHighlightLarge", "0:00:00")
     frame.clock:SetPoint("LEFT", 0, 0)

@@ -59,6 +59,7 @@ function G.Settings()
     if g.side == nil then g.side = "bottom" end
     if g.listMode == nil then g.listMode = "history" end
     if g.listShown == nil then g.listShown = true end
+    if g.scale == nil then g.scale = 0.8 end
     if type(g.win) ~= "table" then g.win = {} end
     return g
 end
