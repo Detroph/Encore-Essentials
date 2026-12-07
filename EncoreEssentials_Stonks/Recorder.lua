@@ -369,14 +369,12 @@ function Stonks:MigrateSavedData()
             if type(realm) == "table" then realm.sum = {} end
         end
     end
+    -- Version 2 was the one-time launch-week rebuild (v0.2.2 to 0.2.10). Launch week (4-11 Nov 2026) has aged out
+    -- of Auctionator's 21 days, so older saved data just moves on; the averages still skip that week.
     if v < 2 then
-        C_Timer.After(5, function()
-            Stonks:MigrateLaunchWeek(function()
-                db.schema = 2
-                Stonks:MigrateSavedData()
-            end)
-        end)
-    elseif v < 3 then
+        db.schema = 2
+    end
+    if v < 3 then
         C_Timer.After(5, function() Stonks:MigrateCompact(function() db.schema = 3 end) end)
     end
 end
