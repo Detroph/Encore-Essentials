@@ -474,7 +474,7 @@ local function createWindow()
         name = "EncoreFarmTracker", title = "Gold per hour", icon = U.TEX.market, strata = "MEDIUM",
         width = DEFAULT_SIZE.compact[1], height = DEFAULT_SIZE.compact[2], minW = 260, minH = 170, saved = g.win,
         cog = { tip = "How items are valued", onClick = toggleValueFrame,
-            texture = C_AddOns.DoesAddOnExist("EncoreEssentials_DB") and U.TEX.cog or nil },
+            texture = U.TEX.cog },
         onResized = function(w, h)
             g.win.sizes = type(g.win.sizes) == "table" and g.win.sizes or {}
             g.win.sizes[stateKey()] = { w, h }

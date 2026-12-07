@@ -7,6 +7,14 @@ local L = ns.L
 -- Newest first. A version here is the tag without the leading v ("0.2.6.1-beta" is written "0.2.6.1").
 -- A full release (three numbers) sums up its betas: players updating to it see only that entry.
 local NOTES = {
+    { version = "1.0.0", lines = {
+        "New module Encore-Loot replaces Encore-DB and the wishlist: a dungeon journal with each boss's loot and drop chances, the dungeon's quests, recipes by profession, sets and Search all (/encore loot).",
+        "Encore-QoL is removed. One-button fishing and Train all move to Encore-Professions with your settings (/eprof fishing). Delete the old EncoreEssentials_QoL folder if it is still there.",
+        "New module Encore-Farm: gold per hour while you farm, with a Farm history (/efarm).",
+        "New module Encore-Reskin: Encore's look for Baganator, RestedXP, Layer-Swap, LFG Forever, Journalator and PallyPower. Every skin starts off (/ereskin).",
+        "Encore-Stonks Deals is one list with filter cards, and a watchlist tells you when an item you want is under your price.",
+        "The self-test is now /encore selftest.",
+    } },
     { version = "0.2.10", lines = {
         "The Encore window closes when you open a module from it.",
         "The version in the Encore and Encore-QoL windows no longer shows a double v.",

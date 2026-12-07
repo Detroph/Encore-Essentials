@@ -19,7 +19,7 @@ ns.UI = {
     DIM = UI.DIM,
     setColor = UI.Color,
     well = UI.Well,
-    TEX = { market = G.ICON, cog = "Interface\\AddOns\\EncoreEssentials_DB\\Media\\cogwheel" },
+    TEX = { market = G.ICON, cog = "Interface\\AddOns\\EncoreEssentials\\Media\\cogwheel" },
 }
 
 -- EncoreFarmDB = { settings = {...}, sessions = { [GUID] = session }, history = { saved sessions, newest first } }
