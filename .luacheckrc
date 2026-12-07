@@ -18,13 +18,14 @@ globals = {
     "EncoreStonksDB", "SLASH_ENCOREESSENTIALS1", "SLASH_ENCOREALTS1", "SLASH_ENCOREALTS2",
     "SLASH_ENCOREPROFESSIONS1", "SLASH_ENCOREPROFESSIONS2", "SLASH_ENCOREPVP1", "SLASH_ENCOREPVP2", "EncoreFarmDB", "SLASH_ENCOREFARM1", "SLASH_ENCOREFARM2",
     "SLASH_ENCOREQOL1", "SLASH_ENCOREQOL2", "SLASH_ENCORESTONKS1", "SLASH_ENCORESTONKSSYNC1",
-    "EncoreEssentials_OnAddonCompartmentClick",
+    "EncoreEssentials_OnAddonCompartmentClick", "EncoreReskinDB", "SLASH_ENCORERESKIN1",
 }
 
 read_globals = {
     StaticPopupDialogs = { other_fields = true, read_only = false },
     SlashCmdList = { other_fields = true, read_only = false },
     ColorPickerFrame = { other_fields = true, read_only = false },
+    "Baganator", "IsLoggedIn", "PanelTemplates_DeselectTab", "PanelTemplates_SelectTab",
     "ATTACHMENTS_MAX_RECEIVE", "AcceptGroup", "AcceptQuest", "AcceptResurrect", "AcknowledgeAutoAcceptQuest",
     "Ambiguate", "Auctionator", "AuraUtil", "BANK_CONTAINER", "BossBanner", "BreakUpLargeNumbers",
     "BuyMerchantItem", "BuyTrainerService", "CANCEL", "CHAT_FRAMES", "CLASS_ICON_TCOORDS", "CUSTOM_CLASS_COLORS",
