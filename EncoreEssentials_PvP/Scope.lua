@@ -1,4 +1,4 @@
--- Encore-QoL: "Customize for each battleground" for PvP features.
+-- Encore-PvP: "Customize for each battleground" for PvP features.
 -- Q.PvPScoped(def, keys) gives a feature two extra settings, perBG and editBG. With perBG on, the listed keys are
 -- kept per battleground (WSG, AB, AV): the options window edits the battleground picked in editBG, and in a
 -- battleground the feature reads that battleground's values. A value not set for a battleground falls back to the

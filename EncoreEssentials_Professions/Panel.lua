@@ -8,7 +8,7 @@ local Encore = _G.EncoreEssentials
 local WIDTH, PAD = 760, 8
 local SCALE = 1.12 -- the guide is drawn a little larger than the profession window: bigger text, wider
 local GAP = 66 -- space between the profession window and the guide, for its side tabs
-local EDGE = 8 -- the dark pane's distance from the frame, as Encore-QoL and Encore-DB have it
+local EDGE = 8 -- the dark pane's distance from the frame, as Encore-DB has it
 local INNER = WIDTH - 2 * EDGE - 2 * PAD
 local RIGHT = 262 -- the pane on the right: what to make now and the next trip, or the Selling guide's breakdown
 local LEFTW = INNER - RIGHT - 8 -- the list on the left
@@ -342,18 +342,14 @@ local function buildGather(p)
     t.go:SetPoint("RIGHT", -6, 0)
     v.note = UI().Text(v, "GameFontHighlightSmall", "", UI().DIM)
     v.note:SetWidth(INNER)
-    v.qol = smallButton(v, "Open Encore-QoL Fishing", 200, function() P.OpenQoLFishing() end)
+    v.qol = smallButton(v, "Fishing settings", 200, function() P.OpenFishing() end)
     v.qol:SetMotionScriptsWhileDisabled(true)
     v.qol:SetPoint("BOTTOM", 0, 18)
     v.qolNote = UI().Text(v, "GameFontHighlightSmall", "One-button fishing, keybind and lure settings", UI().DIM)
     v.qolNote:SetPoint("TOP", v.qol, "BOTTOM", 0, -3)
     tip(v.qol, function(_, tt)
-        tt:SetText("Encore-QoL Fishing", 1, 0.82, 0)
-        if P.HasQoL() then
-            tt:AddLine("Opens the Encore-QoL window on its Professions tab, Fishing section.", 1, 1, 1, true)
-        else
-            tt:AddLine("Requires Encore-QoL", 1, 0.3, 0.3)
-        end
+        tt:SetText("Fishing settings", 1, 0.82, 0)
+        tt:AddLine("One-button fishing, its key, lures, the fishing bar and the catch log. /eprof fishing opens them too.", 1, 1, 1, true)
     end)
 end
 
@@ -380,7 +376,7 @@ local function build()
     panel:SetPoint("TOPLEFT", ProfessionsFrame, "TOPRIGHT", GAP / SCALE, 0)
     panel:SetPoint("BOTTOMLEFT", ProfessionsFrame, "BOTTOMRIGHT", GAP / SCALE, -TALLER / SCALE)
     panel:EnableMouse(true)
-    -- The shared Encore frame, with the guide in one dark pane, as Encore-QoL and Encore-DB have it.
+    -- The shared Encore frame, with the guide in one dark pane, as Encore-DB has it.
     UI().Skin(panel, ICON)
     panel.well = UI().Well(panel)
     panel.well:SetPoint("TOPLEFT", EDGE, -56)
@@ -791,7 +787,7 @@ local function showGather(o)
     local fishing = o.name == "Fishing"
     v.qol:SetShown(fishing)
     v.qolNote:SetShown(fishing)
-    v.qol:SetEnabled(fishing and P.HasQoL())
+    v.qol:SetEnabled(fishing and P.HasFishing())
 end
 
 ---------------------------------------------------------------------------

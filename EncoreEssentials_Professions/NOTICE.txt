@@ -17,6 +17,10 @@ Ideas and code from other addons
   Data/Recipes.lua (ns.VendorPrices: the client's buy prices; the item list comes from
   LibPeriodicTable-3.1, LGPL-2.1). Its trainer, quest and drop data come from CMaNGOS and
   are not used.
+  One-button fishing and Train all (Fishing.lua, Trainer.lua, moved from Encore-QoL):
+  ideas from Better Fishing, Angleur and Leatrix Plus (All Rights Reserved) and EzFishing
+  Forever (MIT); own code on the WoW API, nothing copied. Encore reads their saved
+  settings only to tell you when they already do the same thing.
   GatherLite (Wuild, https://github.com/Wuild/GatherLite, MIT): herb and ore skill
   levels, node places per zone and fish caught per zone in Data/World.lua. Show nodes
   calls GatherLite's own SetNodeTracking when GatherLite is installed.

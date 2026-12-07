@@ -9,9 +9,8 @@ Encore Essentials is the addon suite of **Encore**, a Horde guild on the EU PvP 
 | `EncoreEssentials/` | Encore Essentials | Core: settings, the `/encore` command, the minimap crest button and the Encore Essentials window that opens the modules. Always loaded. |
 | `EncoreEssentials_DB/` | Encore-DB | Dungeon loot, dungeon quests, world epics and rares, recipes, PvP and reputation vendors. Loads only when you open it. |
 | `EncoreEssentials_Stonks/` | Encore-Stonks | Auction price history by date, weekday and hour from Auctionator scans, shared with your guild. |
-| `EncoreEssentials_QoL/` | Encore-QoL | Quality of life, interface, visual and combat options, and one-button fishing. Every feature starts off. |
-| `EncoreEssentials_PvP/` | Encore-PvP | Battleground timers for Alterac Valley and Arathi Basin, a resurrection timer, enemy bars and battleground history. Works with or without Encore-QoL: `/epvp` opens its settings, on the PvP page of the Encore-QoL window when that is on. |
-| `EncoreEssentials_Professions/` | Encore-Professions | A levelling guide beside the profession window: the cheapest or fastest route of trainer and vendor recipes with where to learn them, an Auctionator shopping list, and where to farm for Mining, Herbalism, Skinning and Fishing (`/eprof`). |
+| `EncoreEssentials_PvP/` | Encore-PvP | Battleground timers for Alterac Valley and Arathi Basin, a resurrection timer, enemy bars and battleground history. `/epvp` opens its settings. |
+| `EncoreEssentials_Professions/` | Encore-Professions | A levelling guide beside the profession window: the cheapest or fastest route of trainer and vendor recipes with where to learn them, an Auctionator shopping list, where to farm for Mining, Herbalism, Skinning and Fishing (`/eprof`), plus one-button fishing and Train all (`/eprof fishing`). |
 
 Open everything from the Encore crest on the minimap, the game's addon list button, or `/encore`.
 
@@ -40,15 +39,9 @@ Open everything from the Encore crest on the minimap, the game's addon list butt
 - **Deals tab in the auction house:** listings under vendor price, or a chosen percentage under the market average, from an Auctionator full scan under 15 minutes old. Click one to buy it right there, one purchase per click, never above the limit.
 - **Guild price sharing:** one claimed scan per hour, a login summary of what changed while you were away (AFK players send first), and *Share item* / *Share scan* chat links that guildmates import only after clicking and confirming. At most 400 bytes a second, nothing in combat or instances, only item, price, quantity and hour leave your client. See [`docs/stonks-guild-sharing.md`](docs/stonks-guild-sharing.md).
 
-### Encore-QoL
-- **Everything starts off.** Turn on only what you want, in one resizable window laid out like the game's Options: a tree of tabs and sections on the left (Quality of life, Interface, Visual & audio, Combat, PvP, Professions), a search box and an Overview.
-- **Knows your other addons.** When Enhance QoL, Leatrix Plus, BetterFishing, KelaGraphics, ErrorMonster, MinimapButtonBag, Bartender4 and others already do something, its switch is locked and names that addon. Encore never changes their settings; turn it off there and Encore's unlocks.
-- **Who rolled what:** counts on the Need, Greed and Pass buttons of each group loot roll; hover a button to see who picked it, their rolls, the winner and who is still choosing. After you pick, a copy of the roll stays in its place until the roll ends.
-- **Action bars 1 to 6, pet and stance bars:** show always, never, in or out of combat, on mouseover or by your own rules (target, casting, group, fishing pole equipped, mounted...), with alpha and fade time. Button text: keybind, macro name, count and cooldown font, size, outline, colour and position.
-- **Minimap and frames:** square minimap, button drawer, wheel zoom, movers for frames the game keeps fixed, class colours, chat and tooltip tidy-ups.
-- **Visual & audio:** graphics sliders past the menu caps (ground clutter, view distance, particles, weather), cursor ring, mute sounds, max camera distance.
-- **PvP:** Alterac Valley and Arathi Basin frames in four styles each, with win prediction, capture timers, generals' health and officers, and a tooltip on every icon and bar. Right-click to lock or scale, Preview outside a battleground, timers shared with your group and with Capping users. A resurrection timer for every battleground with a "Die now" warning, and enemy bars sorted by kill priority (left-click target, right-click focus, also in combat), each customizable per battleground.
-- **One-button fishing:** one key casts and reels in, louder splash, auto loot, pole and lure, a fishing bar and a sortable catch log.
+### Encore-PvP
+- **Everything starts off.** Turn on only what you want in its settings window (`/epvp`): a tree of sections on the left, a search box and an Overview. When another addon (Capping and others) already does something, its switch is locked and names that addon.
+- **Battlegrounds:** Alterac Valley and Arathi Basin frames in four styles each, with win prediction, capture timers, generals' health and officers, and a tooltip on every icon and bar. Right-click to lock or scale, Preview outside a battleground, timers shared with your group and with Capping users. A resurrection timer for every battleground with a "Die now" warning, and enemy bars sorted by kill priority (left-click target, right-click focus, also in combat), each customizable per battleground.
 
 ### Encore-Professions
 - **A guide beside the profession window.** The round Encore button by the skill bar turns it on or off (remembered). While it is on, the guide opens with your professions: *Select a profession*, then that profession's route.
@@ -57,14 +50,16 @@ Open everything from the Encore crest on the minimap, the game's addon list butt
 - **Planned once.** The route stays as it is until you press *Recalculate*; it warns when it is over 3 days old or reagent prices moved more than 15%.
 - **Where to learn:** the nearest trainer for each rank and recipe, the vendor of each pattern, the Expert books and the Artisan quests for First Aid, Cooking and Fishing, with a waypoint (TomTom when installed).
 - **Auctionator shopping list** "Encore: <profession>" with what you still need for the next 3 steps, kept up to date.
-- **Where to farm:** Mining and Herbalism get the best, 2nd and 3rd zone for the nodes that still give skill-ups (Show nodes turns on GatherLite's markers), Skinning the zones with the beasts you can skin and their levels, Fishing zones by level with what is caught there and a button to Encore-QoL's fishing settings.
+- **Where to farm:** Mining and Herbalism get the best, 2nd and 3rd zone for the nodes that still give skill-ups (Show nodes turns on GatherLite's markers), Skinning the zones with the beasts you can skin and their levels, Fishing zones by level with what is caught there and a button to the fishing settings.
+- **One-button fishing** (starts off, `/eprof fishing`): one key casts and reels in, louder splash, auto loot, pole and lure, a fishing bar and a sortable catch log (`/eprof log`). Locked with the addon named when BetterFishing, EzFishing, Angleur or similar already does it. Set the key in Options > Keybindings > Encore-Professions.
+- **Train all** (starts off): a button on trainers that learns everything available, with the total cost.
 
 ### Minimap button
 The Encore crest sits under the day and night indicator at the same size at any resolution or UI scale, and minimap button collectors (EnhanceQoL's button sink, MinimapButtonBag) leave it alone.
 
 ## Install
 
-From CurseForge: install **Encore Essentials** with the CurseForge app, or download the zip and unzip it into your WoW Forever folder's `Interface\AddOns`, so that `Interface\AddOns\EncoreEssentials`, `EncoreEssentials_DB`, `EncoreEssentials_Stonks` and `EncoreEssentials_QoL` exist. Encore-Stonks needs [Auctionator](https://www.curseforge.com/wow/addons/auctionator) for scanning.
+From CurseForge: install **Encore Essentials** with the CurseForge app, or download the zip and unzip it into your WoW Forever folder's `Interface\AddOns`, so that `Interface\AddOns\EncoreEssentials`, `EncoreEssentials_DB`, `EncoreEssentials_Stonks`, `EncoreEssentials_PvP` and `EncoreEssentials_Professions` exist. Encore-Stonks needs [Auctionator](https://www.curseforge.com/wow/addons/auctionator) for scanning.
 
 Encore Essentials is in English only. The core's text is in `EncoreEssentials/Locales/enUS.lua`; the modules' text is written in their own files.
 
@@ -75,7 +70,9 @@ Encore Essentials is in English only. The core's text is in `EncoreEssentials/Lo
 | `/encore` | List the commands |
 | `/encore db` | Open Encore-DB |
 | `/encore stonks` | Open Encore-Stonks |
-| `/encore qol` or `/eqol` | Open Encore-QoL (`/eqol check` checks your other addons again, `/eqol preview` or `/epvp preview` shows the battleground frames) |
+| `/epvp` | Encore-PvP settings (`/epvp preview` shows the battleground frames, `/epvp history` the battleground history) |
+| `/eprof` | Encore-Professions guide on or off (`/eprof fishing` one-button fishing and Train all settings, `/eprof log` catch log, `/eprof check` checks your other addons again) |
+| `/encore selftest` | Check every Encore addon for errors (runs by itself in betas) |
 | `/encore minimap` | Show or hide the minimap button |
 | `/encore info` | Addon version, game build and saved-data details |
 | `/encore reset` | Restore default settings |
@@ -109,7 +106,8 @@ The script finds your `_forever_` folder (or asks for it), creates `Interface\Ad
    mklink /J "<FOREVER>\Interface\AddOns\EncoreEssentials" "C:\dev\Encore-Essentials\EncoreEssentials"
    mklink /J "<FOREVER>\Interface\AddOns\EncoreEssentials_DB" "C:\dev\Encore-Essentials\EncoreEssentials_DB"
    mklink /J "<FOREVER>\Interface\AddOns\EncoreEssentials_Stonks" "C:\dev\Encore-Essentials\EncoreEssentials_Stonks"
-   mklink /J "<FOREVER>\Interface\AddOns\EncoreEssentials_QoL" "C:\dev\Encore-Essentials\EncoreEssentials_QoL"
+   mklink /J "<FOREVER>\Interface\AddOns\EncoreEssentials_PvP" "C:\dev\Encore-Essentials\EncoreEssentials_PvP"
+   mklink /J "<FOREVER>\Interface\AddOns\EncoreEssentials_Professions" "C:\dev\Encore-Essentials\EncoreEssentials_Professions"
    ```
    If `Interface\AddOns` does not exist yet, create it first. Junctions (`/J`) need no administrator rights.
 4. Start the game. On the character screen, open **AddOns** and check that *Encore Essentials*, *Encore-DB* and *Encore-Stonks* are listed and enabled.

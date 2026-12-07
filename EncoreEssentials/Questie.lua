@@ -5,7 +5,7 @@
 -- Public API (LibQuestieDB, QuestieDB's docs/api.md): Lib.Quest, Lib.Npc, Lib.Item, Lib.Object, Lib.Enum and
 -- Lib.RequireContract. QuestieDB keeps a few tables only in its Support modules (zone maps, dungeon areas, quest
 -- XP); those reads are marked "not public API" below, each guarded, so a QuestieDB refactor turns the matching
--- part off and shows up in Encore.Questie:Status() (Encore-QoL self-test, Encore window) instead of erroring.
+-- part off and shows up in Encore.Questie:Status() (Encore self-test, Encore window) instead of erroring.
 local _, ns = ...
 local Encore = ns.Encore
 

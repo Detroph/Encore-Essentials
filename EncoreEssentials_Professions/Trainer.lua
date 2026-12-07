@@ -1,6 +1,7 @@
--- Encore-QoL: Professions tab, trainers.
+-- Encore-Professions: Train all, on the Professions tab of the Encore feature window (moved from Encore-QoL in 0.2.11).
 local _, ns = ...
-local Q = ns.QoL
+local P = ns.P
+local Q = _G.EncoreQoL -- the shared feature engine in EncoreEssentials/Features
 local W = Q.W
 
 local function available()
@@ -26,9 +27,9 @@ Q:Feature{
             if not f.button then
                 f.button = W.Button(frame, "Train all", function()
                     local list, cost = available()
-                    if cost > GetMoney() then Q:Print("Not enough money: training everything costs %s.", Q.Coins(cost)) return end
+                    if cost > GetMoney() then P.Print("Not enough money: training everything costs %s.", Q.Coins(cost)) return end
                     for n = #list, 1, -1 do BuyTrainerService(list[n]) end
-                    Q:Print("Trained %d for %s.", #list, Q.Coins(cost))
+                    P.Print("Trained %d for %s.", #list, Q.Coins(cost))
                 end, 110)
                 local anchor = _G.ClassTrainerTrainButton or frame.TrainButton
                 if anchor then f.button:SetPoint("RIGHT", anchor, "LEFT", -4, 0) else f.button:SetPoint("BOTTOMLEFT", 10, 6) end

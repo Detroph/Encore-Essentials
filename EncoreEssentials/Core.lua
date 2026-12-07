@@ -20,7 +20,6 @@ _G.BINDING_HEADER_ENCORE = L.BIND_HEADER
 _G.BINDING_NAME_ENCORE_TOGGLE_HUB = L.BIND_HUB
 _G.BINDING_NAME_ENCORE_TOGGLE_DB = L.BIND_DB
 _G.BINDING_NAME_ENCORE_TOGGLE_STONKS = L.BIND_STONKS
-_G.BINDING_NAME_ENCORE_TOGGLE_QOL = L.BIND_QOL
 _G.BINDING_NAME_ENCORE_TOGGLE_PVP = L.BIND_PVP
 _G.BINDING_NAME_ENCORE_PVP_HISTORY = L.BIND_PVP_HISTORY
 _G.BINDING_NAME_ENCORE_WISHLIST = L.BIND_WISHLIST
@@ -207,16 +206,6 @@ function Encore:ToggleStonks()
     if stonks then stonks:Toggle() end
 end
 
--- Opens or closes the Encore-QoL window. It loads with the game, since its features run from login.
-function Encore:ToggleQoL()
-    local qol = self.modules.QoL
-    if not qol then
-        self:Print(L.QOL_MISSING)
-        return
-    end
-    qol:Toggle()
-end
-
 function Encore:ShowInfo()
     local build, buildNumber, _, interface = GetBuildInfo()
     self:Print(L.INFO_ADDON, self.version, self.db.schema)
@@ -232,7 +221,6 @@ local function showHelp()
     Encore:Print(L.HELP_HEADER)
     DEFAULT_CHAT_FRAME:AddMessage(L.HELP_DB)
     DEFAULT_CHAT_FRAME:AddMessage(L.HELP_STONKS)
-    DEFAULT_CHAT_FRAME:AddMessage(L.HELP_QOL)
     DEFAULT_CHAT_FRAME:AddMessage(L.HELP_MINIMAP)
     DEFAULT_CHAT_FRAME:AddMessage(L.HELP_OPTIONS)
     DEFAULT_CHAT_FRAME:AddMessage(L.HELP_LOOK)
@@ -241,6 +229,7 @@ local function showHelp()
     DEFAULT_CHAT_FRAME:AddMessage(L.HELP_FORGET_QUESTS)
     DEFAULT_CHAT_FRAME:AddMessage(L.HELP_WHATSNEW)
     DEFAULT_CHAT_FRAME:AddMessage(L.HELP_SETUP)
+    DEFAULT_CHAT_FRAME:AddMessage(L.HELP_SELFTEST)
     DEFAULT_CHAT_FRAME:AddMessage(L.HELP_WISHLIST)
     DEFAULT_CHAT_FRAME:AddMessage(L.HELP_SHARE)
     DEFAULT_CHAT_FRAME:AddMessage(L.HELP_MODULES)
@@ -265,7 +254,10 @@ local COMMANDS = {
     import = function() Encore:ShowImport() end,
     db = function() Encore:ToggleDB() end,
     stonks = function() Encore:ToggleStonks() end,
-    qol = function() Encore:ToggleQoL() end,
+    selftest = function()
+        local T = _G.EncoreQoL and _G.EncoreQoL.SelfTest
+        if T then T.Show(T.Run()) end
+    end,
     options = function() Encore:OpenOptions() end,
     look = function(arg)
         if arg == "" then Encore:Print(L.LOOK_USAGE) else Encore:SetLook(arg) end

@@ -1,5 +1,5 @@
 -- Encore Essentials: settings sharing. /encore export shows one text with the settings of every Encore module
--- (core, Encore-DB window options, Encore-QoL and Encore-PvP features, Encore-Stonks options); /encore import takes
+-- (core, Encore-DB window options, Encore-PvP and Encore-Professions features, Encore-Stonks options); /encore import takes
 -- such a text and applies it after a /reload. Window positions, learned data, price history and wishlists are not
 -- included. The text is read by a small parser, never run as code. Before anything is saved it is checked against
 -- the settings Encore knows (unknown keys dropped, numbers kept finite and in range, choices kept to their list), and
@@ -120,14 +120,20 @@ end
 local SKIP_CORE = { dbWindow = true }
 local SKIP_DBWINDOW = { displays = true, displaysBuild = true, size = true, point = true, inst = true, boss = true, tab = true, recent = true }
 
+-- Encore-Professions' feature settings (one-button fishing, Train all); Encore-QoL's EncoreQoLProfDB before 0.2.11.
+local function profRoot()
+    local db = _G.EncoreProfessionsDB
+    return type(db) == "table" and type(db.engine) == "table" and db.engine or nil
+end
+
 local function collect()
     local s = {}
     local core = EncoreEssentialsDB and EncoreEssentialsDB.settings
     s.core = copy(core, SKIP_CORE)
     if s.core and s.core.minimap then s.core.minimap.point = nil end
     s.dbWindow = copy(core and core.dbWindow, SKIP_DBWINDOW)
-    s.qol = EncoreQoLDB and copy(EncoreQoLDB.features)
-    s.prof = EncoreQoLProfDB and copy(EncoreQoLProfDB.features)
+    local prof = profRoot()
+    s.prof = prof and copy(prof.features)
     s.pvp = EncorePvPDB and copy(EncorePvPDB.features)
     s.stonks = EncoreStonksDB and copy(EncoreStonksDB.settings)
     return s
@@ -155,7 +161,7 @@ end
 
 ---------------------------------------------------------------------------
 -- Checking a text before it is applied. A key is accepted when Encore knows it: it is in the lists below, it is a
--- declared option of an Encore-QoL / Encore-PvP feature, or this player's own saved settings already hold it with
+-- declared option of an Encore-PvP / Encore-Professions feature, or this player's own saved settings already hold it with
 -- the same type. Numbers must be finite (no inf or nan) and are clamped where a range is known.
 ---------------------------------------------------------------------------
 local MAX_STRING = 500
@@ -260,7 +266,7 @@ local STONKS_FIELDS = {
 -- Window places and open tabs stay with each player.
 local SKIP_STONKS = { window = true, tab = true }
 
--- Rules for one Encore-QoL / Encore-PvP feature: "on" plus each declared option, with its range or choices.
+-- Rules for one Encore-PvP / Encore-Professions feature: "on" plus each declared option, with its range or choices.
 local function featureFields(f)
     local fields = { on = B }
     for _, o in ipairs(f.options or {}) do
@@ -285,9 +291,10 @@ local function featureFields(f)
     return fields
 end
 
--- The QoL, Professions and PvP feature tables in the text, checked. Features of modules that aren't loaded keep
--- the player's own settings (they can't be checked, so they aren't imported).
-local function partOf(f) return f.tab == "professions" and "prof" or f.tab == "pvp" and "pvp" or "qol" end
+-- The Professions and PvP feature tables in the text, checked. Features of modules that aren't loaded keep the
+-- player's own settings (they can't be checked, so they aren't imported). Texts from before 0.2.11 may carry an
+-- Encore-QoL part ("qol"); only its PvP features (exported there before 0.2.9.3) are read.
+local function partOf(f) return f.tab == "professions" and "prof" or f.tab == "pvp" and "pvp" or nil end
 local function cleanFeatures(src, root, part)
     local Q = _G.EncoreQoL
     if type(src) ~= "table" or not (Q and Q.features) or type(root) ~= "table" then return nil end
@@ -311,14 +318,13 @@ function Encore:CheckSettings(s)
     out.dbWindow = cleanSection(s.dbWindow, DB_FIELDS, core.dbWindow)
     local stonks = type(s.stonks) == "table" and copy(s.stonks, SKIP_STONKS) or nil
     out.stonks = type(EncoreStonksDB) == "table" and cleanSection(stonks, STONKS_FIELDS, EncoreStonksDB.settings) or nil
-    out.qol = cleanFeatures(s.qol, EncoreQoLDB, "qol")
-    out.prof = cleanFeatures(s.prof, EncoreQoLProfDB, "prof")
+    out.prof = cleanFeatures(s.prof, profRoot(), "prof")
     -- Before 0.2.9.3 the PvP features were exported with Encore-QoL's.
     out.pvp = cleanFeatures(type(s.pvp) == "table" and s.pvp or s.qol, EncorePvPDB, "pvp")
 
     local turnsOn = {}
     local Q = _G.EncoreQoL
-    for _, part in ipairs({ { out.qol, EncoreQoLDB }, { out.prof, EncoreQoLProfDB }, { out.pvp, EncorePvPDB } }) do
+    for _, part in ipairs({ { out.prof, profRoot() }, { out.pvp, EncorePvPDB } }) do
         local new, root = part[1], part[2]
         for id, t in pairs(new or {}) do
             local before = type(root) == "table" and type(root.features) == "table" and root.features[id]
@@ -363,7 +369,7 @@ function Encore:ImportSettings(text)
         if type(EncoreEssentialsDB.settings.dbWindow) ~= "table" then EncoreEssentialsDB.settings.dbWindow = {} end
         merge(EncoreEssentialsDB.settings.dbWindow, s.dbWindow)
     end
-    for _, part in ipairs({ { s.qol, EncoreQoLDB }, { s.prof, EncoreQoLProfDB }, { s.pvp, EncorePvPDB } }) do
+    for _, part in ipairs({ { s.prof, profRoot() }, { s.pvp, EncorePvPDB } }) do
         local new, root = part[1], part[2]
         if new and type(root) == "table" then
             if type(root.features) ~= "table" then root.features = {} end
