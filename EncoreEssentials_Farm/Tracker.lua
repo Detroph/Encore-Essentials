@@ -229,7 +229,7 @@ local function renderRates()
     local state = ""
     if running and G.Paused() then state = "waiting: vendor or mail open"
     elseif running and G.Crafting() then state = "crafting"
-    elseif running and G.Settings().afkPause and UnitIsAFK("player") then state = "paused while away"
+    elseif running and G.Settings().afkPause and G.Away() then state = "paused while away"
     elseif not running then state = G.Empty() and (G.Settings().autoStart and "starts on your next loot" or "press Start") or "paused" end
     frame.state = state
     frame.start:SetText(running and "Pause" or (G.Empty() and "Start" or "Resume"))

@@ -101,6 +101,15 @@ local function stopClock()
     startedAt = nil
 end
 local afk = false
+-- WoW Forever can hand back UnitIsAFK as a secret value (in combat, instances); testing one errors and taints.
+-- Then the last known state stands.
+local issecret = _G.issecretvalue or function() return false end
+local function readAfk()
+    local v = UnitIsAFK("player")
+    if issecret(v) then return afk end
+    return v and true or false
+end
+function G.Away() return afk end
 local function syncClock()
     local s = G.Session()
     local want = s.running and not (afk and G.Settings().afkPause)
@@ -490,7 +499,7 @@ events:SetScript("OnEvent", function(_, event, ...)
             listeners()
         end
     elseif event == "PLAYER_FLAGS_CHANGED" then
-        local isAfk = UnitIsAFK("player") and true or false
+        local isAfk = readAfk()
         if isAfk ~= afk then afk = isAfk; syncClock(); listeners() end
     elseif event == "PLAYER_INTERACTION_MANAGER_FRAME_SHOW" then
         local why = PI and PI[...]
@@ -506,7 +515,7 @@ events:SetScript("OnEvent", function(_, event, ...)
         PI = interactionTypes()
         counts, links = snapshot()
         lastMoney = GetMoney()
-        afk = UnitIsAFK("player") and true or false
+        afk = readAfk()
         syncClock()
     elseif event == "PLAYER_LOGOUT" then
         stopClock()
