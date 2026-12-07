@@ -22,6 +22,36 @@ ns.UI = {
     TEX = { market = G.ICON, cog = "Interface\\AddOns\\EncoreEssentials_DB\\Media\\cogwheel" },
 }
 
+-- Det 2026-12-07: the icon fills the window's portrait circle (zoomed in past its own ring), like the minimap button.
+G.ICON_ZOOM = { 0.2, 0.8, 0.22, 0.82 }
+function G.ZoomIcon(win)
+    local z = G.ICON_ZOOM
+    local p = win.GetPortrait and win:GetPortrait() or win.portrait
+    if p and p.SetTexCoord then
+        p:SetTexCoord(z[1], z[2], z[3], z[4])
+        -- round it if the frame art doesn't already mask the portrait
+        local masked = p.GetNumMaskTextures and p:GetNumMaskTextures() > 0
+        if not masked and not p.farmMask and p.AddMaskTexture and p:GetParent() and p:GetParent().CreateMaskTexture then
+            local mask = p:GetParent():CreateMaskTexture()
+            mask:SetAllPoints(p)
+            mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+            p:AddMaskTexture(mask)
+            p.farmMask = mask
+        end
+    end
+    local t = win.titleIcon
+    if t and t.SetTexCoord then
+        t:SetTexCoord(z[1], z[2], z[3], z[4])
+        if not t.farmMask and win.medallion and win.medallion.CreateMaskTexture and t.AddMaskTexture then
+            local mask = win.medallion:CreateMaskTexture()
+            mask:SetAllPoints(t)
+            mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+            t:AddMaskTexture(mask)
+            t.farmMask = mask
+        end
+    end
+end
+
 -- EncoreFarmDB = { settings = {...}, sessions = { [GUID] = session }, history = { saved sessions, newest first } }
 function G.DB()
     if type(_G.EncoreFarmDB) ~= "table" then _G.EncoreFarmDB = {} end
