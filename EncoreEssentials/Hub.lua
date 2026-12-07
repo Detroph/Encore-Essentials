@@ -24,6 +24,16 @@ end
 -- function for a switch); options: returns its options page; needs: the module it can't load without.
 Encore.MODULE_LIST = {
     {
+        name = "Encore-Loot",
+        folder = "EncoreEssentials_Loot",
+        icon = MEDIA .. "encore-db-icon",
+        desc = L.MODULE_LOOT_DESC,
+        short = L.SETUP_LOOT_SHORT,
+        slash = "/encore loot",
+        missing = L.LOOT_MISSING,
+        buttons = { { L.HUB_OPEN, function() Encore:ToggleLoot() end } },
+    },
+    {
         name = "Encore-Stonks",
         folder = "EncoreEssentials_Stonks",
         icon = MEDIA .. "encore-stonks-icon",

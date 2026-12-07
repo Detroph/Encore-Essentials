@@ -1,5 +1,10 @@
 # Encore Essentials
 
+## Unreleased
+
+- New module Encore-Loot replaces the Encore-DB window and the wishlist, which are removed. A dungeon journal: each dungeon's bosses in the order you meet them as portraits, with their loot and drop chances (Everything, Gear or Recipes; recipes show where they drop, no chance); the dungeon's quests for your side, white when not taken, yellow when in your quest log with your progress, green when done; a Crafting tab with your professions across the top, the game's own item categories on the left (Armor, Plate, Chest and so on) and every recipe coloured for your skill with where to learn it (trainer, boss drop, mob drop, reputation, vendor, quest); Factions, PvP and Collections tabs with item sets and the pieces you own; and Search all. /encore loot, a key binding and the first tile in the Encore window open it.
+- Encore-Loot has its own database, built from UnifiedGameData and completed with drop chances, boss order and levels, set pieces and recipe sources from Encore-DB's data (tools/loot-db/build.py).
+
 ## 0.2.10
 
 - The Encore window closes when you open a module from it (Open, Deals, History or a click on a module tile). The Encore-Professions guide switch keeps it open.
