@@ -12,7 +12,6 @@ local UI = Encore.UI
 
 local GetItemInfo = C_Item and C_Item.GetItemInfo or _G.GetItemInfo
 local GetItemIconByID = C_Item and C_Item.GetItemIconByID or _G.GetItemIcon
-local GetItemClassInfo = C_Item and C_Item.GetItemClassInfo or _G.GetItemClassInfo
 local floor = math.floor
 
 local SUM_W, SUM_H = 300, 150 -- the rates block: its width beside the list, its height above it
@@ -336,7 +335,7 @@ local function createValueFrame()
 
     heading("Auction in Potential profit")
     for _, classID in ipairs(G.CLASSES) do
-        local name = GetItemClassInfo and GetItemClassInfo(classID) or ("Class " .. classID)
+        local name = G.ClassName(classID)
         switchRow(name, function() return g.cats[classID] == true end, function(on) g.cats[classID] = on or nil end)
     end
     y = y - 4
@@ -417,7 +416,7 @@ profitTip = function()
     local g, t = G.Settings(), G.Totals()
     local cats = {}
     for _, classID in ipairs(G.CLASSES) do
-        if g.cats[classID] then cats[#cats + 1] = GetItemClassInfo and GetItemClassInfo(classID) or tostring(classID) end
+        if g.cats[classID] then cats[#cats + 1] = G.ClassName(classID) end
     end
     local gear = {}
     for _, q in ipairs(G.GEAR_QUALITIES) do if g.gearQ[q] then gear[#gear + 1] = QUALITY_NAMES[q]:lower() end end

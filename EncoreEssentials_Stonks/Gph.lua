@@ -24,7 +24,16 @@ local HISTORY_MAX = 500
 local CALLER = "Encore-Stonks"
 
 -- Top-level item classes, in auction house order. Weapons (2) and armour (4) go by rarity instead of a switch.
-G.CLASSES = { 7, 0, 9, 3, 5, 1, 15, 6, 11 }
+G.CLASSES = { 7, 0, 9, 3, 5, 1, 15 }
+-- Quivers and ammo pouches (11) share the Containers switch, projectiles (6) the Miscellaneous one (Det, 2026-12-07).
+G.CLASS_ALIAS = { [11] = 1, [6] = 15 }
+function G.ClassName(classID)
+    local GetItemClassInfo = C_Item and C_Item.GetItemClassInfo or _G.GetItemClassInfo
+    local name = GetItemClassInfo and GetItemClassInfo(classID) or ("Class " .. classID)
+    if classID == 1 then name = name .. " and quivers" end
+    if classID == 15 then name = name .. " and projectiles" end
+    return name
+end
 G.GEAR = { [2] = true, [4] = true }
 G.GEAR_QUALITIES = { 2, 3, 4 } -- uncommon, rare, epic
 G.SOURCES = {
@@ -210,6 +219,7 @@ function G.Value(id, bound)
     local vendor = f and f.sell or 0
     if not f then return "vendor", "Waiting for item info", 0, nil end
     classID = f.class or classID
+    classID = G.CLASS_ALIAS[classID] or classID
     local g = G.Settings()
     local price = G.AuctionPrice(id)
     if price and g.cut then price = floor(price * 0.95 + 0.5) end
