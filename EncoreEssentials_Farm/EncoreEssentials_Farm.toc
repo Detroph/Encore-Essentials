@@ -1,0 +1,17 @@
+## Interface: 16001
+## Title: |cffeb9339Encore|r-Farm
+## Notes: Gold per hour for Encore Essentials: Raw profit and Potential profit (auction prices from Auctionator or Encore-Stonks) while you farm, and a Farm history of the sessions you keep. /efarm opens it.
+## Author: Encore
+## X-License: GPL-3.0
+## Version: @project-version@
+## IconTexture: Interface\AddOns\EncoreEssentials\Media\encore-farm-icon
+## Dependencies: EncoreEssentials
+## OptionalDeps: Auctionator, EncoreEssentials_Stonks
+## SavedVariables: EncoreFarmDB
+
+Farm.lua
+Counter.lua
+History.lua
+Tracker.lua
+Button.lua
+Options.lua

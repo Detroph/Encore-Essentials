@@ -12,6 +12,7 @@ local COG = "Interface\\Buttons\\UI-OptionsButton"
 
 local function stonks() return Encore.modules.Stonks end
 local function qol() return Encore.modules.QoL end
+local function farm() return Encore.modules.Farm end
 
 local function loadPvP() return Encore:LoadModule("PvP", "EncoreEssentials_PvP", L.PVP_MISSING) end
 local function loadProfessions()
@@ -62,6 +63,29 @@ Encore.MODULE_LIST = {
             if s.HookProblem and s:HookProblem() then return L.STATUS_STONKS_HOOK, "bad" end
             if s.IsRecording and s:IsRecording() then return L.STATUS_STONKS_ON, "good" end
             return L.STATUS_STONKS_WAIT, "dim"
+        end,
+    },
+    {
+        name = "Encore-Farm",
+        folder = "EncoreEssentials_Farm",
+        icon = MEDIA .. "encore-farm-icon",
+        desc = L.MODULE_FARM_DESC,
+        short = L.SETUP_FARM_SHORT,
+        slash = "/efarm",
+        missing = L.FARM_MISSING,
+        buttons = {
+            { L.HUB_OPEN, function() local f = farm(); if f then f.Toggle() end end },
+            { L.HUB_HISTORY, function() local f = farm(); if f then f.ShowHistory() end end },
+        },
+        options = function() return farm() and farm().optionsCategory end,
+        status = function()
+            local f = farm()
+            if not (f and f.Running) then return nil end
+            if f.Running() then
+                local t = f.Totals()
+                return L.STATUS_FARM_ON:format(Encore.UI.Coins(f.PerHour(t.full), true)), "good"
+            end
+            return L.STATUS_FARM_OFF, "dim"
         end,
     },
     {
@@ -144,9 +168,9 @@ Encore.MODULE_LIST = {
     },
 }
 
--- Five module tiles in a row, each led by its icon at full size with big buttons under it; Encore Essentials itself
+-- A module tile for each module, in a row, each led by its icon at full size with big buttons under it; Encore Essentials itself
 -- is the bar under them.
-local TILES, TILE_W, TILE_H, GAP, SIDE, FOOT, BASE_H = 5, 150, 270, 10, 16, 34, 66
+local TILES, TILE_W, TILE_H, GAP, SIDE, FOOT, BASE_H = #Encore.MODULE_LIST, 150, 270, 10, 16, 34, 66
 local ICON = 96
 local WIDTH = 2 * SIDE + TILES * TILE_W + (TILES - 1) * GAP
 local function topY() return -Encore.UI.PaneTop(-66) end -- the Encore frame has the portrait, Soft the medallion

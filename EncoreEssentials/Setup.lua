@@ -22,6 +22,8 @@ local MODULES = {
       short = L.SETUP_DB_SHORT, text = L.SETUP_DB_TEXT, uses = "QuestieDB", slash = "/encore db" },
     { folder = "EncoreEssentials_Stonks", name = "Encore-Stonks", icon = MEDIA .. "encore-stonks-icon",
       short = L.SETUP_STONKS_SHORT, text = L.SETUP_STONKS_TEXT, auctionator = true, slash = "/encore stonks" },
+    { folder = "EncoreEssentials_Farm", name = "Encore-Farm", icon = MEDIA .. "encore-farm-icon",
+      short = L.SETUP_FARM_SHORT, text = L.SETUP_FARM_TEXT, slash = "/efarm", slashText = L.SETUP_SLASH_FARM },
     { folder = "EncoreEssentials_QoL", name = "Encore-QoL", icon = MEDIA .. "encore-qol-icon",
       short = L.SETUP_QOL_SHORT, text = L.SETUP_QOL_TEXT, slash = "/eqol", slashText = L.SETUP_SLASH_QOL },
     { folder = "EncoreEssentials_PvP", name = "Encore-PvP", icon = MEDIA .. "encore-pvp-icon",

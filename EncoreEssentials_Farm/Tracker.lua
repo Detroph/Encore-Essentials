@@ -1,12 +1,11 @@
--- Encore-Stonks: the Gold per hour window (Det picked the small tracker, 2026-12-07). The session clock with
+-- Encore-Farm: the Gold per hour window (Det picked the small tracker, 2026-12-07). The session clock with
 -- Start/Pause and Reset, the two rates big (Raw profit, Potential profit), and the loot list below, on the right or on the left
 -- (option), in two modes: History (every loot, newest first) and Total (each item once with its count). The cog opens
 -- "How items are valued": a switch per item category, rarities for weapons and armour, the auction price source.
--- Counting lives in Gph.lua. /stonks gold opens it.
+-- Counting lives in Counter.lua. /efarm opens it.
 local _, ns = ...
-local Stonks = ns.Stonks
 local U = ns.UI
-local G = Stonks.Gph
+local G = ns.G
 local Encore = _G.EncoreEssentials
 local UI = Encore.UI
 
@@ -224,7 +223,7 @@ local function renderRates()
     elseif running and G.Crafting() then state = "crafting"
     elseif running and G.Settings().afkPause and UnitIsAFK("player") then state = "paused while away"
     elseif not running then state = G.Empty() and (G.Settings().autoStart and "starts on your next loot" or "press Start") or "paused" end
-    frame.state:SetText(state)
+    frame.state = state
     frame.start:SetText(running and "Pause" or (G.Empty() and "Start" or "Resume"))
     frame.start:SetOn(running)
     sum.vendor.rate:SetText(coins(G.PerHour(t.vendor)))
@@ -235,7 +234,14 @@ local function renderRates()
     sum.full.total:SetText("total " .. coins(t.full))
     local n = auctionCategories()
     sum.full.sub:SetText(n == 1 and "Auctioning 1 category" or ("Auctioning " .. n .. " categories"))
-    sum.info:SetText("Money " .. coins(t.money) .. "  ·  " .. t.items .. (t.items == 1 and " item" or " items"))
+    -- The state ("crafting", "paused" ...) takes the info line when there is one; Money stays in Raw profit's tooltip.
+    if state ~= "" then
+        sum.info:SetText(state:sub(1, 1):upper() .. state:sub(2))
+        UI.Color(sum.info, running and U.TEAL_SOFT or UI.DIM)
+    else
+        sum.info:SetText("Money " .. coins(t.money) .. "  ·  " .. t.items .. (t.items == 1 and " item" or " items"))
+        UI.Color(sum.info, UI.DIM)
+    end
 end
 
 ---------------------------------------------------------------------------
@@ -305,7 +311,7 @@ G.Refresh = refreshAll
 
 local QUALITY_NAMES = { [2] = "Uncommon", [3] = "Rare", [4] = "Epic" }
 local function createValueFrame()
-    local f = UI.Window({ name = "EncoreStonksGoldValue", title = "How items are valued", icon = U.TEX.market, width = 300, height = 560 })
+    local f = UI.Window({ name = "EncoreFarmValue", title = "How items are valued", icon = U.TEX.market, width = 300, height = 560 })
     local c = f.content
     local g = G.Settings()
     local y = -2
@@ -378,7 +384,7 @@ local function createValueFrame()
     y = y - 30
     switchRow("Take off the 5% auction cut", function() return g.cut end, function(on) g.cut = on end,
         "Count what you would really get: the auction price less the auction house's 5% cut.")
-    switchRow("Stonks prices need 3+ days", function() return g.minDays end, function(on) g.minDays = on end,
+    switchRow("Stonks averages need 3+ days", function() return g.minDays end, function(on) g.minDays = on end,
         "Only use a Stonks average when it has prices from at least 3 days, so one odd price doesn't count.")
     y = y - 6
     heading("Item list")
@@ -446,7 +452,7 @@ end
 local function createWindow()
     local g = G.Settings()
     frame = UI.Window({
-        name = "EncoreStonksGold", title = "Gold per hour", icon = U.TEX.market, strata = "MEDIUM",
+        name = "EncoreFarmTracker", title = "Gold per hour", icon = U.TEX.market, strata = "MEDIUM",
         width = DEFAULT_SIZE.compact[1], height = DEFAULT_SIZE.compact[2], minW = 300, minH = 220, saved = g.win,
         cog = { tip = "How items are valued", onClick = toggleValueFrame,
             texture = C_AddOns.DoesAddOnExist("EncoreEssentials_DB") and U.TEX.cog or nil },
@@ -460,18 +466,19 @@ local function createWindow()
     local h = frame.header
     frame.clock = UI.Text(h, "GameFontHighlightLarge", "0:00:00")
     frame.clock:SetPoint("LEFT", 0, 0)
-    frame.state = UI.Text(h, "GameFontHighlightSmall", "", UI.DIM)
-    frame.state:SetPoint("LEFT", frame.clock, "RIGHT", 8, -1)
-    frame.state:SetWordWrap(false)
     frame.reset = UI.Button(h, "Reset", function()
         if IsShiftKeyDown() or G.Empty() then G.Reset() return end
-        StaticPopup_Show("ENCORE_STONKS_GPH_RESET", G.Settings().autoSave and "\n\nIt is saved to Farm history first." or "")
-    end, 54)
+        StaticPopup_Show("ENCORE_FARM_RESET")
+    end, 50)
     frame.reset:SetPoint("RIGHT", 0, 0)
-    UI.Tooltip(frame.reset, "Reset", function() return "Start over: clears the clock, money and loot of this session" .. (G.Settings().autoSave and ", after saving it to Farm history (Stonks window)." or ".") .. " Shift-click skips the question." end)
-    frame.start = UI.Button(h, "Start", function() G.StartPause() end, 70)
-    frame.start:SetPoint("RIGHT", frame.reset, "LEFT", -4, 0)
-    frame.state:SetPoint("RIGHT", frame.start, "LEFT", -6, 0)
+    UI.Tooltip(frame.reset, "Reset", "Start over without saving: clears the clock, money and loot of this session. Shift-click skips the question.")
+    frame.save = UI.Button(h, "Save and stop", function()
+        if not G.SaveAndStop() then print("|cffd9a066Encore-Farm|r: the Gold per hour session is empty, nothing to save.") end
+    end, 92)
+    frame.save:SetPoint("RIGHT", frame.reset, "LEFT", -4, 0)
+    UI.Tooltip(frame.save, "Save and stop", "Keeps this session in Farm history (/efarm history), then starts a new one with the clock stopped.")
+    frame.start = UI.Button(h, "Start", function() G.StartPause() end, 62)
+    frame.start:SetPoint("RIGHT", frame.save, "LEFT", -4, 0)
 
     -- the rates block
     sum = CreateFrame("Frame", nil, frame.content)
@@ -529,8 +536,8 @@ G.OnChange = function()
     C_Timer.After(0.25, function() changePending = nil; refreshAll() end)
 end
 
-StaticPopupDialogs.ENCORE_STONKS_GPH_RESET = {
-    text = "Reset the gold per hour session? The clock, money and loot list start over.%s",
+StaticPopupDialogs.ENCORE_FARM_RESET = {
+    text = "Reset the gold per hour session without saving it? The clock, money and loot list start over.",
     button1 = YES, button2 = NO,
     OnAccept = function() G.Reset() end,
     timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,

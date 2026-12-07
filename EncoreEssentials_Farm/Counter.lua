@@ -1,4 +1,4 @@
--- Encore-Stonks: gold per hour (Det, 2026-12-07). Counts what you farm while a session runs:
+-- Encore-Farm: gold per hour (Det, 2026-12-07; its own module since 13:53 CET, was part of Encore-Stonks). Counts what you farm while a session runs:
 --  * money: every rise of your money outside a vendor, mailbox, auction house, trade, bank or guild bank
 --    (PLAYER_MONEY), with quest money kept apart (QUEST_TURNED_IN) so it can be left out;
 --  * items: what newly appears in your bags or on your character (bag counts before and after, per item and bound
@@ -10,9 +10,8 @@
 -- auction price instead, if they are not soulbound; weapons and armour by rarity, bind on equip only).
 -- Idea from MoneyLooter (Will0w7, MIT); this is our own code.
 local _, ns = ...
-local Stonks = ns.Stonks
-local G = {}
-Stonks.Gph = G
+local G = ns.G
+local Encore = _G.EncoreEssentials
 
 local GetItemInfo = C_Item and C_Item.GetItemInfo or _G.GetItemInfo
 local GetItemInfoInstant = C_Item and C_Item.GetItemInfoInstant or _G.GetItemInfoInstant
@@ -21,7 +20,7 @@ local GetContainerItemInfo = C_Container and C_Container.GetContainerItemInfo
 local floor, max = math.floor, math.max
 
 local HISTORY_MAX = 500
-local CALLER = "Encore-Stonks"
+local CALLER = "Encore-Farm"
 
 -- Top-level item classes, in auction house order. Weapons (2) and armour (4) go by rarity instead of a switch.
 G.CLASSES = { 7, 0, 9, 3, 5, 1, 15 }
@@ -38,8 +37,8 @@ G.GEAR = { [2] = true, [4] = true }
 G.GEAR_QUALITIES = { 2, 3, 4 } -- uncommon, rare, epic
 G.SOURCES = {
     { "scan", "Auctionator last scan" },
-    { "avg7", "Stonks 7-day average" },
-    { "avg14", "Stonks 14-day average" },
+    { "avg7", "Encore-Stonks 7-day average" },
+    { "avg14", "Encore-Stonks 14-day average" },
     { "low", "Lower of scan and 7-day average" },
 }
 G.SIDES = { { "bottom", "Below" }, { "right", "On the right" }, { "left", "On the left" } }
@@ -48,9 +47,7 @@ G.SIDES = { { "bottom", "Below" }, { "right", "On the right" }, { "left", "On th
 -- Settings and the saved session
 ---------------------------------------------------------------------------
 function G.Settings()
-    local s = Stonks:Settings()
-    if type(s.gph) ~= "table" then s.gph = {} end
-    local g = s.gph
+    local g = G.DB().settings
     if type(g.cats) ~= "table" then g.cats = { [7] = true, [0] = true, [9] = true, [3] = true, [5] = true } end
     if type(g.gearQ) ~= "table" then g.gearQ = { [3] = true, [4] = true } end
     if g.source == nil then g.source = "avg7" end
@@ -62,7 +59,6 @@ function G.Settings()
     if g.side == nil then g.side = "bottom" end
     if g.listMode == nil then g.listMode = "history" end
     if g.listShown == nil then g.listShown = true end
-    if g.autoSave == nil then g.autoSave = true end
     if type(g.win) ~= "table" then g.win = {} end
     return g
 end
@@ -74,14 +70,12 @@ local function newSession()
 end
 function G.Session()
     if session then return session end
-    local db = _G.EncoreStonksDB
-    if type(db) ~= "table" then return newSession() end
-    if type(db.gph) ~= "table" then db.gph = {} end
+    local sessions = G.DB().sessions
     local key = charKey()
-    local s = db.gph[key]
+    local s = sessions[key]
     if type(s) ~= "table" or type(s.history) ~= "table" or type(s.totals) ~= "table" then
         s = newSession()
-        db.gph[key] = s
+        sessions[key] = s
     end
     session = s
     return s
@@ -117,16 +111,13 @@ function G.Start() G.Session().running = true; syncClock(); listeners() end
 function G.Pause() G.Session().running = false; syncClock(); listeners() end
 function G.StartPause() if G.Running() then G.Pause() else G.Start() end end
 ---------------------------------------------------------------------------
--- Farm history (Det, 2026-12-07): finished sessions, shown on the Farm history page of the Stonks window.
--- EncoreStonksDB.gphHistory = { { at, started, char, zone, secs, money, quest, raw, full, items, top = { {key, link, qty, value, ah} } } }
+-- Farm history (Det, 2026-12-07): sessions the player saved (Save and stop), shown in the Farm history window.
+-- EncoreFarmDB.history = { { at, started, char, zone, secs, money, quest, raw, full, items, top = { {key, link, qty, value, ah} } } }
 -- Values are worked out when the session is saved (prices of that moment). Newest first, at most 200.
 ---------------------------------------------------------------------------
 local FARM_MAX = 200
 function G.FarmHistory()
-    local db = _G.EncoreStonksDB
-    if type(db) ~= "table" then return {} end
-    if type(db.gphHistory) ~= "table" then db.gphHistory = {} end
-    return db.gphHistory
+    return G.DB().history
 end
 function G.SaveSession()
     local s = G.Session()
@@ -149,24 +140,32 @@ function G.SaveSession()
         secs = secs, money = t.money, quest = t.quest, raw = t.vendor, full = t.full, items = t.items, top = top,
     })
     for i = #list, FARM_MAX + 1, -1 do list[i] = nil end
-    if Stonks.OnFarmHistory then Stonks:OnFarmHistory() end
+    if G.OnHistory then G.OnHistory() end
     return true
 end
 function G.DeleteFarm(index)
     local list = G.FarmHistory()
     if list[index] then table.remove(list, index) end
-    if Stonks.OnFarmHistory then Stonks:OnFarmHistory() end
+    if G.OnHistory then G.OnHistory() end
+end
+function G.ClearFarm()
+    G.DB().history = {}
+    if G.OnHistory then G.OnHistory() end
 end
 
--- Reset: the session goes to Farm history first when that option is on (and it has something in it).
-function G.Reset(noSave)
-    if not noSave and G.Settings().autoSave then G.SaveSession() end
-    local running = G.Running()
+-- Reset never saves: keeping a session is the player's choice, through Save and stop (Det, 2026-12-07).
+function G.Reset(keepRunning)
+    local running = keepRunning ~= false and G.Running()
     startedAt = nil
-    local db = _G.EncoreStonksDB
     session = newSession()
-    if type(db) == "table" and type(db.gph) == "table" then db.gph[charKey()] = session end
+    G.DB().sessions[charKey()] = session
     if running then G.Start() else listeners() end
+end
+-- Save and stop: the session goes to Farm history, then starts over with the clock stopped.
+function G.SaveAndStop()
+    if not G.SaveSession() then return false end
+    G.Reset(false)
+    return true
 end
 
 ---------------------------------------------------------------------------
@@ -179,7 +178,8 @@ local function auctionatorPrice(id)
     return ok and type(p) == "number" and p > 0 and p or nil
 end
 local function stonksPrice(id, field)
-    if not Stonks.Summary then return nil end
+    local Stonks = Encore.modules.Stonks
+    if not (Stonks and Stonks.Summary) then return nil end
     local ok, e = pcall(Stonks.Summary, Stonks, tostring(id))
     if not ok or type(e) ~= "table" then return nil end
     if G.Settings().minDays and (e.days or 0) < 3 then return nil end

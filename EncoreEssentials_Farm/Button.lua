@@ -1,13 +1,12 @@
--- Encore-Stonks: the Gold per hour minimap button (Det, 2026-12-07). A classic round minimap button on the
+-- Encore-Farm: the Gold per hour minimap button (Det, 2026-12-07). A classic round minimap button on the
 -- minimap's edge; drag it around the ring. Left-click opens or closes the tracker, right-click gives a menu
 -- (Start/Pause, Reset, How items are valued, hide the button). The tooltip shows the clock and both rates.
 -- Like the Encore button (core Minimap.lua) it is parented to UIParent with no "Minimap" or LibDBIcon name, only
 -- anchored to the minimap, so minimap button collectors leave it where it is. Its scale follows the minimap's.
--- Saved in settings.gph.minimap: { angle, hidden }.
+-- Saved in EncoreFarmDB.settings.minimap: { angle, hidden }.
 local _, ns = ...
-local Stonks = ns.Stonks
 local U = ns.UI
-local G = Stonks.Gph
+local G = ns.G
 local UI = _G.EncoreEssentials.UI
 
 local DEFAULT_ANGLE = 215 -- degrees, counter-clockwise from the right: lower left of the ring
@@ -64,20 +63,20 @@ local function menu(owner)
     MenuUtil.CreateContextMenu(owner, function(_, root)
         root:CreateTitle("Gold per hour")
         root:CreateButton(G.Running() and "Pause" or (G.Empty() and "Start" or "Resume"), function() G.StartPause() end)
-        root:CreateButton(G.Settings().autoSave and "Save and reset session" or "Reset session", function() G.Reset() end)
+        root:CreateButton("Save and stop", function() G.SaveAndStop() end)
+        root:CreateButton("Reset without saving", function() if G.Empty() then G.Reset() else StaticPopup_Show("ENCORE_FARM_RESET") end end)
         root:CreateButton("How items are valued", function() if G.ToggleValuation then G.ToggleValuation() end end)
-        root:CreateButton("Save to Farm history", function() G.SaveSession() end)
-        root:CreateButton("Open Farm history", function() if Stonks.ShowFarmHistory then Stonks:ShowFarmHistory() end end)
+        root:CreateButton("Open Farm history", function() G.ShowHistory() end)
         root:CreateDivider()
         root:CreateButton("Hide this button", function()
             G.SetMinimapButtonShown(false)
-            print("|cffd9a066Encore-Stonks|r: the Gold per hour button is hidden. Bring it back in Options > AddOns > Encore Essentials > Encore-Stonks.")
+            print("|cffd9a066Encore-Farm|r: the Gold per hour button is hidden. Bring it back with /efarm button or in Options > AddOns > Encore Essentials > Encore-Farm.")
         end)
     end)
 end
 
 local function create()
-    local b = CreateFrame("Button", "EncoreStonksGoldButton", UIParent)
+    local b = CreateFrame("Button", "EncoreFarmButton", UIParent)
     b:SetSize(31, 31)
     b:SetClampedToScreen(true)
     b:RegisterForClicks("LeftButtonUp", "RightButtonUp")

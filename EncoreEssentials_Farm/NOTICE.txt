@@ -1,0 +1,13 @@
+Encore-Farm - credits and licences
+==================================
+
+Encore-Farm is part of Encore Essentials, Copyright (C) 2026 the Encore Essentials
+authors, licensed under GPL-3.0 (see LICENSE in the repository).
+
+Ideas, not code
+  The gold per hour idea comes from MoneyLooter (Will0w7, MIT licence); Encore-Farm
+  is our own code and copies none of it.
+
+Prices
+  Auction prices come from Auctionator (its public API) and, when installed, from
+  Encore-Stonks' averages.
