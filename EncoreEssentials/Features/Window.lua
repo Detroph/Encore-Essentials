@@ -44,7 +44,14 @@ local views, sideButtons = {}, {}
 local panes = {}        -- feature id -> its settings pane (built once)
 local needsLayout = false
 
-local function saved() return Q.db.window end
+-- The window's saved state. feat and closed exist from the start: ShowPage can run before the window is built
+-- (Fishing on the Encore window's Professions tile opened it with a fresh saved table and hit a nil s.feat).
+local function saved()
+    local s = Q.db.window
+    if type(s.feat) ~= "table" then s.feat = {} end
+    if type(s.closed) ~= "table" then s.closed = {} end
+    return s
+end
 local function hex(c) return ("|cff%02x%02x%02x"):format(c[1] * 255, c[2] * 255, c[3] * 255) end
 
 local function lower(s) return (type(s) == "string" and s or ""):lower() end
