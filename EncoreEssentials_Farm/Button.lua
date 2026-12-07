@@ -88,7 +88,7 @@ local function create()
     bg:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
     local icon = b:CreateTexture(nil, "ARTWORK")
     icon:SetSize(20, 20)
-    icon:SetPoint("TOPLEFT", 6, -5)
+    icon:SetPoint("TOPLEFT", 7, -5)
     icon:SetTexture(U.TEX.market)
     -- Zoomed in on the bag and hourglass, past the ring (Det 2026-12-07), and cut round like the button.
     icon:SetTexCoord(0.2, 0.8, 0.22, 0.82)
