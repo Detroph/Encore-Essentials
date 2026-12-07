@@ -1531,7 +1531,8 @@ end
 -- (before, they stayed in the saved data until the Deals tab was opened again).
 local function dropStaleLast()
     local s = Stonks:Settings()
-    local last = type(s.deals) == "table" and s.deals.last
+    if type(s.deals) ~= "table" then return end -- never opened the Deals tab: nothing kept
+    local last = s.deals.last
     if last ~= nil and not (type(last) == "table" and type(last.packed) == "string" and type(last.at) == "number"
         and time() - last.at < FRESH_SECONDS) then
         s.deals.last = nil
