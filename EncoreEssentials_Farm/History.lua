@@ -148,7 +148,7 @@ local function createWindow()
 end
 
 StaticPopupDialogs.ENCORE_FARM_CLEAR = {
-    text = "Clear Farm history? Every saved session is deleted.\n\nAre you sure?",
+    text = "Clear Farm history?\n\nAre you sure?",
     -- No on the left, Yes on the right (Det); the right button is the "cancel" slot, so Yes only counts when clicked.
     button1 = NO, button2 = YES,
     OnCancel = function(_, _, reason) if reason == "clicked" then G.ClearFarm() end end,
