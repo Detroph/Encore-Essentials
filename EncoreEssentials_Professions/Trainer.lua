@@ -1,4 +1,4 @@
--- Encore-Professions: Train all, on the Professions tab of the Encore feature window (moved from Encore-QoL in 0.2.11).
+-- Encore-Professions: Train all, on the Professions tab of the Encore feature window (moved from Encore-QoL in 1.0.0).
 local _, ns = ...
 local P = ns.P
 local Q = _G.EncoreQoL -- the shared feature engine in EncoreEssentials/Features

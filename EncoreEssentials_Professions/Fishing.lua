@@ -1,5 +1,5 @@
 -- Encore-Professions: one-button fishing, on the Professions tab of the Encore feature window (/eprof fishing).
--- Moved here from Encore-QoL in 0.2.11; settings in EncoreProfessionsDB.engine (copied from EncoreQoLProfDB once).
+-- Moved here from Encore-QoL in 1.0.0; settings in EncoreProfessionsDB.engine (copied from EncoreQoLProfDB once).
 -- The button keeps its old name, EncoreQoLFishButton, so a key players already bound keeps working.
 --
 -- How it works: one key, set in Options > Keybindings > Encore-Professions (no key by default). With no bobber out it

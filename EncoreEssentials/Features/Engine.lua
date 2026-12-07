@@ -1,7 +1,7 @@
 -- Encore feature engine: saved settings, the feature list and the switch logic, shared by Encore-PvP (PvP tab)
 -- and Encore-Professions (Professions tab: one-button fishing, Train all). It lives in the core so either module
 -- works without the other. _G.EncoreQoL stays its handle: Encore-QoL, the module it was written for, was removed
--- in 0.2.11 and its fishing and trainer features moved into Encore-Professions.
+-- in 1.0.0 and its fishing and trainer features moved into Encore-Professions.
 --
 -- Every feature is registered with Q:Feature{...} by a file of Encore-PvP or Encore-Professions. A feature
 -- does nothing and hooks nothing until it is switched on. Before it runs, its conflict check (Detect.lua) asks
@@ -107,7 +107,7 @@ function Q:InitDB()
     if type(Q.db.seen) ~= "table" then Q.db.seen = {} end
 end
 
--- Encore-QoL was removed in 0.2.11. If its folder is still in AddOns it loads one last time: its features are not
+-- Encore-QoL was removed in 1.0.0. If its folder is still in AddOns it loads one last time: its features are not
 -- taken in (Q:Feature ignores them), the fishing and Train all settings are copied into Encore-Professions (never
 -- over a setting already there), every CVar it changed is put back, its saved data is cleared, and it is turned off
 -- for the next /reload.

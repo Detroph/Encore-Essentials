@@ -120,7 +120,7 @@ end
 local SKIP_CORE = { dbWindow = true }
 local SKIP_DBWINDOW = { displays = true, displaysBuild = true, size = true, point = true, inst = true, boss = true, tab = true, recent = true }
 
--- Encore-Professions' feature settings (one-button fishing, Train all); Encore-QoL's EncoreQoLProfDB before 0.2.11.
+-- Encore-Professions' feature settings (one-button fishing, Train all); Encore-QoL's EncoreQoLProfDB before 1.0.0.
 local function profRoot()
     local db = _G.EncoreProfessionsDB
     return type(db) == "table" and type(db.engine) == "table" and db.engine or nil
@@ -292,7 +292,7 @@ local function featureFields(f)
 end
 
 -- The Professions and PvP feature tables in the text, checked. Features of modules that aren't loaded keep the
--- player's own settings (they can't be checked, so they aren't imported). Texts from before 0.2.11 may carry an
+-- player's own settings (they can't be checked, so they aren't imported). Texts from before 1.0.0 may carry an
 -- Encore-QoL part ("qol"); only its PvP features (exported there before 0.2.9.3) are read.
 local function partOf(f) return f.tab == "professions" and "prof" or f.tab == "pvp" and "pvp" or nil end
 local function cleanFeatures(src, root, part)

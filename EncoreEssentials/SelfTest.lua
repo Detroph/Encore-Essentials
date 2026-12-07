@@ -1,4 +1,4 @@
--- Encore Essentials: self-test (in Encore-QoL until 0.2.11). In beta, alpha and git ("dev") copies it runs by itself
+-- Encore Essentials: self-test (in Encore-QoL until 1.0.0). In beta, alpha and git ("dev") copies it runs by itself
 -- a few seconds after login and opens a window when something is wrong; /encore selftest runs it in any version. It only reads: it never turns a
 -- feature on or off, changes a game option or sells anything.
 --
@@ -175,7 +175,7 @@ local function checkSaved()
     if C_AddOns.IsAddOnLoaded("EncoreEssentials_Professions") then roots[#roots + 1] = { "EncoreProfessionsDB.engine", Q.profDB } end
     if C_AddOns.IsAddOnLoaded("EncoreEssentials_PvP") then roots[#roots + 1] = { "EncorePvPDB", Q.pvpDB } end
     if C_AddOns.IsAddOnLoaded("EncoreEssentials_QoL") then
-        problems[#problems + 1] = "The old Encore-QoL folder is still loaded: it was removed in 0.2.11. Delete Interface\\AddOns\\EncoreEssentials_QoL."
+        problems[#problems + 1] = "The old Encore-QoL folder is still loaded: it was removed in 1.0.0. Delete Interface\\AddOns\\EncoreEssentials_QoL."
     end
     for _, root in ipairs(roots) do
         local t = root[2]

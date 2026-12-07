@@ -1,5 +1,9 @@
 # Encore Essentials
 
+## Unreleased
+
+- Encore-QoL is removed. One-button fishing and Train all move to Encore-Professions with your settings (`/eprof fishing`, catch log `/eprof log`, the fishing key binding is kept); Encore-PvP stays its own module. Everything else in Encore-QoL (roll counts, action bars, minimap, errands and the rest) is gone. If the old EncoreEssentials_QoL folder is still there it hands its settings over once, puts back the game settings it changed and turns itself off: delete the folder after that. The self-test is now `/encore selftest`.
+
 ## 0.2.10
 
 - The Encore window closes when you open a module from it (Open, Deals, History or a click on a module tile). The Encore-Professions guide switch keeps it open.
