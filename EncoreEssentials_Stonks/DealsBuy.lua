@@ -64,6 +64,7 @@ local STATE_TEXT = {
 
 local function nextOffer(item)
     if not item or not item.offers then return nil end
+    if item.maxQty and item.boughtQty >= item.maxQty then return nil end -- the watchlist's "Buy up to"
     for _, o in ipairs(item.offers) do
         if o.state == "ready" then return o end
     end
@@ -72,8 +73,13 @@ end
 -- Commodities are bought as one amount: every qualifying offer, cheapest first.
 local function commodityAmount(item)
     local qty, total = 0, 0
+    local room = item.maxQty and max(0, item.maxQty - item.boughtQty) or nil
     for _, o in ipairs(item.offers or {}) do
-        if o.state == "ready" then qty, total = qty + o.qty, total + o.unit * o.qty end
+        if o.state == "ready" then
+            local take = room and math.min(o.qty, room - qty) or o.qty
+            if take <= 0 then break end
+            qty, total = qty + take, total + o.unit * take
+        end
     end
     return qty, total
 end
@@ -186,7 +192,7 @@ local function redraw()
         spent, gained, bought = spent + item.spent, gained + item.gained, bought + item.boughtQty
     end
     totText:SetText(("Bought |cffffffff%d|r   Spent |cffffffff%s|r   %s |cff7ad1cc%s|r"):format(
-        bought, coin(spent), B.mode == "vendor" and "Profit at vendor" or "Saved", coin(gained)))
+        bought, coin(spent), B.mode == "vendor" and "Profit at vendor" or B.mode == "market" and "Saved" or B.mode == "watch" and "Under your price by" or "Gain", coin(gained)))
 
     local item = current()
     local phase = B.phase
@@ -613,7 +619,8 @@ function Deals.CloseBuy()
     shade:Hide()
 end
 
--- rows: Deals tab rows (several per item when it is listed at several prices). mode: "vendor" or "market".
+-- rows: Deals tab rows (several per item when it is listed at several prices). mode: "vendor", "market", "watch"
+-- (the player's own price) or "mixed" (each row by its own kind of deal).
 function Deals.OpenBuy(rows, mode)
     if not (Deals.tab and C_AuctionHouse) then return end
     if not dlg then build() end
@@ -621,12 +628,17 @@ function Deals.OpenBuy(rows, mode)
     local s = Deals.Settings()
     local byKey, items = {}, {}
     for _, row in ipairs(rows) do
-        local limit, strict = Deals.Limit(row, mode)
+        local limit, strict, ref = Deals.Limit(row, mode)
         if limit and limit > 0 then
             local it = byKey[row.key]
+            if it and limit > it.limit then
+                -- the same item listed as both kinds: buy up to the higher limit, gain counted from it
+                it.limit, it.strict, it.ref = limit, strict, ref
+            end
             if not it then
-                local ref = mode == "vendor" and row.vendor or (row.avg and row.avg[s.avg])
+                local w = mode == "watch" and Stonks.Watch and Stonks.Watch.Get(row.itemID)
                 it = {
+                    maxQty = w and w.qty or nil,
                     key = row.key, itemID = row.itemID, link = row.link, name = row.name, icon = row.icon,
                     quality = row.quality, limit = limit, strict = strict, ref = ref, rank = 0,
                     boughtQty = 0, spent = 0, gained = 0, state = "waiting",
@@ -644,7 +656,12 @@ function Deals.OpenBuy(rows, mode)
 
     if #items == 1 then
         titleText:SetText("Buy " .. (items[1].name or "?"))
-        if mode == "vendor" then
+        if mode == "watch" then
+            capText:SetText(("Limit: under your price of %s each%s."):format(coin(items[1].limit),
+                items[1].maxQty and (", up to " .. items[1].maxQty) or ""))
+        elseif mode == "mixed" then
+            capText:SetText(("Limit: under %s each (its deal price)."):format(coin(items[1].limit)))
+        elseif mode == "vendor" then
             capText:SetText(("Limit: below the vendor price of %s each."):format(coin(items[1].limit)))
         else
             capText:SetText(("Limit: at least %d%% under the %d-day average, so up to %s each."):format(s.pct, s.avg, coin(items[1].limit)))
@@ -655,18 +672,26 @@ function Deals.OpenBuy(rows, mode)
         if sameItem then
             -- one item with several random suffixes (a group row of the Deals list)
             titleText:SetText(("Buy %s (%d kinds)"):format(items[1].baseName or items[1].name or "?", #items))
+        elseif mode == "watch" then
+            titleText:SetText(("Buy %d watched items under your price"):format(#items))
+        elseif mode == "mixed" then
+            titleText:SetText(("Buy %d deals"):format(#items))
         elseif mode == "vendor" then
             titleText:SetText(("Buy all under vendor price (%d items)"):format(#items))
         else
             titleText:SetText(("Buy %d items under market price"):format(#items))
         end
-        if mode == "vendor" then
+        if mode == "watch" then
+            capText:SetText("Limit: under your price for each item. Items are searched one after the other.")
+        elseif mode == "mixed" then
+            capText:SetText("Limit: each item's own deal price (vendor price, or the market limit). Items are searched one after the other.")
+        elseif mode == "vendor" then
             capText:SetText("Limit: below each item's vendor price. Items are searched one after the other.")
         else
             capText:SetText(("Limit: at least %d%% under each one's %d-day average. They are searched one after the other."):format(s.pct, s.avg))
         end
     end
-    dlg.gainHead:SetText(mode == "vendor" and "Profit each" or "Saving each")
+    dlg.gainHead:SetText(mode == "vendor" and "Profit each" or mode == "market" and "Saving each" or mode == "watch" and "Under yours" or "Gain each")
     message("")
     listen(true)
     shade:Show()

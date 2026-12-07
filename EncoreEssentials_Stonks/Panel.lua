@@ -231,6 +231,14 @@ local function drawTimeline(points, profile, history)
         pMin, pMax = math.min(pMin, pt.p), math.max(pMax, pt.p)
         if pt.q and pt.q > qMax then qMax = pt.q end
     end
+    -- Watchlist: the player's price as a dashed line (kept in view unless it is far off the prices shown)
+    local watchKey = state.view == "item" and state.key
+    local target = watchKey and Stonks.Watch and Stonks.Watch.Get(watchKey) and Stonks.Watch.Target(watchKey)
+    if target and target >= pMin * 0.5 and target <= pMax * 2 then
+        pMin, pMax = math.min(pMin, target), math.max(pMax, target)
+    else
+        target = nil
+    end
     local lo, hi, step = niceSteps(pMin * 0.95, pMax * 1.05, 4)
     lo = math.max(0, lo)
     local function X(t) return p.left + (t - tMin) / (tMax - tMin) * p.w end
@@ -273,6 +281,16 @@ local function drawTimeline(points, profile, history)
         local y = Y(profile.normal)
         for x = p.left, p.right - 6, 12 do line(x, y, math.min(x + 6, p.right), y, { GOLD[1], GOLD[2], GOLD[3], 0.45 }, 1) end
         text("normal", p.right - 2, y + 8, "RIGHT", GOLD)
+    end
+
+    if target then
+        local y = Y(target)
+        for x = p.left, p.right - 6, 10 do line(x, y, math.min(x + 5, p.right), y, { TEAL_SOFT[1], TEAL_SOFT[2], TEAL_SOFT[3], 0.9 }, 2, "OVERLAY") end
+        text("your price " .. coinShort(target), p.left + 4, y + 8, "LEFT", TEAL_SOFT)
+        -- Times it was seen under that price (guild scans included, which the line below may not have)
+        for _, hit in ipairs(Stonks.Watch.Hits(watchKey)) do
+            if hit.at >= tMin and hit.at <= tMax then dot(X(hit.at), Y(math.max(lo, hit.price)), 7, GOLD) end
+        end
     end
 
     -- Price line and points (teal: Stonks' own samples, copper: Auctionator's daily lows)
@@ -329,6 +347,7 @@ local function drawTimeline(points, profile, history)
                 local launch = Stonks.Skipped(pt.t)
                 local avg = not launch and averageAt(pt.t)
                 if avg then tt:AddDoubleLine(state.avg .. "-day average", coin(avg), GOLD[1], GOLD[2], GOLD[3], 1, 1, 1) end
+                if target then tt:AddDoubleLine("Your price", coin(target), TEAL_SOFT[1], TEAL_SOFT[2], TEAL_SOFT[3], 1, 1, 1) end
                 if pt.src == "a" then
                     tt:AddLine("Auctionator's lowest price that day (no time of day).", DIM[1], DIM[2], DIM[3], true)
                 end
@@ -1113,6 +1132,8 @@ end
 function Stonks:HidePanel() if frame then frame:Hide() end end
 function Stonks:PanelShown() return frame and frame:IsShown() end
 function Stonks:PanelKey() return state.view == "item" and state.key or nil end
+-- Redraw now (the watchlist price of the item shown changed).
+function Stonks:RedrawPanel() if frame and frame:IsShown() then render() end end
 
 -- New prices while the panel is open: redraw a moment after the scan settles.
 local refreshTimer

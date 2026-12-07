@@ -176,7 +176,7 @@ function U.SortHeader(head, columns, sort, onChange)
         b.arrow = b:CreateTexture(nil, "OVERLAY")
         b.arrow:SetTexture("Interface\\Buttons\\UI-SortArrow")
         b.arrow:SetSize(9, 8)
-        if col.point == "RIGHT" then
+        if (col.align or col.point) == "RIGHT" then
             b.label:SetPoint("RIGHT", 0, 0)
             b.label:SetJustifyH("RIGHT")
             b.arrow:SetPoint("RIGHT", b.label, "LEFT", -2, 0)

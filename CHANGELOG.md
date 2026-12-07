@@ -1,5 +1,13 @@
 # Encore Essentials
 
+## Unreleased
+
+- Encore-Stonks Deals is one list: deals under vendor price and under the market average together, each item once with the reason it is a deal ("Vendor pays ...", "31% under 7-day avg ..."), sorted by gain. Four cards on top filter it and show the count and total: Every deal, Under vendor price, Under market price and Watchlist. Type buttons narrow it (Trade goods, Weapons and armour, Consumables, Recipes, Grey items), with a minimum gain, a highest price each, "Only what I can use" and a Hide list. The market percentage, average and 3+ days setting are behind Change.
+- Right-click a deal for a menu: Buy, Watch this item, Hide from Deals, Show its graph, Link in chat.
+- Encore-Stonks watchlist: items you want, each with your own price (a fixed price, or a percentage under the 7-day average). Alt-click an item in your bags or a chat link with the auction house closed, use a deal's right-click menu, or Add item on the Watchlist card. When Stonks sees one under your price (your scans and searches, or a guild member's hourly scan) you get a notice at the top of the screen with a sound and a chat line, once per item per hour. The Watchlist card shows your price, the lowest seen and where, and how many are listed under your price, with Buy all under your price. Watched items say so in their tooltip.
+- Encore-Stonks window: a Watchlist page under All items in the list on the left (or /stonks watch). Every watched item with your price, the lowest seen, how far that is from yours, the 7-day average and when it was seen, under your price first; all columns sort. Hover for the times it was seen under your price, right-click to change or stop watching, Add item at the bottom. The graph draws your price as a dashed line and marks the times it went under it. The Stonks cog has the watchlist switches (guild scan alerts, sound, Alt-click).
+- Watchlist "since you logged out": the guildmate who sends your login summary now also sends the lowest price they saw for each item since your last summary (only items under their 7-day average, a small addition to the summary). If a watched item went under your price while you were away, one chat line and a notice say which. Your list is never sent; older versions ignore the extra message.
+
 ## 0.2.10
 
 - The Encore window closes when you open a module from it (Open, Deals, History or a click on a module tile). The Encore-Professions guide switch keeps it open.
