@@ -4,7 +4,7 @@
 --   ns.Zones        each outdoor zone's wild mob levels (for fishing) and skinnable beasts' levels (lo, hi, beasts);
 --                   the fish caught there stay GatherLite's (Data\World.lua)
 --   ns.Ranks        the names and places of the rank books' vendors and the rank quests' givers
---   ns.RecipeVendors  recipe vendors' places, where QuestieDB knows the NPC (the bundled ForeverDB places otherwise)
+--   ns.RecipeVendors  recipe vendors' places, where QuestieDB knows the NPC (Encore-DB's ForeverDB places otherwise)
 -- Trainers and zones need a pass over every NPC, so they are worked out a slice per frame a few seconds after
 -- login and kept in EncoreProfessionsDB until QuestieDB (or this format) changes. Without QuestieDB the guide still
 -- plans routes; trainer places and the zone suggestions for skinning and fishing are left out.

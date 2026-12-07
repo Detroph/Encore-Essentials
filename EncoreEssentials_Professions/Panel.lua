@@ -8,7 +8,7 @@ local Encore = _G.EncoreEssentials
 local WIDTH, PAD = 760, 8
 local SCALE = 1.12 -- the guide is drawn a little larger than the profession window: bigger text, wider
 local GAP = 66 -- space between the profession window and the guide, for its side tabs
-local EDGE = 8 -- the dark pane's distance from the frame, as Encore-QoL has it
+local EDGE = 8 -- the dark pane's distance from the frame, as Encore-QoL and Encore-DB have it
 local INNER = WIDTH - 2 * EDGE - 2 * PAD
 local RIGHT = 262 -- the pane on the right: what to make now and the next trip, or the Selling guide's breakdown
 local LEFTW = INNER - RIGHT - 8 -- the list on the left
@@ -380,7 +380,7 @@ local function build()
     panel:SetPoint("TOPLEFT", ProfessionsFrame, "TOPRIGHT", GAP / SCALE, 0)
     panel:SetPoint("BOTTOMLEFT", ProfessionsFrame, "BOTTOMRIGHT", GAP / SCALE, -TALLER / SCALE)
     panel:EnableMouse(true)
-    -- The shared Encore frame, with the guide in one dark pane, as Encore-QoL has it.
+    -- The shared Encore frame, with the guide in one dark pane, as Encore-QoL and Encore-DB have it.
     UI().Skin(panel, ICON)
     panel.well = UI().Well(panel)
     panel.well:SetPoint("TOPLEFT", EDGE, -56)

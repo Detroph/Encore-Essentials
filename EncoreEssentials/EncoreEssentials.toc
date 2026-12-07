@@ -21,6 +21,8 @@ Setup.lua
 Services.lua
 Share.lua
 Questie.lua
+GroupQuests.lua
 Hub.lua
 Minimap.lua
+QuestRewards.lua
 Options.lua

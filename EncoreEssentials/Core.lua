@@ -96,10 +96,10 @@ local function migrate(db)
     if s then
         if s.look == "blizz" then s.look = "encore" end
         if s.widgetLook == "blizz" then s.widgetLook = "encore" end
-        -- Encore-DB and the wishlist were removed (Dec 2026): their settings go with them.
-        s.dbWindow, s.wishAlerts, s.wishAlertOff = nil, nil, nil
+        -- The wishlist was removed (Dec 2026): its list and settings go with it.
+        s.wishAlerts, s.wishAlertOff = nil, nil
     end
-    db.wishlist, db.questRewards = nil, nil
+    db.wishlist = nil
     -- Future schema upgrades go here, one step per version:
     -- if db.schema < 2 then ... db.schema = 2 end
 end
@@ -136,14 +136,26 @@ function Encore:SetLook(key)
     StaticPopup_Show("ENCORE_RELOAD_LOOK")
 end
 
--- Settings only. The login count is kept.
+-- Settings only. What Encore has learned is kept: quest rewards seen at quest givers (questRewards), login count
+-- and Encore-DB's boss portrait cache.
 function Encore:ResetDB()
     local db = EncoreEssentialsDB
     if type(db) ~= "table" then db = {} end
+    local old = type(db.settings) == "table" and db.settings or {}
+    local dbWindow = type(old.dbWindow) == "table" and old.dbWindow or nil
     db.settings = {}
+    if dbWindow and type(dbWindow.displays) == "table" then
+        db.settings.dbWindow = { displays = dbWindow.displays, displaysBuild = dbWindow.displaysBuild }
+    end
     EncoreEssentialsDB = db
     self:InitDB()
     if self.RefreshMinimapButton then self:RefreshMinimapButton() end
+end
+
+-- Forgets the quest rewards Encore noted at quest givers and in the quest log (Encore-DB falls back to its data).
+function Encore:ForgetQuestRewards()
+    if type(EncoreEssentialsDB) == "table" then EncoreEssentialsDB.questRewards = {} end
+    if self.QuestRewards then self.QuestRewards.version = self.QuestRewards.version + 1 end
 end
 
 -- A unit's whole name. On WoW Forever UnitName gives the first name and the surname apart, while chat and addon
@@ -220,6 +232,7 @@ local function showHelp()
     DEFAULT_CHAT_FRAME:AddMessage(L.HELP_LOOK)
     DEFAULT_CHAT_FRAME:AddMessage(L.HELP_INFO)
     DEFAULT_CHAT_FRAME:AddMessage(L.HELP_RESET)
+    DEFAULT_CHAT_FRAME:AddMessage(L.HELP_FORGET_QUESTS)
     DEFAULT_CHAT_FRAME:AddMessage(L.HELP_WHATSNEW)
     DEFAULT_CHAT_FRAME:AddMessage(L.HELP_SETUP)
     DEFAULT_CHAT_FRAME:AddMessage(L.HELP_SHARE)
@@ -233,6 +246,10 @@ local COMMANDS = {
     reset = function()
         Encore:ResetDB()
         Encore:Print(L.RESET_DONE)
+    end,
+    forgetquests = function()
+        Encore:ForgetQuestRewards()
+        Encore:Print(L.FORGET_QUESTS_DONE)
     end,
     whatsnew = function() Encore:ShowWhatsNew() end,
     setup = function() Encore:ShowSetup() end,
