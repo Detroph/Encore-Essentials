@@ -466,10 +466,10 @@ local function createWindow()
     frame.state:SetWordWrap(false)
     frame.reset = UI.Button(h, "Reset", function()
         if IsShiftKeyDown() or G.Empty() then G.Reset() return end
-        StaticPopup_Show("ENCORE_STONKS_GPH_RESET")
+        StaticPopup_Show("ENCORE_STONKS_GPH_RESET", G.Settings().autoSave and "\n\nIt is saved to Farm history first." or "")
     end, 54)
     frame.reset:SetPoint("RIGHT", 0, 0)
-    UI.Tooltip(frame.reset, "Reset", "Start over: clears the clock, money and loot of this session. Shift-click skips the question.")
+    UI.Tooltip(frame.reset, "Reset", function() return "Start over: clears the clock, money and loot of this session" .. (G.Settings().autoSave and ", after saving it to Farm history (Stonks window)." or ".") .. " Shift-click skips the question." end)
     frame.start = UI.Button(h, "Start", function() G.StartPause() end, 70)
     frame.start:SetPoint("RIGHT", frame.reset, "LEFT", -4, 0)
     frame.state:SetPoint("RIGHT", frame.start, "LEFT", -6, 0)
@@ -531,7 +531,7 @@ G.OnChange = function()
 end
 
 StaticPopupDialogs.ENCORE_STONKS_GPH_RESET = {
-    text = "Reset the gold per hour session? The clock, money and loot list start over.",
+    text = "Reset the gold per hour session? The clock, money and loot list start over.%s",
     button1 = YES, button2 = NO,
     OnAccept = function() G.Reset() end,
     timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,

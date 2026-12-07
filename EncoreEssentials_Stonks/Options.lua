@@ -84,6 +84,14 @@ Stonks.optionsCategory = Encore:AddOptionsPage("Encore-Stonks", {
         tooltip = "The price used for items auctioned in Potential profit. When it has no price, the other source fills in, then the vendor price.",
         get = function() return Stonks.Gph.Settings().source end,
         set = function(v) Stonks.Gph.Settings().source = v; gphRefresh() end },
+    { kind = "checkbox", key = "StonksGphAutoSave", name = "Save sessions to Farm history when you reset", default = true,
+        tooltip = "Each Gold per hour session you reset is kept on the Farm history page of the Stonks window (/stonks farm): when, where, how long and both rates.",
+        get = function() return Stonks.Gph.Settings().autoSave end,
+        set = function(v) Stonks.Gph.Settings().autoSave = v end },
+    { kind = "button", text = "Open Farm history", onClick = function()
+        HideUIPanel(SettingsPanel)
+        Stonks:ShowFarmHistory()
+    end },
     { kind = "checkbox", key = "StonksGphAutoStart", name = "Start on the first loot after a reset", default = true,
         tooltip = "Off: the clock only starts when you press Start.",
         get = function() return Stonks.Gph.Settings().autoStart end,

@@ -21,6 +21,8 @@ Hooks.lua
 AuctionatorTip.lua
 Watch.lua
 WatchView.lua
+Gph.lua
+FarmView.lua
 Deals.lua
 DealsBuy.lua
 Sync\Codec.lua
@@ -31,7 +33,6 @@ Sync\Links.lua
 Sync\HistoryView.lua
 Sync\Slash.lua
 Sync\Buttons.lua
-Gph.lua
 GphView.lua
 GphButton.lua
 Options.lua

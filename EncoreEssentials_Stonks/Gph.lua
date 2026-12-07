@@ -53,6 +53,7 @@ function G.Settings()
     if g.side == nil then g.side = "bottom" end
     if g.listMode == nil then g.listMode = "history" end
     if g.listShown == nil then g.listShown = true end
+    if g.autoSave == nil then g.autoSave = true end
     if type(g.win) ~= "table" then g.win = {} end
     return g
 end
@@ -106,7 +107,51 @@ end
 function G.Start() G.Session().running = true; syncClock(); listeners() end
 function G.Pause() G.Session().running = false; syncClock(); listeners() end
 function G.StartPause() if G.Running() then G.Pause() else G.Start() end end
-function G.Reset()
+---------------------------------------------------------------------------
+-- Farm history (Det, 2026-12-07): finished sessions, shown on the Farm history page of the Stonks window.
+-- EncoreStonksDB.gphHistory = { { at, started, char, zone, secs, money, quest, raw, full, items, top = { {key, link, qty, value, ah} } } }
+-- Values are worked out when the session is saved (prices of that moment). Newest first, at most 200.
+---------------------------------------------------------------------------
+local FARM_MAX = 200
+function G.FarmHistory()
+    local db = _G.EncoreStonksDB
+    if type(db) ~= "table" then return {} end
+    if type(db.gphHistory) ~= "table" then db.gphHistory = {} end
+    return db.gphHistory
+end
+function G.SaveSession()
+    local s = G.Session()
+    if G.Empty() or next(s.totals) == nil and (s.money or 0) == 0 then return false end
+    local t = G.Totals()
+    local zone, best = nil, 0
+    for z, n in pairs(type(s.zones) == "table" and s.zones or {}) do if n > best then zone, best = z, n end end
+    local top = {}
+    for key, it in pairs(s.totals) do
+        local id, bound = G.SplitKey(key)
+        local way, _, v, p = G.Value(id, bound)
+        top[#top + 1] = { key = key, link = it.link, qty = it.qty, value = (way == "ah" and p or v) * it.qty, ah = way == "ah" or nil }
+    end
+    table.sort(top, function(a, b) return a.value > b.value end)
+    for i = #top, 11, -1 do top[i] = nil end
+    local secs = math.floor(G.Elapsed())
+    local list = G.FarmHistory()
+    table.insert(list, 1, {
+        at = time(), started = time() - secs, char = UnitName("player"), zone = zone or (GetRealZoneText and GetRealZoneText()) or "?",
+        secs = secs, money = t.money, quest = t.quest, raw = t.vendor, full = t.full, items = t.items, top = top,
+    })
+    for i = #list, FARM_MAX + 1, -1 do list[i] = nil end
+    if Stonks.OnFarmHistory then Stonks:OnFarmHistory() end
+    return true
+end
+function G.DeleteFarm(index)
+    local list = G.FarmHistory()
+    if list[index] then table.remove(list, index) end
+    if Stonks.OnFarmHistory then Stonks:OnFarmHistory() end
+end
+
+-- Reset: the session goes to Farm history first when that option is on (and it has something in it).
+function G.Reset(noSave)
+    if not noSave and G.Settings().autoSave then G.SaveSession() end
     local running = G.Running()
     startedAt = nil
     local db = _G.EncoreStonksDB
@@ -289,6 +334,13 @@ local function record(key, qty, link, kind)
     if link then t.link = link end
     if t.qty <= 0 then s.totals[key] = nil end
     s.seq = (s.seq or 0) + 1
+    if not kind then
+        local zone = GetRealZoneText and GetRealZoneText()
+        if zone and zone ~= "" then
+            s.zones = type(s.zones) == "table" and s.zones or {}
+            s.zones[zone] = (s.zones[zone] or 0) + 1
+        end
+    end
     table.insert(s.history, 1, { at = time(), key = key, qty = qty, link = link or t.link, n = s.seq, kind = kind })
     for i = #s.history, HISTORY_MAX + 1, -1 do s.history[i] = nil end
 end

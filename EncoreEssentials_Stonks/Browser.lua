@@ -18,7 +18,7 @@ local TREE_ROW_H, RESULT_ROW_H = 20, 26
 local PAGE_SIZE = 100 -- items per page (Det, 2026-11-21: 500 at once lagged when sorting by iLvl/Req)
 
 local frame, tree, results, searchBox, countText, pager
-local resultPane, credit, watchPane, applyView -- the Watchlist page (WatchView.lua) takes the item list's place
+local resultPane, credit, watchPane, farmPane, applyView -- the Watchlist page (WatchView.lua) takes the item list's place
 local renderTree, renderResults, settingsSort
 
 -- Item level and required level columns (Det, 2026-11-21). Shown only while the list holds items where they mean
@@ -133,6 +133,10 @@ function renderTree()
     rows[#rows + 1] = { id = "all", text = "All items", depth = 0, onSelect = function() Stonks:ShowMarket() end }
     local watched = Stonks.Watch and Stonks.Watch.Count() or 0
     rows[#rows + 1] = { id = "watch", text = watched > 0 and ("Watchlist (" .. watched .. ")") or "Watchlist", depth = 0 }
+    if farmPane then
+        local n = #Stonks.Gph.FarmHistory()
+        rows[#rows + 1] = { id = "farm", text = n > 0 and ("Farm history (" .. n .. ")") or "Farm history", depth = 0 }
+    end
     local function add(node, depth, path)
         local id = "cat:" .. path .. node.name
         local match = function(key)
@@ -341,6 +345,10 @@ function renderResults(keepScroll)
         if watchPane then countText:SetText(watchPane:Render(state.search)) end
         return
     end
+    if state.node == "farm" then
+        if farmPane then countText:SetText(farmPane:Render(state.search)) end
+        return
+    end
     local sort = settingsSort()
     if not LEVEL_SORTS[sort.id] then state.base = { id = sort.id, desc = sort.desc } end
     local base = state.base or { id = "days", desc = true }
@@ -442,12 +450,17 @@ end
 function applyView()
     if not resultPane then return end
     local watch = state.node == "watch" and watchPane ~= nil
-    resultPane:SetShown(not watch)
-    pager:SetShown(not watch)
-    credit:SetShown(not watch)
+    local farm = state.node == "farm" and farmPane ~= nil
+    resultPane:SetShown(not (watch or farm))
+    pager:SetShown(not (watch or farm))
+    credit:SetShown(not (watch or farm))
     if watchPane then
         watchPane:SetShown(watch)
         watchPane.footer:SetShown(watch)
+    end
+    if farmPane then
+        farmPane:SetShown(farm)
+        farmPane.footer:SetShown(farm)
     end
 end
 
@@ -575,6 +588,12 @@ local function createWindow()
         watchPane:SetPoint("TOPLEFT", resultPane, "TOPLEFT")
         watchPane:SetPoint("BOTTOMRIGHT", resultPane, "BOTTOMRIGHT")
     end
+    -- The Farm history page (FarmView.lua): saved Gold per hour sessions
+    if ns.FarmView and Stonks.Gph then
+        farmPane = ns.FarmView.Create(frame)
+        farmPane:SetPoint("TOPLEFT", resultPane, "TOPLEFT")
+        farmPane:SetPoint("BOTTOMRIGHT", resultPane, "BOTTOMRIGHT")
+    end
     applyView()
 
     local namesPending = false
@@ -660,6 +679,27 @@ function Stonks:ToggleWindow()
 end
 
 function Stonks:BrowserShown() return frame ~= nil and frame:IsShown() end
+
+-- Opens the Stonks window on the Farm history page (/stonks farm, the Gold per hour menus).
+function Stonks:ShowFarmHistory()
+    if not frame then createWindow() end
+    state.node, state.match, state.page = "farm", nil, 1
+    applyView()
+    if frame:IsShown() then
+        renderTree()
+        renderResults()
+    else
+        frame:Show()
+    end
+end
+
+-- A session was saved or deleted (Gph.lua): the tree's count and the page.
+function Stonks:OnFarmHistory()
+    if frame and frame:IsShown() then
+        renderTree()
+        if state.node == "farm" then renderResults() end
+    end
+end
 
 -- Opens the Stonks window on the Watchlist page (/stonks watch, the watchlist notice's Show button).
 function Stonks:ShowWatchlist()
