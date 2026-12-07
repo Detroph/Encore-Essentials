@@ -14,6 +14,8 @@ local function refresh()
     if Stonks.OnData then Stonks:OnData() end
 end
 
+local function gphRefresh() if Stonks.Gph.Refresh then Stonks.Gph.Refresh() end end
+
 local keepOptions = {}
 for _, d in ipairs(Stonks.KEEP_DAYS_OPTIONS) do keepOptions[#keepOptions + 1] = { d, d .. " days" } end
 
@@ -64,6 +66,34 @@ Stonks.optionsCategory = Encore:AddOptionsPage("Encore-Stonks", {
             HideUIPanel(SettingsPanel)
             Stonks:ShowPage("history")
         end },
+    { kind = "header", text = "Gold per hour" },
+    { kind = "button", text = "Open Gold per hour", tooltip = "The gold per hour tracker (/stonks gold). The cog in its title bar sets which items count at auction price.",
+        onClick = function()
+            HideUIPanel(SettingsPanel)
+            Stonks.Gph.Show()
+        end },
+    { kind = "dropdown", key = "StonksGphSide", name = "Item list", default = "bottom", varType = "string", options = Stonks.Gph.SIDES,
+        tooltip = "Where the loot list sits: below the gold per hour numbers, or beside them.",
+        get = function() return Stonks.Gph.Settings().side end,
+        set = function(v) Stonks.Gph.SetSide(v) end },
+    { kind = "dropdown", key = "StonksGphSource", name = "Auction price", default = "avg7", varType = "string", options = Stonks.Gph.SOURCES,
+        tooltip = "The price used for items auctioned in Potential profit. When it has no price, the other source fills in, then the vendor price.",
+        get = function() return Stonks.Gph.Settings().source end,
+        set = function(v) Stonks.Gph.Settings().source = v; gphRefresh() end },
+    { kind = "checkbox", key = "StonksGphAutoStart", name = "Start on the first loot after a reset", default = true,
+        tooltip = "Off: the clock only starts when you press Start.",
+        get = function() return Stonks.Gph.Settings().autoStart end,
+        set = function(v) Stonks.Gph.Settings().autoStart = v end },
+    { kind = "checkbox", key = "StonksGphAfk", name = "Pause the clock while away (AFK)", default = true,
+        get = function() return Stonks.Gph.Settings().afkPause end,
+        set = function(v) Stonks.Gph.Settings().afkPause = v end },
+    { kind = "checkbox", key = "StonksGphQuest", name = "Count quest money", default = true,
+        tooltip = "Money from turning in quests counts towards gold per hour. Looted money always counts.",
+        get = function() return Stonks.Gph.Settings().quest end,
+        set = function(v) Stonks.Gph.Settings().quest = v; gphRefresh() end },
+    { kind = "checkbox", key = "StonksGphCut", name = "Take off the 5% auction house cut", default = true,
+        get = function() return Stonks.Gph.Settings().cut end,
+        set = function(v) Stonks.Gph.Settings().cut = v; gphRefresh() end },
     { kind = "header", text = "Windows" },
     { kind = "button", text = "Open Encore-Stonks", onClick = function()
         HideUIPanel(SettingsPanel)

@@ -31,4 +31,6 @@ Sync\Links.lua
 Sync\HistoryView.lua
 Sync\Slash.lua
 Sync\Buttons.lua
+Gph.lua
+GphView.lua
 Options.lua

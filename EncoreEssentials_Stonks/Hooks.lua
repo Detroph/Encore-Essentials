@@ -308,6 +308,8 @@ SlashCmdList.ENCORESTONKS = function(input)
         report()
     elseif cmd == "debug" then
         report()
+    elseif cmd == "gold" or cmd == "gph" then
+        if Stonks.Gph and Stonks.Gph.Toggle then Stonks.Gph.Toggle() end
     elseif cmd == "watch" or cmd == "watchlist" then
         if Stonks.ShowWatchlist then Stonks:ShowWatchlist() end
     else

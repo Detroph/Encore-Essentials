@@ -433,6 +433,7 @@ local function openOptions(owner)
             end)
         end
         root:CreateDivider()
+        if Stonks.Gph then root:CreateButton("Open Gold per hour", function() Stonks.Gph.Show() end) end
         root:CreateButton("Reset window size and position", function() frame:ResetSize(); Stonks:DockPanel() end)
     end)
 end
