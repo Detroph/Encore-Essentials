@@ -13,9 +13,9 @@ local GetItemInfo = C_Item and C_Item.GetItemInfo or _G.GetItemInfo
 local GetItemIconByID = C_Item and C_Item.GetItemIconByID or _G.GetItemIcon
 local floor = math.floor
 
-local SUM_W, SUM_H = 270, 150 -- the rates block: its width beside the list, its height above it
+local SUM_W, SUM_H = 270, 108 -- the rates block: its width beside the list, its height above it
 -- Det 2026-12-07 ("too large"): smaller defaults, and a window scale (G.SCALES) in the cog and Options.
-local DEFAULT_SIZE = { compact = { 300, 226 }, bottom = { 300, 400 }, side = { 620, 250 } }
+local DEFAULT_SIZE = { compact = { 300, 184 }, bottom = { 300, 360 }, side = { 620, 230 } }
 G.SCALES = { { 0.7, "70%" }, { 0.8, "80%" }, { 0.9, "90%" }, { 1, "100%" } }
 
 local frame, valueFrame, sum, list, ticker
@@ -191,21 +191,22 @@ end
 ---------------------------------------------------------------------------
 local function rateCard(parent, label)
     local c = CreateFrame("Frame", nil, parent)
-    c:SetHeight(56)
+    -- Slim (Det 2026-12-07 "too big"): name and rate on one line, what it counts and the total under them.
+    c:SetHeight(38)
     UI.Card(c)
-    c.label = UI.Text(c, "GameFontNormal", label, UI.GOLD)
-    c.label:SetPoint("TOPLEFT", 10, -8)
+    c.label = UI.Text(c, "GameFontNormalSmall", label, UI.GOLD)
+    c.label:SetPoint("TOPLEFT", 8, -6)
     c.sub = UI.Text(c, "GameFontHighlightSmall", "", UI.DIM)
-    c.sub:SetPoint("TOPLEFT", 10, -30)
+    c.sub:SetPoint("TOPLEFT", 8, -21)
     c.sub:SetPoint("RIGHT", c, "CENTER", 10, 0)
     c.sub:SetWordWrap(false)
     c.per = UI.Text(c, "GameFontNormalSmall", "/h", UI.DIM)
-    c.per:SetPoint("TOPRIGHT", -10, -10)
-    c.rate = UI.Text(c, "GameFontHighlightLarge", "")
-    c.rate:SetPoint("RIGHT", c.per, "LEFT", -4, 1)
+    c.per:SetPoint("TOPRIGHT", -8, -6)
+    c.rate = UI.Text(c, "GameFontHighlight", "")
+    c.rate:SetPoint("RIGHT", c.per, "LEFT", -3, 0)
     c.rate:SetJustifyH("RIGHT")
     c.total = UI.Text(c, "GameFontHighlightSmall", "", UI.DIM)
-    c.total:SetPoint("TOPRIGHT", -10, -32)
+    c.total:SetPoint("TOPRIGHT", -8, -21)
     c.total:SetJustifyH("RIGHT")
     return c
 end
@@ -291,7 +292,7 @@ local function applySize()
     local g = G.Settings()
     local key = stateKey()
     g.win.sizes = type(g.win.sizes) == "table" and g.win.sizes or {}
-    if g.win.sizesV ~= 2 then g.win.sizes, g.win.sizesV = {}, 2 end -- sizes saved before the smaller defaults
+    if g.win.sizesV ~= 3 then g.win.sizes, g.win.sizesV = {}, 3 end -- sizes saved before the smaller defaults
     local size = g.win.sizes[key] or DEFAULT_SIZE[key]
     frame:SetSize(size[1], size[2])
     g.win.size = { size[1], size[2] }
@@ -471,7 +472,7 @@ local function createWindow()
     local g = G.Settings()
     frame = UI.Window({
         name = "EncoreFarmTracker", title = "Gold per hour", icon = U.TEX.market, strata = "MEDIUM",
-        width = DEFAULT_SIZE.compact[1], height = DEFAULT_SIZE.compact[2], minW = 260, minH = 200, saved = g.win,
+        width = DEFAULT_SIZE.compact[1], height = DEFAULT_SIZE.compact[2], minW = 260, minH = 170, saved = g.win,
         cog = { tip = "How items are valued", onClick = toggleValueFrame,
             texture = C_AddOns.DoesAddOnExist("EncoreEssentials_DB") and U.TEX.cog or nil },
         onResized = function(w, h)
@@ -505,12 +506,12 @@ local function createWindow()
     sum.vendor:SetPoint("TOPLEFT"); sum.vendor:SetPoint("TOPRIGHT")
     UI.Tooltip(sum.vendor, "Raw profit per hour", rawTip)
     sum.full = rateCard(sum, "Potential profit")
-    sum.full:SetPoint("TOPLEFT", sum.vendor, "BOTTOMLEFT", 0, -6); sum.full:SetPoint("TOPRIGHT", sum.vendor, "BOTTOMRIGHT", 0, -6)
+    sum.full:SetPoint("TOPLEFT", sum.vendor, "BOTTOMLEFT", 0, -4); sum.full:SetPoint("TOPRIGHT", sum.vendor, "BOTTOMRIGHT", 0, -4)
     UI.Tooltip(sum.full, "Potential profit per hour", profitTip)
     sum.info = UI.Text(sum, "GameFontHighlightSmall", "", UI.DIM)
-    sum.info:SetPoint("TOPLEFT", sum.full, "BOTTOMLEFT", 2, -12)
+    sum.info:SetPoint("TOPLEFT", sum.full, "BOTTOMLEFT", 2, -10)
     frame.listButton = UI.Button(sum, "Hide list", function() setListShown(not G.Settings().listShown) end, 80)
-    frame.listButton:SetPoint("TOPRIGHT", sum.full, "BOTTOMRIGHT", 0, -6)
+    frame.listButton:SetPoint("TOPRIGHT", sum.full, "BOTTOMRIGHT", 0, -4)
 
     -- the list
     list = CreateFrame("Frame", nil, frame.content)
