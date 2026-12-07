@@ -451,7 +451,11 @@ local function acceptObsMessage(body, sender, live)
     for _, o in ipairs(list) do
         local key = tostring(o[1])
         if Sync.AddGuildSample(key, hour, o[2], o[3], sender) then kept = kept + 1 end
-        if live then lastSlot[o[1]] = { o[2], o[3] } end
+        if live then
+            lastSlot[o[1]] = { o[2], o[3] }
+            -- the watchlist alerts on a guild member's hourly scan too (Watch.lua)
+            if Stonks.Watch then pcall(Stonks.Watch.Check, key, o[2], o[3], "guild", sender) end
+        end
     end
     Sync.Touched()
     -- Sync history: an hourly guild scan, or a scan shared by chat link (whisper).
