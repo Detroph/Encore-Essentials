@@ -117,7 +117,7 @@ local function copy(t, skip)
 end
 
 -- Places, sizes and learned data stay with each player.
--- dbWindow: Encore-DB's settings, left in older saved data and export texts (Encore-DB was removed in Dec 2026).
+-- dbWindow: the old Encore-DB window's settings (the window was removed in Dec 2026), left in older saved data.
 local SKIP_CORE = { dbWindow = true }
 
 local function collect()
