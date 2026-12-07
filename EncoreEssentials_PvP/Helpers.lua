@@ -1,4 +1,4 @@
--- Encore-QoL: PvP tab, battleground helpers (moved here from Combat and QoL by Det).
+-- Encore-PvP: PvP tab, battleground helpers (moved here from Combat and QoL by Det).
 local Q = _G.EncoreQoL -- the shared feature engine in EncoreEssentials/Features (window, switches, saved settings)
 
 local function inBattleground()

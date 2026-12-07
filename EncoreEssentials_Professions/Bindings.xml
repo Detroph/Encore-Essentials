@@ -1,0 +1,4 @@
+<Bindings>
+	<!-- One-button fishing (moved from Encore-QoL; the button keeps its name so a bound key keeps working). No key is set by default; pick one in Options > Keybindings > Encore-Professions. -->
+	<Binding name="CLICK EncoreQoLFishButton:LeftButton" header="ENCOREPROFESSIONS" category="ADDONS"/>
+</Bindings>

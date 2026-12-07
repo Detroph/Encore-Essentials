@@ -920,7 +920,7 @@ end
 -- UI.Window{ name = "GlobalName", title = "Title", width = 400, height = 300, icon = texture path }
 -- A movable Encore window with a close button and Escape to close. Put things in window.content; window.header is
 -- the strip beside the portrait, under the title.
--- The big module windows (Encore-DB, Encore-QoL, Encore-Stonks) pass more:
+-- The big module windows (Encore-DB, Encore-Stonks, the Encore-PvP / Encore-Professions feature window) pass more:
 --   saved = table        keeps size = { w, h } and point = { point, relPoint, x, y } there
 --   minW, minH           resizable down to this size, with the shared grip (UI.ResizeGrip)
 --   bare = true          no well/content pane: the module lays out its own panes
@@ -1018,7 +1018,7 @@ function UI.Window(o)
     return f
 end
 
--- Side list rows (category trees in Encore-DB, Encore-Stonks and Encore-QoL), Encore-DB's look: gold headings with
+-- Side list rows (category trees in Encore-DB, Encore-Stonks and the feature window), Encore-DB's look: gold headings with
 -- the copper +/- box, light entries, a gold fade with a gold bar on the left for the selected entry.
 -- UI.NavRow(button) builds it once; UI.NavSet(button, { text, head, open, selected, indent, dim }) fills it.
 function UI.NavRow(row)

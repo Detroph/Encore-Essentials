@@ -11,7 +11,6 @@ local MEDIA = "Interface\\AddOns\\EncoreEssentials\\Media\\"
 local COG = "Interface\\Buttons\\UI-OptionsButton"
 
 local function stonks() return Encore.modules.Stonks end
-local function qol() return Encore.modules.QoL end
 
 local function loadPvP() return Encore:LoadModule("PvP", "EncoreEssentials_PvP", L.PVP_MISSING) end
 local function loadProfessions()
@@ -59,28 +58,6 @@ Encore.MODULE_LIST = {
         end,
     },
     {
-        name = "Encore-QoL",
-        folder = "EncoreEssentials_QoL",
-        icon = MEDIA .. "encore-qol-icon",
-        desc = L.MODULE_QOL_DESC,
-        short = L.SETUP_QOL_SHORT,
-        slash = "/eqol",
-        missing = L.QOL_MISSING,
-        buttons = { { L.HUB_OPEN, function() Encore:ToggleQoL() end } },
-        options = function() return qol() and qol().optionsCategory end,
-        status = function()
-            local q = Encore.modules.QoL
-            if not (q and q.order) then return nil end
-            local on, bad = 0, 0
-            for _, f in ipairs(q.order) do
-                if f.active then on = on + 1 end
-                if f.status == "error" then bad = bad + 1 end
-            end
-            if bad > 0 then return L.STATUS_QOL_ERR:format(on, bad), "bad" end
-            return L.STATUS_QOL:format(on), on > 0 and "good" or "dim"
-        end,
-    },
-    {
         name = "Encore-PvP",
         folder = "EncoreEssentials_PvP",
         icon = MEDIA .. "encore-pvp-icon",
@@ -100,7 +77,7 @@ Encore.MODULE_LIST = {
         },
         status = function()
             local p = Encore.modules.PvP
-            local q = _G.EncoreQoL -- the feature engine (in the core), loaded with or without Encore-QoL
+            local q = _G.EncoreQoL -- the shared feature engine (in the core)
             if not (p and q and q.features) then return nil end
             local h = q.features.bgHistory
             local list = type(EncorePvPDB) == "table" and EncorePvPDB.history
@@ -128,6 +105,10 @@ Encore.MODULE_LIST = {
                 p:SetOn(not p:IsOn())
                 if p:IsOn() then Encore:Print(L.PROFESSIONS_HOW) end
             end, L.HUB_GUIDE_TIP },
+            { L.HUB_FISHING, function()
+                local p = loadProfessions()
+                if p and p.OpenFishing then p.OpenFishing() end
+            end, L.HUB_FISHING_TIP },
         },
         status = function()
             local p = Encore.modules.Professions
@@ -139,8 +120,8 @@ Encore.MODULE_LIST = {
 }
 
 -- The module tiles in a row, each led by its icon at full size with big buttons under it; Encore Essentials itself
--- is the bar under them. The window stays 822 wide (it carries the Encore mark): the tiles share that width, 150
--- each with five modules.
+-- is the bar under them. The window stays 822 wide (it carries the Encore mark): the tiles share that width, 190
+-- each with four modules.
 local WIDTH, TILE_H, GAP, SIDE, FOOT, BASE_H = 822, 270, 10, 16, 34, 66
 local TILES = math.max(1, #Encore.MODULE_LIST)
 local TILE_W = math.floor((WIDTH - 2 * SIDE - (TILES - 1) * GAP) / TILES)

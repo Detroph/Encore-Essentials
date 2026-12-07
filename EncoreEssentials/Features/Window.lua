@@ -1,4 +1,5 @@
--- Encore-QoL and Encore-PvP settings window, in the Encore-DB style (redesign approved by Det 2026-12-01).
+-- Settings window for the shared feature engine: Encore-PvP (PvP tab) and Encore-Professions (Professions tab:
+-- one-button fishing, Train all), in the Encore-DB style (redesign approved by Det 2026-12-01).
 -- 1100 x 680 by default (drag the corner to resize). Square icon tabs down the outside of the left edge: Search all,
 -- Overview, then one per tab. A tab shows a tree of its sections and features on the left (each feature with a small
 -- switch), and the picked feature on the right: its name, a big switch and what it does, then its settings in cards,
@@ -28,10 +29,6 @@ local ICONS = "Interface\\Icons\\"
 local SIDE = {
     { key = "search", name = "Search all", icon = "Interface\\Common\\UI-Searchbox-Icon", coords = { 0.1, 0.9, 0.1, 0.9 }, gap = true },
     { key = "overview", name = "Overview", icon = Q.ICON, gap = true },
-    { key = "qol", icon = ICONS .. "INV_Misc_Bag_09" },
-    { key = "interface", icon = ICONS .. "INV_Gizmo_01" },
-    { key = "visual", icon = ICONS .. "INV_Misc_Spyglass_01" },
-    { key = "combat", icon = ICONS .. "Ability_Warrior_Rampage" },
     { key = "pvp", icon = ICONS .. "INV_BannerPVP_02" },
     { key = "professions", icon = ICONS .. "Trade_Fishing" },
 }
@@ -47,7 +44,14 @@ local views, sideButtons = {}, {}
 local panes = {}        -- feature id -> its settings pane (built once)
 local needsLayout = false
 
-local function saved() return Q.db.window end
+-- The window's saved state. feat and closed exist from the start: ShowPage can run before the window is built
+-- (Fishing on the Encore window's Professions tile opened it with a fresh saved table and hit a nil s.feat).
+local function saved()
+    local s = Q.db.window
+    if type(s.feat) ~= "table" then s.feat = {} end
+    if type(s.closed) ~= "table" then s.closed = {} end
+    return s
+end
 local function hex(c) return ("|cff%02x%02x%02x"):format(c[1] * 255, c[2] * 255, c[3] * 255) end
 
 local function lower(s) return (type(s) == "string" and s or ""):lower() end
@@ -1183,7 +1187,6 @@ local function buildOverview()
     main.title = main:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     UI.TitleFont(main.title, 20)
     main.title:SetPoint("TOPLEFT", 14, -12)
-    main.title:SetText(Q.Name())
     main.summary = UI.Text(main, "GameFontHighlightSmall", "", UI.DIM)
     main.summary:SetPoint("TOPLEFT", 15, -40)
     main.allOff = UI.Button(main, "Turn all off", function() StaticPopup_Show("ENCORE_QOL_ALL_OFF") end, 100)
@@ -1206,7 +1209,8 @@ local function tabHasFeatures(key)
     return #sectionsOf(key) > 0
 end
 
--- Places the side tabs; a tab without features (PvP when Encore-PvP isn't installed) isn't shown.
+-- Places the side tabs; a tab without features (PvP when Encore-PvP isn't installed, Professions when
+-- Encore-Professions isn't) isn't shown.
 local function layoutSideTabs()
     local y = 76
     local cur = saved().tab
@@ -1238,7 +1242,14 @@ local function layoutAll()
     for _, v in pairs(views) do v:SetShown(v == cur) end
     layoutSideTabs()
     local name = s.tab == "search" and "Search all" or s.tab == "overview" and "Overview" or TAB_NAME[s.tab] or ""
+    -- Title, portrait and slash command of the module whose tab is open (or of the only module loaded).
     frame.title:SetText(Q.Name() .. "  ·  " .. name)
+    local icon = Q.Icon()
+    if frame.titleIcon then frame.titleIcon:SetTexture(icon) end
+    local portrait = frame.GetPortrait and frame:GetPortrait() or frame.portrait
+    if portrait and portrait.SetTexture then portrait:SetTexture(icon) end
+    if frame.versionText then frame.versionText:SetText("v" .. tostring(Q.version):gsub("^[vV]", "") .. "  ·  " .. Q.Slash()) end
+    if ovView.main then ovView.main.title:SetText(Q.Name("overview")) end
     if cur == views.tab then
         local box = tabView.list.search
         if type(box.Instructions) == "table" then box.Instructions:SetText("Search " .. name) end
@@ -1323,8 +1334,8 @@ local function create()
     if not s.tab or (s.tab ~= "overview" and s.tab ~= "search" and not TAB_NAME[s.tab]) then s.tab = "overview" end
     s.section, s.open, s.w, s.h = nil, nil, nil, nil -- the old window's saved layout
 
-    -- The shared Encore window (EncoreEssentials/UI/Kit.lua) with the Encore-QoL icon, or Encore-PvP's when
-    -- Encore-QoL is off; 1100 x 680 carries the mark.
+    -- The shared Encore window (EncoreEssentials/UI/Kit.lua) with the icon of the module whose tab is open;
+    -- 1100 x 680 carries the mark.
     frame = UI.Window({
         name = "EncoreQoLFrame", title = Q.Name(), icon = Q.Icon(), strata = "HIGH", bare = true,
         width = DEFAULT_W, height = DEFAULT_H, minW = MIN_W, minH = MIN_H, saved = s,
@@ -1337,7 +1348,7 @@ local function create()
     for _, t in ipairs(SIDE) do
         local b = UI.SideTab(frame, t.icon, t.name, function() selectTab(t.key) end, "LEFT")
         b.key, b.gap = t.key, t.gap
-        if t.key == "overview" then b.icon:SetTexture(Q.Icon()) end
+        if t.key == "overview" then b.icon:SetTexture(Q.Icon("overview")) end
         if t.coords then b.icon:SetTexCoord(unpack(t.coords)) end
         sideButtons[#sideButtons + 1] = b
     end
@@ -1352,6 +1363,7 @@ local function create()
     statusText:SetJustifyH("LEFT")
     statusText:SetWordWrap(false)
     local version = UI.Text(frame, "GameFontHighlightSmall", "v" .. tostring(Q.version):gsub("^[vV]", "") .. "  ·  " .. Q.Slash(), UI.DIM)
+    frame.versionText = version
     version:SetPoint("BOTTOMRIGHT", -26, 12)
 
 

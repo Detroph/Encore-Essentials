@@ -1,13 +1,15 @@
--- Encore-QoL: Professions tab, one-button fishing. Kept in its own folder and saved table (EncoreQoLProfDB),
--- so it can move into a separate "Encore - Professions" addon later with its settings.
+-- Encore-Professions: one-button fishing, on the Professions tab of the Encore feature window (/eprof fishing).
+-- Moved here from Encore-QoL in 1.0.0; settings in EncoreProfessionsDB.engine (copied from EncoreQoLProfDB once).
+-- The button keeps its old name, EncoreQoLFishButton, so a key players already bound keeps working.
 --
--- How it works: one key, set in Options > Keybindings > Encore-QoL (no key by default). With no bobber out it
+-- How it works: one key, set in Options > Keybindings > Encore-Professions (no key by default). With no bobber out it
 -- casts Fishing. While the bobber is out the same key becomes Interact with your soft target, which is the
 -- bobber, so pressing it at the splash reels in. The game doesn't allow pressing it for you. Key changes are
 -- only allowed out of combat, so all of this works out of combat only.
 -- Ideas from EzFishing Forever (MIT), Better Fishing and Angleur (All Rights Reserved); own code.
 local _, ns = ...
-local Q = ns.QoL
+local P = ns.P
+local Q = _G.EncoreQoL -- the shared feature engine in EncoreEssentials/Features (window, switches, saved settings)
 local W = Q.W
 
 local FISHING_ID = 7620
@@ -16,13 +18,21 @@ local POLE_CLASS, POLE_SUBCLASS = 2, 20
 local LURES = { { 6533, 100 }, { 34861, 100 }, { 6532, 75 }, { 7307, 75 }, { 6530, 50 }, { 6811, 50 }, { 6529, 25 } }
 
 local BUTTON = "EncoreQoLFishButton"
-_G.BINDING_HEADER_ENCOREQOL = "Encore-QoL"
+_G.BINDING_HEADER_ENCOREPROFESSIONS = "Encore-Professions"
 _G["BINDING_NAME_CLICK " .. BUTTON .. ":LeftButton"] = "One-button fishing"
 
 -- Forever has no global EquipItemByName; it lives under C_Item.
 local EquipItemByName = (C_Item and C_Item.EquipItemByName) or _G.EquipItemByName
 
 local function fishingName() return Q.SpellName(FISHING_ID) or "Fishing" end
+
+local function poleEquipped()
+    local id = GetInventoryItemID("player", INVSLOT_MAINHAND or 16)
+    if not id then return false end
+    local classID, subClassID = select(6, C_Item.GetItemInfoInstant(id))
+    return classID == POLE_CLASS and subClassID == POLE_SUBCLASS
+end
+Q.PoleEquipped = poleEquipped
 
 local function isPole(link)
     if not link then return false end
@@ -253,12 +263,12 @@ local lureWarned = false
 
 fish = Q:Feature{
     id = "fishing", tab = "professions", section = "Fishing", name = "One-button fishing",
-    desc = "One key casts Fishing, and the same key reels in when the bobber splashes. Set the key in Options > Keybindings > Encore-QoL; none is set by default. Out of combat only.",
+    desc = "One key casts Fishing, and the same key reels in when the bobber splashes. Set the key in Options > Keybindings > Encore-Professions; none is set by default. Out of combat only.",
     defaults = { doubleClick = false, loud = true, autoLoot = true, equip = false, lure = false, lureWarn = true, bar = true },
     options = {
         { kind = "note", text = function()
             local key = GetBindingKey("CLICK " .. BUTTON .. ":LeftButton")
-            return key and ("Fishing key: |cffffd100" .. GetBindingText(key) .. "|r") or "Fishing key: |cffa39278not set|r (Options > Keybindings > Encore-QoL)"
+            return key and ("Fishing key: |cffffd100" .. GetBindingText(key) .. "|r") or "Fishing key: |cffa39278not set|r (Options > Keybindings > Encore-Professions)"
         end },
         { kind = "check", key = "doubleClick", name = "Also cast on a double right-click (pole equipped)" },
         { kind = "check", key = "loud", name = "Louder splash: effects to full, music and ambience off while fishing" },
@@ -323,7 +333,7 @@ fish = Q:Feature{
                 local left = lureLeft()
                 if left > 0 and left < 30 and not lureWarned then
                     lureWarned = true
-                    Q:Print("Your lure runs out in %d seconds.", left)
+                    P.Print("Your lure runs out in %d seconds.", left)
                     PlaySound(SOUNDKIT.RAID_WARNING or 8959, "Master")
                 elseif left > 30 then
                     lureWarned = false
@@ -430,9 +440,9 @@ function Q:ToggleCatchLog()
         log:RegisterForDrag("LeftButton")
         log:SetScript("OnDragStart", log.StartMoving)
         log:SetScript("OnDragStop", log.StopMovingOrSizing)
-        log:SetTitle("Encore-QoL: catch log")
+        log:SetTitle("Encore-Professions: catch log")
         if log.CloseButton then log.CloseButton:SetScript("OnClick", function() log:Hide() end) end
-        _G.EncoreEssentials.UI.Skin(log, Q.ICON) -- the shared Encore frame
+        _G.EncoreEssentials.UI.Skin(log, Q.MODULES.professions.icon) -- the shared Encore frame
         local x = 20
         for _, col in ipairs(COLS) do
             local b = CreateFrame("Button", nil, log)

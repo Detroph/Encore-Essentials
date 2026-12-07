@@ -1,4 +1,4 @@
--- Encore-QoL: resurrection timer. Every graveyard's spirit healer resurrects the dead waiting there in waves 30
+-- Encore-PvP: resurrection timer. Every graveyard's spirit healer resurrects the dead waiting there in waves 30
 -- seconds apart, and each graveyard keeps its own beat. Encore learns a graveyard's beat when you (or a group
 -- member running Encore) wait at its spirit healer, and shares it with the group by graveyard name. You come back
 -- at the nearest graveyard your side holds, so that one leads: as one medallion (the resurrection icon lighting up

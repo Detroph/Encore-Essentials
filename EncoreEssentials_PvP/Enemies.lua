@@ -1,4 +1,4 @@
--- Encore-QoL: enemy bars. Every enemy player in the battleground as a bar, in a fixed order (class, then name),
+-- Encore-PvP: enemy bars. Every enemy player in the battleground as a bar, in a fixed order (class, then name),
 -- in every battleground except Alterac Valley (Det: a static list of all enemies; AV has too many players).
 -- Left-click targets, right-click focuses, also in combat. The best kill target (healers, the flag carrier, low
 -- health, in range) glows. No panel behind the bars; enemies further than nameplate range fade.

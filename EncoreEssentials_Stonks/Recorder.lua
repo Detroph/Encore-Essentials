@@ -219,7 +219,7 @@ function Stonks:HasAuctionator() return C_AddOns.IsAddOnLoaded("Auctionator") en
 
 -- Auctionator's price saving and tooltip are not a public API, so a new Auctionator can move them. Once both tries
 -- at login are done, this says which hook is missing (nil when all is well or Auctionator isn't loaded); the
--- Encore window and the Encore-QoL self-test show it.
+-- Encore window and the Encore self-test show it.
 local hookGaveUp = false
 function Stonks:HookProblem()
     if not hookGaveUp or not self:HasAuctionator() then return nil end

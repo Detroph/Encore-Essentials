@@ -1,17 +1,16 @@
--- Encore-QoL: self-test. In beta, alpha and git ("dev") copies it runs by itself a few seconds after login and
--- opens a window when something is wrong; /eqol selftest runs it in any version. It only reads: it never turns a
+-- Encore Essentials: self-test (in Encore-QoL until 1.0.0). In beta, alpha and git ("dev") copies it runs by itself
+-- a few seconds after login and opens a window when something is wrong; /encore selftest runs it in any version. It only reads: it never turns a
 -- feature on or off, changes a game option or sells anything.
 --
 -- What it checks: Lua errors and blocked actions from any Encore addon since the game loaded (and later in the
 -- session), that every installed Encore addon loaded and all are the same version, that every feature is
 -- registered correctly and none failed to start, that every option's text and choices can be worked out, that
--- the Encore-QoL window and every feature's settings can be built, and that saved data looks right.
-local _, ns = ...
-local Q = ns.QoL
+-- the feature window (Encore-PvP, Encore-Professions) and every feature's settings can be built, and that saved data looks right.
+local Q = _G.EncoreQoL -- the shared feature engine (Features/Engine.lua)
 local T = { errors = {}, order = {} }
 Q.SelfTest = T
 
-local ADDONS = { "EncoreEssentials", "EncoreEssentials_QoL", "EncoreEssentials_PvP", "EncoreEssentials_Professions", "EncoreEssentials_Stonks" }
+local ADDONS = { "EncoreEssentials", "EncoreEssentials_PvP", "EncoreEssentials_Professions", "EncoreEssentials_Stonks" }
 local OPTION_KINDS = { check = true, slider = true, choice = true, color = true, edit = true, button = true,
     note = true, group = true }
 local NEEDS_KEY = { check = true, slider = true, choice = true, color = true, edit = true }
@@ -65,7 +64,7 @@ local function wrapHandler()
     wrapped[handler] = true
     seterrorhandler(handler)
 end
--- Released versions leave the game's error handler alone until /eqol selftest runs (T.Run wraps it then).
+-- Released versions leave the game's error handler alone until /encore selftest runs (T.Run wraps it then).
 if T.IsTestBuild() then wrapHandler() end
 
 local bugGrabberHooked = false
@@ -160,7 +159,7 @@ local function checkFeatures()
 end
 
 local function checkWindow()
-    if not Q.SelfTestWindow then return { "The Encore-QoL window file didn't load." }, nil end
+    if not Q.SelfTestWindow then return { "The feature window file didn't load." }, nil end
     local problems = {}
     local errors, built = Q:SelfTestWindow()
     for id, err in pairs(errors) do problems[#problems + 1] = "Settings for " .. tostring(id) .. " can't be built: " .. tostring(err) end
@@ -171,9 +170,13 @@ end
 local function checkSaved()
     local problems = {}
     local db = Q.db
-    if type(db) ~= "table" then return { "EncoreQoLDB is missing." }, nil end
-    local roots = { { "EncoreQoLDB", db }, { "EncoreQoLProfDB", Q.profDB } }
+    if type(db) ~= "table" then return { "The feature engine's saved data is missing." }, nil end
+    local roots = {}
+    if C_AddOns.IsAddOnLoaded("EncoreEssentials_Professions") then roots[#roots + 1] = { "EncoreProfessionsDB.engine", Q.profDB } end
     if C_AddOns.IsAddOnLoaded("EncoreEssentials_PvP") then roots[#roots + 1] = { "EncorePvPDB", Q.pvpDB } end
+    if C_AddOns.IsAddOnLoaded("EncoreEssentials_QoL") then
+        problems[#problems + 1] = "The old Encore-QoL folder is still loaded: it was removed in 1.0.0. Delete Interface\\AddOns\\EncoreEssentials_QoL."
+    end
     for _, root in ipairs(roots) do
         local t = root[2]
         if type(t) ~= "table" or type(t.features) ~= "table" then
@@ -184,9 +187,10 @@ local function checkSaved()
             end
         end
     end
-    if type(db.cvarTemp) == "table" and next(db.cvarTemp) and not (Q.features.fishing and Q.features.fishing.active) then
+    local cv = Q.profDB and type(Q.profDB.cvarTemp) == "table" and next(Q.profDB.cvarTemp) and Q.profDB or db
+    if type(cv.cvarTemp) == "table" and next(cv.cvarTemp) and not (Q.features.fishing and Q.features.fishing.active) then
         local names = {}
-        for name in pairs(db.cvarTemp) do names[#names + 1] = name end
+        for name in pairs(cv.cvarTemp) do names[#names + 1] = name end
         problems[#problems + 1] = "Game options changed for a moment were not put back: " .. table.concat(names, ", ")
     end
     return problems, "Saved data: looks right"
@@ -254,7 +258,7 @@ end
 ---------------------------------------------------------------------------
 local function reportText(r)
     local lines = {
-        ("Encore-QoL self-test, version %s, %s"):format(tostring(Q.version), date("%Y-%m-%d %H:%M")),
+        ("Encore self-test, version %s, %s"):format(tostring(Q.version), date("%Y-%m-%d %H:%M")),
         #r.problems == 0 and "Everything passed." or ("%d problem(s) found."):format(#r.problems),
         "",
     }
@@ -274,7 +278,7 @@ local win
 local function window()
     if win then return win end
     local UI = _G.EncoreEssentials.UI
-    win = UI.Window({ name = "EncoreQoLSelfTest", title = "Encore-QoL self-test", width = 600, height = 400 })
+    win = UI.Window({ name = "EncoreSelfTest", title = "Encore self-test", width = 600, height = 400 })
     win.summary = UI.Text(win.content, "GameFontNormal", "")
     win.summary:SetPoint("TOPLEFT", 0, 0)
     win.summary:SetPoint("RIGHT", 0, 0)
@@ -337,7 +341,7 @@ Q:On("PLAYER_LOGIN", function()
             lastPopup = GetTime()
             T.Show(r)
         else
-            Q:Print("Self-test (%s): all %d checks passed. /eqol selftest shows the details.", tostring(Q.version), r.total)
+            DEFAULT_CHAT_FRAME:AddMessage("|cffeb9339Encore|r: " .. ("Self-test (%s): all %d checks passed. /encore selftest shows the details."):format(tostring(Q.version), r.total))
         end
         T.OnNewError = function() C_Timer.After(1, popup) end
     end)
