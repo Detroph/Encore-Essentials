@@ -24,6 +24,7 @@ local tables = {} -- [mode] = UI.Table, rebuilt when the list's width changes
 local tableWidth
 
 local function coins(c) return UI.Coins(c, true) end
+local USED = { 1, 0.45, 0.40 } -- materials used in a craft (taken off the session)
 local function clock(secs)
     secs = floor(secs or 0)
     return ("%d:%02d:%02d"):format(floor(secs / 3600), floor(secs / 60) % 60, secs % 60)
@@ -59,7 +60,7 @@ local function historyRows()
     local out = {}
     for _, h in ipairs(G.Session().history) do
         local id, bound, name, q = itemOf(h.key, h.link)
-        out[#out + 1] = rowValues({ id = id, bound = bound, name = name, q = q, qty = h.qty, link = h.link, at = h.at, n = h.n })
+        out[#out + 1] = rowValues({ id = id, bound = bound, name = name, q = q, qty = h.qty, link = h.link, at = h.at, n = h.n, kind = h.kind })
     end
     return out
 end
@@ -74,14 +75,20 @@ end
 
 local function cellText(r, key)
     if key == "name" then
-        return r.name, qualityColour(r.q), (GetItemIconByID and GetItemIconByID(r.id)) or 134400
+        local name = r.name
+        if r.kind == "craft" then name = name .. "  |cff9a8a72crafted|r" elseif r.kind == "used" then name = name .. "  |cff9a8a72used in a craft|r" end
+        return name, qualityColour(r.q), (GetItemIconByID and GetItemIconByID(r.id)) or 134400
     elseif key == "at" then return date("%H:%M", r.at), UI.DIM
-    elseif key == "qty" then return tostring(r.qty)
+    elseif key == "qty" then
+        if r.qty < 0 then return tostring(r.qty), USED end
+        return (r.kind == "craft" and "+" or "") .. tostring(r.qty)
     elseif key == "vendor" then return coins(r.vendor)
     elseif key == "auction" then
         if not r.auction then return "-", UI.DIM end
         return coins(r.auction)
-    elseif key == "counted" then return coins(r.counted), r.way == "ah" and U.TEAL_SOFT or nil
+    elseif key == "counted" then
+        if r.counted < 0 then return coins(r.counted), USED end
+        return coins(r.counted), r.way == "ah" and U.TEAL_SOFT or nil
     elseif key == "way" then return r.way == "ah" and "AH" or "Vendor", r.way == "ah" and U.TEAL_SOFT or UI.DIM
     end
 end
@@ -96,11 +103,13 @@ end
 local function rowTooltip(r, tip)
     if r.link then tip:SetHyperlink(r.link) else tip:SetItemByID(r.id) end
     tip:AddLine(" ")
-    if r.at then tip:AddDoubleLine("Looted", date("%H:%M:%S", r.at), UI.GOLD[1], UI.GOLD[2], UI.GOLD[3], 1, 1, 1) end
-    tip:AddDoubleLine("Vendor price", UI.Coins(r.vendorEach) .. (r.qty > 1 and (" x" .. r.qty) or ""), UI.GOLD[1], UI.GOLD[2], UI.GOLD[3], 1, 1, 1)
+    if r.kind == "craft" then tip:AddLine("Crafted this session: added to your profit.", U.TEAL_SOFT[1], U.TEAL_SOFT[2], U.TEAL_SOFT[3], true)
+    elseif r.kind == "used" then tip:AddLine("Used in a craft: taken off your profit.", USED[1], USED[2], USED[3], true) end
+    if r.at then tip:AddDoubleLine(r.kind == "craft" and "Crafted" or (r.kind == "used" and "Used" or "Looted"), date("%H:%M:%S", r.at), UI.GOLD[1], UI.GOLD[2], UI.GOLD[3], 1, 1, 1) end
+    tip:AddDoubleLine("Vendor price", UI.Coins(r.vendorEach) .. (math.abs(r.qty) > 1 and (" x" .. math.abs(r.qty)) or ""), UI.GOLD[1], UI.GOLD[2], UI.GOLD[3], 1, 1, 1)
     local src = G.Settings().source
     for _, s in ipairs(G.SOURCES) do if s[1] == src then src = s[2] end end
-    tip:AddDoubleLine("Auction price", r.priceEach and (UI.Coins(r.priceEach) .. (r.qty > 1 and (" x" .. r.qty) or "")) or "none",
+    tip:AddDoubleLine("Auction price", r.priceEach and (UI.Coins(r.priceEach) .. (math.abs(r.qty) > 1 and (" x" .. math.abs(r.qty)) or "")) or "none",
         UI.GOLD[1], UI.GOLD[2], UI.GOLD[3], 1, 1, 1)
     tip:AddLine(src .. (G.Settings().cut and ", after the 5% cut" or ""), UI.DIM[1], UI.DIM[2], UI.DIM[3])
     tip:AddDoubleLine("Counts in Potential profit", (r.way == "ah" and "AH: " or "Vendor: ") .. UI.Coins(r.counted),
@@ -213,6 +222,7 @@ local function renderRates()
     UI.Color(frame.clock, running and { 1, 1, 1 } or UI.DIM)
     local state = ""
     if running and G.Paused() then state = "waiting: vendor or mail open"
+    elseif running and G.Crafting() then state = "crafting"
     elseif running and G.Settings().afkPause and UnitIsAFK("player") then state = "paused while away"
     elseif not running then state = G.Empty() and (G.Settings().autoStart and "starts on your next loot" or "press Start") or "paused" end
     frame.state:SetText(state)
@@ -481,7 +491,7 @@ local function createWindow()
     list = CreateFrame("Frame", nil, frame.content)
     list.history = UI.Button(list, "History", function() g.listMode = "history"; renderList() end, 80)
     list.history:SetPoint("TOPLEFT")
-    UI.Tooltip(list.history, "History", "Every loot as it came, newest at the top.")
+    UI.Tooltip(list.history, "History", "Every loot as it came, newest at the top, with what you crafted and the materials it used.")
     list.total = UI.Button(list, "Total", function() g.listMode = "total"; renderList() end, 80)
     list.total:SetPoint("LEFT", list.history, "RIGHT", 4, 0)
     UI.Tooltip(list.total, "Total", "Each item once, with how many you looted this session.")

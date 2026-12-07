@@ -3,7 +3,9 @@
 --    (PLAYER_MONEY), with quest money kept apart (QUEST_TURNED_IN) so it can be left out;
 --  * items: what newly appears in your bags or on your character (bag counts before and after, per item and bound
 --    state), so it needs no chat text (WoW Forever can hand addons secret chat text) and leaves out items you move,
---    buy, mail, trade or craft (those windows pause counting).
+--    buy, mail or trade (those windows pause counting);
+--  * crafting (Det, 2026-12-07): while a profession window is open, materials used come off the session (only as
+--    many as this session looted; bought or banked materials are not charged) and what you craft is added.
 -- Two rates: Raw profit (money + vendoring all loot) and Potential profit (items in the categories you pick count at an
 -- auction price instead, if they are not soulbound; weapons and armour by rarity, bind on equip only).
 -- Idea from MoneyLooter (Will0w7, MIT); this is our own code.
@@ -259,10 +261,11 @@ local function gains(old, new)
             byId[id][key] = -n
         end
     end
-    local out = {}
-    for _, ds in pairs(byId) do
+    local out, lost = {}, {}
+    for id, ds in pairs(byId) do
         local net = 0
         for _, d in pairs(ds) do net = net + d end
+        if net < 0 then lost[id] = -net end
         if net > 0 then
             -- Put the gain on the keys that grew, unbound first.
             local keys = {}
@@ -274,18 +277,37 @@ local function gains(old, new)
             end
         end
     end
-    return out
+    return out, lost
 end
 
-local function record(key, qty, link)
+-- kind: nil = looted, "craft" = crafted, "used" = used in a craft (qty is negative).
+local function record(key, qty, link, kind)
     local s = G.Session()
     local t = s.totals[key]
     if not t then t = { qty = 0 }; s.totals[key] = t end
     t.qty = t.qty + qty
     if link then t.link = link end
+    if t.qty <= 0 then s.totals[key] = nil end
     s.seq = (s.seq or 0) + 1
-    table.insert(s.history, 1, { at = time(), key = key, qty = qty, link = link, n = s.seq })
+    table.insert(s.history, 1, { at = time(), key = key, qty = qty, link = link or t.link, n = s.seq, kind = kind })
     for i = #s.history, HISTORY_MAX + 1, -1 do s.history[i] = nil end
+end
+
+-- Materials used in a craft: take them off this session's loot, unbound first, never more than it looted.
+local function useMaterials(id, qty)
+    local s = G.Session()
+    local used = false
+    for _, key in ipairs({ id .. ":0", id .. ":1" }) do
+        local t = s.totals[key]
+        if qty <= 0 then break end
+        if t and t.qty > 0 then
+            local n = math.min(qty, t.qty)
+            record(key, -n, t.link, "used")
+            qty = qty - n
+            used = true
+        end
+    end
+    return used
 end
 
 local function counting()
@@ -299,9 +321,27 @@ local function counting()
     return false
 end
 
+local crafting = {} -- open profession windows
+local craftUntil = 0 -- a moment after one closes, for the last bag update
+local function isCrafting() return next(crafting) ~= nil or GetTime() < craftUntil end
+G.Crafting = isCrafting
+
 local function lookAtBags()
     local new, newLinks = snapshot()
-    if not paused() then
+    if isCrafting() and not paused() then
+        local got, lost = gains(counts, new)
+        if G.Running() then
+            local changed = false
+            for id, n in pairs(lost) do
+                if useMaterials(id, n) then changed = true end
+            end
+            for _, g in ipairs(got) do
+                record(g.key, g.qty, newLinks[g.key] or links[g.key], "craft")
+                changed = true
+            end
+            if changed then listeners() end
+        end
+    elseif not paused() then
         local got = gains(counts, new)
         if #got > 0 and counting() then
             for _, g in ipairs(got) do record(g.key, g.qty, newLinks[g.key] or links[g.key]) end
@@ -353,8 +393,16 @@ local function interactionTypes()
 end
 local PI
 
-local function openPause(why) pausedBy[why] = true end
+-- Profession windows don't pause: what happens in them counts as crafting (see lookAtBags).
+local CRAFT = { craft = true, craft2 = true, piProfessions = true }
+local function openPause(why)
+    if CRAFT[why] then crafting[why] = true else pausedBy[why] = true end
+end
 local function closePause(why)
+    if CRAFT[why] then
+        if crafting[why] then crafting[why] = nil; craftUntil = GetTime() + 1.5 end
+        return
+    end
     if not pausedBy[why] then return end
     pausedBy[why] = nil
     pauseUntil = GetTime() + 1.5
