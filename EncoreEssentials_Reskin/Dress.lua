@@ -238,6 +238,129 @@ function R.Plate(f, bg, edges)
     end
 end
 
+-- A tick box (UICheckButtonTemplate and the like): a small dark box with the kit edge, the game's tick in gold.
+function R.Check(cb)
+    if not cb or cb.encoreDressed then return end
+    cb.encoreDressed = true
+    for _, get in ipairs({ "GetNormalTexture", "GetPushedTexture", "GetHighlightTexture", "GetDisabledTexture" }) do
+        local t = cb[get] and cb[get](cb)
+        if t then R.Hush(t) end
+    end
+    local box = CreateFrame("Frame", nil, cb)
+    box:SetPoint("CENTER")
+    local w, h = cb:GetSize()
+    local size = math.max(12, math.min(w or 16, h or 16) - 10)
+    box:SetSize(size, size)
+    box:SetFrameLevel(math.max(0, cb:GetFrameLevel() - 1))
+    local fill = box:CreateTexture(nil, "BACKGROUND")
+    fill:SetAllPoints()
+    fill:SetColorTexture(0.05, 0.04, 0.04, 0.9)
+    if UI.IsSoft() then
+        UI.RoundEdge(box, 3, { SOFT_EDGE[1], SOFT_EDGE[2], SOFT_EDGE[3], 0.35 }, "BORDER", 0)
+    else
+        UI.Border(box, UI.COPPER, 0.8, "BORDER")
+    end
+    local tick = cb.GetCheckedTexture and cb:GetCheckedTexture()
+    if tick then tick:SetVertexColor(UI.GOLD[1], UI.GOLD[2], UI.GOLD[3]) end
+    local hl = box:CreateTexture(nil, "ARTWORK")
+    hl:SetAllPoints()
+    hl:SetColorTexture(1, 0.9, 0.6, 0.12)
+    hl:Hide()
+    cb:HookScript("OnEnter", function() hl:Show() end)
+    cb:HookScript("OnLeave", function() hl:Hide() end)
+end
+
+-- A section heading of a settings-like panel: its title in the kit's title font and gold, its rule a copper hairline.
+function R.Section(title, rule)
+    if title and not title.encoreDressed then
+        title.encoreDressed = true
+        local path, size = title:GetFont()
+        UI.TitleFont(title, size or 14)
+        if not path then UI.Color(title, UI.GOLD) end
+    end
+    if rule and not rule.encoreDressed and rule.SetColorTexture then
+        rule.encoreDressed = true
+        R.Hush(rule)
+        local parent = rule:GetParent()
+        local line = parent:CreateTexture(nil, "ARTWORK")
+        line:SetPoint("LEFT", rule, "LEFT")
+        line:SetPoint("RIGHT", rule, "RIGHT")
+        line:SetHeight(1)
+        line:SetColorTexture(UI.COPPER[1], UI.COPPER[2], UI.COPPER[3], 0.45)
+    end
+end
+
+-- Row tints for a list row: the game's stripe and highlight art replaced by a faint warm fill and a copper hover.
+local function tintRow(row)
+    if not row or row.encoreRow then return end
+    row.encoreRow = true
+    for _, key in ipairs({ "NormalTexture", "Background", "Stripe" }) do
+        local t = row[key]
+        if t and t.SetColorTexture then
+            t:SetColorTexture(0.88, 0.79, 0.66, 0.035)
+        end
+    end
+    for _, key in ipairs({ "HighlightTexture", "Highlight" }) do
+        local t = row[key] or (key == "HighlightTexture" and row.GetHighlightTexture and row:GetHighlightTexture())
+        if t and t.SetColorTexture then
+            t:SetColorTexture(UI.COPPER[1], UI.COPPER[2], UI.COPPER[3], 0.14)
+            if t.SetBlendMode then t:SetBlendMode("BLEND") end
+        end
+    end
+    local sel = row.SelectedHighlight or row.Selected
+    if sel and sel.SetColorTexture then
+        sel:SetColorTexture(0.66, 0.17, 0.26, 0.30)
+        if sel.SetBlendMode then sel:SetBlendMode("BLEND") end
+    end
+end
+R.TintRow = tintRow
+
+-- Every row a scroll list makes, now and later (the game's ScrollBox lists).
+function R.ScrollRows(scrollBox, fn)
+    if not scrollBox or scrollBox.encoreRows then return end
+    scrollBox.encoreRows = true
+    fn = fn or tintRow
+    local util = _G.ScrollUtil
+    if util and util.AddAcquiredFrameCallback then
+        util.AddAcquiredFrameCallback(scrollBox, function(_, frame) pcall(fn, frame) end, scrollBox, true)
+    elseif scrollBox.ForEachFrame then
+        scrollBox:ForEachFrame(function(frame) pcall(fn, frame) end)
+    end
+end
+
+-- A column header button of a list (Auctionator's and Blizzard's): dark with a copper underline, copper caption.
+local function header(h)
+    if not h or h.encoreDressed then return end
+    h.encoreDressed = true
+    hushParts(h)
+    local fill = h:CreateTexture(nil, "BACKGROUND", nil, 1)
+    fill:SetPoint("TOPLEFT", 1, 0); fill:SetPoint("BOTTOMRIGHT", -1, 0)
+    fill:SetColorTexture(0.07, 0.05, 0.06, 0.9)
+    local line = h:CreateTexture(nil, "BORDER", nil, 1)
+    line:SetPoint("BOTTOMLEFT", 1, 0); line:SetPoint("BOTTOMRIGHT", -1, 0)
+    line:SetHeight(1)
+    line:SetColorTexture(UI.COPPER[1], UI.COPPER[2], UI.COPPER[3], 0.6)
+    local text = h.Text or (h.GetFontString and h:GetFontString())
+    if text then UI.Color(text, UI.COPPER) end
+end
+
+-- An Auctionator-style results table (Auctionator's own lists and Journalator's): headers and rows.
+function R.ResultsListing(listing)
+    if not listing or listing.encoreDressed then return end
+    listing.encoreDressed = true
+    local function headers()
+        if listing.HeaderContainer then
+            for _, h in ipairs({ listing.HeaderContainer:GetChildren() }) do pcall(header, h) end
+        end
+    end
+    headers()
+    listing:HookScript("OnShow", headers)
+    if listing.InitializeTable then hooksecurefunc(listing, "InitializeTable", headers) end
+    local area = listing.ScrollArea
+    if area and area.ScrollBox then R.ScrollRows(area.ScrollBox) end
+    if area and area.NoResultsText then UI.Color(area.NoResultsText, UI.DIM) end
+end
+
 ---------------------------------------------------------------------------
 -- R.Walk(root): dresses every known kind of widget under root (buttons, tabs, edit boxes, insets). Safe to call
 -- again (on each show): only frames not dressed yet are touched. skip(frame) -> true leaves a frame and its children.
@@ -252,12 +375,15 @@ end
 local function kind(f, parent)
     if f.encoreDressed then return nil end
     local t = f.GetObjectType and f:GetObjectType()
-    if t == "Button" then
+    if t == "CheckButton" then
+        if f.GetCheckedTexture and f:GetCheckedTexture() then return "check" end
+    elseif t == "Button" then
         if f.LeftActive or f.MiddleActive or isTabArray(parent, f) then return "tab" end
         if f.Left and f.Right and (f.Middle or f.Mid) then return "button" end
     elseif t == "EditBox" then
         if f.Left and f.Right then return "edit" end
     elseif t == "Frame" then
+        if f.ScrollArea and f.HeaderContainer then return "listing" end
         local nine = f.NineSlice
         local layout = nine and nine.layoutType
         if type(layout) == "string" and layout:find("Inset") then return "inset" end
@@ -265,7 +391,7 @@ local function kind(f, parent)
     return nil
 end
 
-local DRESS = { tab = R.Tab, button = R.Button, edit = R.EditBox, inset = R.Inset }
+local DRESS = { tab = R.Tab, button = R.Button, edit = R.EditBox, inset = R.Inset, check = R.Check, listing = R.ResultsListing }
 function R.Walk(root, skip, depth)
     depth = depth or 0
     if depth > 12 or not root or not root.GetChildren then return end
@@ -273,6 +399,12 @@ function R.Walk(root, skip, depth)
         if not (skip and skip(child)) then
             local k = kind(child, root)
             if k then pcall(DRESS[k], child) end
+            -- a settings section: a title string and a rule texture under it (LFG Forever's filter panel)
+            -- (a collapsible section's title is a button: its fonts follow its states, so only the rule changes)
+            if child.Title and child.Divider and child.Title.GetObjectType then
+                local plain = child.Title:GetObjectType() == "FontString"
+                pcall(R.Section, plain and child.Title or nil, child.Divider)
+            end
             R.Walk(child, skip, depth + 1)
         end
     end
