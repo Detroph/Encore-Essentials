@@ -30,7 +30,7 @@ function G.ZoomIcon(win)
     if p and p.SetTexCoord then
         p:SetTexCoord(z[1], z[2], z[3], z[4])
         -- round it if the frame art doesn't already mask the portrait
-        local masked = p.GetNumMaskTextures and p:GetNumMaskTextures() > 0
+        local masked = p.GetNumMaskTextures and (p:GetNumMaskTextures() or 0) > 0
         if not masked and not p.farmMask and p.AddMaskTexture and p:GetParent() and p:GetParent().CreateMaskTexture then
             local mask = p:GetParent():CreateMaskTexture()
             mask:SetAllPoints(p)
