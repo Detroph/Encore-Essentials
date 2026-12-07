@@ -87,9 +87,17 @@ local function create()
     bg:SetPoint("TOPLEFT", 7, -5)
     bg:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
     local icon = b:CreateTexture(nil, "ARTWORK")
-    icon:SetSize(18, 18)
-    icon:SetPoint("TOPLEFT", 7, -6)
+    icon:SetSize(20, 20)
+    icon:SetPoint("TOPLEFT", 6, -5)
     icon:SetTexture(U.TEX.market)
+    -- Zoomed in on the bag and hourglass, past the ring (Det 2026-12-07), and cut round like the button.
+    icon:SetTexCoord(0.2, 0.8, 0.22, 0.82)
+    if b.CreateMaskTexture and icon.AddMaskTexture then
+        local mask = b:CreateMaskTexture()
+        mask:SetAllPoints(icon)
+        mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+        icon:AddMaskTexture(mask)
+    end
     b.icon = icon
     local border = b:CreateTexture(nil, "OVERLAY")
     border:SetSize(53, 53)
