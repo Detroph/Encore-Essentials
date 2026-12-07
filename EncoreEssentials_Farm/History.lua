@@ -126,7 +126,6 @@ local function createWindow()
         width = 720, height = 420, minW = 560, minH = 260, saved = g.historyWin,
         onResized = function() render() end,
     })
-    G.ZoomIcon(win)
     local h = win.header
     win.clear = UI.Button(h, "Clear history", function() StaticPopup_Show("ENCORE_FARM_CLEAR") end, 100)
     win.clear:SetPoint("RIGHT", 0, 0)

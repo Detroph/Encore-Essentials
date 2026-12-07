@@ -325,7 +325,6 @@ G.Refresh = refreshAll
 local QUALITY_NAMES = { [2] = "Uncommon", [3] = "Rare", [4] = "Epic" }
 local function createValueFrame()
     local f = UI.Window({ name = "EncoreFarmValue", title = "How items are valued", icon = U.TEX.market, width = 300, height = 612 })
-    G.ZoomIcon(f)
     local c = f.content
     local g = G.Settings()
     local y = -2
@@ -482,7 +481,6 @@ local function createWindow()
             renderList()
         end,
     })
-    G.ZoomIcon(frame)
     applySize()
     applyScale()
     local h = frame.header
