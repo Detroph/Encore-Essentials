@@ -280,8 +280,41 @@ local pausedBy = {} -- open windows that pause counting
 local pauseUntil = 0 -- a moment after a window closes, while the game settles items moved through it
 local lastMoney
 
+-- The window behind each pause or crafting flag. A close event the game didn't send (Det 2026-12-07: trunk loot
+-- went uncounted) must not leave counting stuck: a flag whose window is known and no longer shown is dropped.
+local WINDOWS = {
+    merchant = { "MerchantFrame" }, piMerchant = { "MerchantFrame" },
+    mail = { "MailFrame" }, piMailInfo = { "MailFrame" },
+    ah = { "AuctionHouseFrame", "AuctionFrame" }, piAuctioneer = { "AuctionHouseFrame", "AuctionFrame" },
+    trade = { "TradeFrame" }, piTradePartner = { "TradeFrame" },
+    bank = { "BankFrame" }, piBanker = { "BankFrame" }, piAccountBanker = { "BankFrame", "AccountBankPanel" },
+    gbank = { "GuildBankFrame" }, piGuildBanker = { "GuildBankFrame" },
+    craft = { "TradeSkillFrame", "ProfessionsFrame" }, craft2 = { "CraftFrame" },
+    piProfessions = { "ProfessionsFrame", "TradeSkillFrame", "CraftFrame" },
+}
+local function stillOpen(why)
+    local names = WINDOWS[why]
+    if not names then return true end
+    local known = false
+    for _, n in ipairs(names) do
+        local f = _G[n]
+        if type(f) == "table" and f.IsShown then
+            known = true
+            if f:IsShown() then return true end
+        end
+    end
+    return not known -- no such window in this client: trust the events
+end
+local function heal(flags)
+    for why in pairs(flags) do
+        if not stillOpen(why) then flags[why] = nil end
+    end
+end
 local function paused()
-    if next(pausedBy) then return true end
+    if next(pausedBy) then
+        heal(pausedBy)
+        if next(pausedBy) then return true end
+    end
     return GetTime() < pauseUntil
 end
 function G.Paused() return paused() end
@@ -395,7 +428,10 @@ end
 
 local crafting = {} -- open profession windows
 local craftUntil = 0 -- a moment after one closes, for the last bag update
-local function isCrafting() return next(crafting) ~= nil or GetTime() < craftUntil end
+local function isCrafting()
+    if next(crafting) then heal(crafting) end
+    return next(crafting) ~= nil or GetTime() < craftUntil
+end
 G.Crafting = isCrafting
 
 local function lookAtBags()
