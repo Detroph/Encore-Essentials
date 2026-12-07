@@ -16,6 +16,5 @@ Skins\RestedXP.lua
 Skins\LayerSwap.lua
 Skins\LFGForever.lua
 Skins\Journalator.lua
-Skins\PallyPowerLayouts.lua
 Skins\PallyPower.lua
 Options.lua

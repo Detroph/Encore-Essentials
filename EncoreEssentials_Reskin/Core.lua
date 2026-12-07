@@ -7,7 +7,7 @@
 --
 -- Skins never copy code from the addons they dress (most of them are All Rights Reserved). They only use what the
 -- game shows of those addons at runtime: their public APIs where there is one (Baganator's skin listener,
--- RestedXP's theme table, PallyPower's layout table) and their frames otherwise.
+-- RestedXP's theme table, PallyPower's update calls) and their frames otherwise.
 local ADDON, ns = ...
 local Encore = _G.EncoreEssentials
 local R = { skins = {}, order = {} }
