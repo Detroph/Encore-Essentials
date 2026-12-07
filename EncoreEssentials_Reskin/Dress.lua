@@ -75,7 +75,8 @@ local TAB_OFF = { { 0.06, 0.04, 0.03 }, { 0.15, 0.11, 0.08 } }
 local TAB_ON = { { 0.16, 0.11, 0.07 }, { 0.32, 0.22, 0.12 } }
 
 -- A push button (UIPanelButtonTemplate and the like): the Encore button.
-function R.Button(b)
+-- primary: the button that does the window's main thing, drawn in the picked (red) fill at rest.
+function R.Button(b, primary)
     if not b or b.encoreDressed then return end
     b.encoreDressed = true
     hushParts(b)
@@ -87,9 +88,10 @@ function R.Button(b)
     local hl = b:CreateTexture(nil, "HIGHLIGHT")
     hl:SetPoint("TOPLEFT", 1, -1); hl:SetPoint("BOTTOMRIGHT", -1, 1)
     hl:SetColorTexture(1, 0.9, 0.6, 0.10)
-    paint("off")
-    b:HookScript("OnEnter", function(self) if self:IsEnabled() then paint("hover") end end)
-    b:HookScript("OnLeave", function() paint("off") end)
+    local rest = primary and "on" or "off"
+    paint(rest)
+    b:HookScript("OnEnter", function(self) if self:IsEnabled() and not primary then paint("hover") end end)
+    b:HookScript("OnLeave", function() paint(rest) end)
 end
 
 -- A tab (CharacterFrameTabButtonTemplate, PanelTabButtonTemplate): the Encore tab; picked = the warm fill.
