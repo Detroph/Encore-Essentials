@@ -19,7 +19,6 @@ Features\Window.lua
 WhatsNew.lua
 Setup.lua
 Services.lua
-Wishlist.lua
 Share.lua
 Questie.lua
 GroupQuests.lua

@@ -1,13 +1,12 @@
 # Encore Essentials
 
-**A loot, quest and recipe database plus hourly auction price graphs with guild sharing, built for World of Warcraft: Forever.**
+**Hourly auction price graphs with guild sharing, a profession levelling guide, quality of life and battleground tools, built for World of Warcraft: Forever.**
 
-Encore Essentials is the addon suite of **Encore**, a Horde guild on the EU PvP realms. Seven addons ship together:
+Encore Essentials is the addon suite of **Encore**, a Horde guild on the EU PvP realms. Six addons ship together:
 
 | Folder | In-game name | What it does |
 |---|---|---|
 | `EncoreEssentials/` | Encore Essentials | Core: settings, the `/encore` command, the minimap crest button and the Encore Essentials window that opens the modules. Always loaded. |
-| `EncoreEssentials_DB/` | Encore-DB | Dungeon loot, dungeon quests, world epics and rares, recipes, PvP and reputation vendors. Loads only when you open it. |
 | `EncoreEssentials_Stonks/` | Encore-Stonks | Auction price history by date, weekday and hour from Auctionator scans, shared with your guild. |
 | `EncoreEssentials_QoL/` | Encore-QoL | Quality of life, interface, visual and combat options, and one-button fishing. Every feature starts off. |
 | `EncoreEssentials_PvP/` | Encore-PvP | Battleground timers for Alterac Valley and Arathi Basin, a resurrection timer, enemy bars and battleground history. Works with or without Encore-QoL: `/epvp` opens its settings, on the PvP page of the Encore-QoL window when that is on. |
@@ -16,20 +15,6 @@ Encore Essentials is the addon suite of **Encore**, a Horde guild on the EU PvP 
 Open everything from the Encore crest on the minimap, the game's addon list button, or `/encore`.
 
 ## Highlights
-
-### Encore-DB
-- **Loot from WoW Forever itself.** Drops, drop rates, vendors and recipe sources are the ones players saw in Forever. Classic and emulator data is left out.
-- **28 dungeons**, Forever's new ones included (The Hall of Thanes, Ruins of Lordaeron, City of Dalaran, Drowned City, Krol'dok Stronghold, Alcaz Prison, Blackmaw Hold, Shaper's Terrace and others), in one list by level. Blackrock Spire can be split into Lower and Upper.
-- **Boss portraits with level badges** coloured like the target frame against your level, a skull for boss-level mobs, and the **silver dragon frame for rare spawns**.
-- **Drop rates per looted kill**, a fold-out list of each boss's random drops, and trash loot.
-- **Dungeon quests and quest chains**, read top to bottom with the steps out in the world, marked *done* or *in your log*, with *Hide finished*, a faction filter and a map pin to where each quest starts and ends.
-- **Laid out like AtlasLoot:** Dungeons & Raids, Crafting, Factions, PvP, Collections and Wishlist tabs.
-- **Crafting:** every recipe by skill bracket with difficulty colours; click one for reagents, trainer cost, vendors (with a map pin), drops, quests and the reputation it needs.
-- **PvP and faction vendors** seen in Forever, with the standing or PvP rank and price of every item. Factions are grouped into Classic factions, New in WoW Forever and Steamwheedle Cartel; the PvP tab has the battleground factions (Arathi Basin, Warsong Gulch, Alterac Valley and Forever's own), the honor rewards (armor, weapons, insignia, war mounts) and the PvP sets.
-- **Collections:** item sets by tier or source (Zul'Gurub, Ahn'Qiraj, PvP, crafted and dropped sets), then by class, with each piece in slot order, where it drops, whether you have it and the set bonuses; World Epics and World Rares by required level; mounts, companions, tabards and legendaries with where each comes from.
-- **Rogue poisons** in the Collections tab under Class skills, by the level you learn them.
-- **Highlight Forever changes** marks what is new or changed in Forever, with teal counters per dungeon and boss; **Forever only** hides the rest.
-- Search across all loot and recipes, quality and slot filters, three icon sizes, a resizable window, click-to-sort columns, coin-icon prices and tooltips that follow the cursor.
 
 ### Encore-Stonks
 - **Hourly price history.** Auctionator keeps one price per item per day; Stonks records every scan by the hour.
@@ -65,7 +50,7 @@ The Encore crest sits under the day and night indicator at the same size at any 
 
 ## Install
 
-From CurseForge: install **Encore Essentials** with the CurseForge app, or download the zip and unzip it into your WoW Forever folder's `Interface\AddOns`, so that `Interface\AddOns\EncoreEssentials`, `EncoreEssentials_DB`, `EncoreEssentials_Stonks` and `EncoreEssentials_QoL` exist. Encore-Stonks needs [Auctionator](https://www.curseforge.com/wow/addons/auctionator) for scanning.
+From CurseForge: install **Encore Essentials** with the CurseForge app, or download the zip and unzip it into your WoW Forever folder's `Interface\AddOns`, so that `Interface\AddOns\EncoreEssentials`, `EncoreEssentials_Stonks`, `EncoreEssentials_QoL`, `EncoreEssentials_PvP` and `EncoreEssentials_Professions` exist. Encore-Stonks needs [Auctionator](https://www.curseforge.com/wow/addons/auctionator) for scanning.
 
 Encore Essentials is in English only. The core's text is in `EncoreEssentials/Locales/enUS.lua`; the modules' text is written in their own files.
 
@@ -74,7 +59,6 @@ Encore Essentials is in English only. The core's text is in `EncoreEssentials/Lo
 | Command | What it does |
 |---|---|
 | `/encore` | List the commands |
-| `/encore db` | Open Encore-DB |
 | `/encore stonks` | Open Encore-Stonks |
 | `/encore qol` or `/eqol` | Open Encore-QoL (`/eqol check` checks your other addons again, `/eqol preview` or `/epvp preview` shows the battleground frames) |
 | `/encore minimap` | Show or hide the minimap button |
@@ -113,7 +97,7 @@ The script finds your `_forever_` folder (or asks for it), creates `Interface\Ad
    mklink /J "<FOREVER>\Interface\AddOns\EncoreEssentials_QoL" "C:\dev\Encore-Essentials\EncoreEssentials_QoL"
    ```
    If `Interface\AddOns` does not exist yet, create it first. Junctions (`/J`) need no administrator rights.
-4. Start the game. On the character screen, open **AddOns** and check that *Encore Essentials*, *Encore-DB* and *Encore-Stonks* are listed and enabled.
+4. Start the game. On the character screen, open **AddOns** and check that *Encore Essentials* and its modules are listed and enabled.
 
 ### Check that it works
 
@@ -121,7 +105,6 @@ In game:
 
 - `/encore` lists the commands.
 - `/encore info` shows the addon version and the game's Interface number. If it reports a mismatch, change `## Interface:` in all three `.toc` files to the number shown, then **fully restart the game** (`/reload` does not re-read `.toc` files).
-- `/encore db` opens the Encore-DB window.
 - `/encore stonks` opens the Encore-Stonks browser.
 - The Encore crest button sits on the minimap ring just below the day/night indicator, at the same size, and keeps that size at any resolution or UI scale. Left-click it to open the **Encore Essentials window** in the middle of the screen, which lists the modules. Right-click it for options: addon info, the login-message setting and *Hide minimap button*. `/encore minimap` shows or hides it. The game's addon list button on the minimap (Addon Compartment) also opens the window.
 - Right-click the button and choose *Unlock button* to drag it anywhere on screen, or *Use large square button* for a larger rounded-square version. While it's unlocked, the square button has a resize knob at its bottom-right corner (up to 72 px, the width of two standard icons). Right-click again to *Lock button position*, switch between round and square, or *Reattach to minimap*. These settings are saved account-wide.
@@ -155,7 +138,7 @@ Weekdays and hours use the computer's time zone. Only hours you actually scan in
 
 ```
 EncoreEssentials/        core addon (TOC, Lua, Media/*.tga textures)
-EncoreEssentials_DB/     Encore-DB module (load on demand)
+EncoreEssentials_DB/     Encore-DB data (loot, quests, recipes, portraits) for the coming Encore-Loot; not released until then
 EncoreEssentials_Stonks/ Encore-Stonks module (auction price graphs, records Auctionator scans)
 docs/                    guild sharing design notes and the Encore-DB window mock-up
 assets/                  Encore crest and icons (SVG sources and PNG exports)
@@ -164,6 +147,8 @@ tools/                   data-extraction scripts for the Encore-DB database (too
 ```
 
 ## Data sources for Encore-DB
+
+The Encore-DB window was removed in December 2026. Its data stays in `EncoreEssentials_DB/` for Encore-Loot, and Encore-Professions' recipes are built from it.
 
 **Data from ForeverDB.net (https://foreverdb.net).** ForeverDB.net is the main source. Encore-DB is built from the data files of its addon, which are GPL-3.0 with an attribution term. The generated files keep ForeverDB's credit line, and [`EncoreEssentials_DB/NOTICE.txt`](EncoreEssentials_DB/NOTICE.txt) gives the terms.
 

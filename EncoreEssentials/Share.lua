@@ -1,6 +1,6 @@
 -- Encore Essentials: settings sharing. /encore export shows one text with the settings of every Encore module
--- (core, Encore-DB window options, Encore-QoL and Encore-PvP features, Encore-Stonks options); /encore import takes
--- such a text and applies it after a /reload. Window positions, learned data, price history and wishlists are not
+-- (core, Encore-QoL and Encore-PvP features, Encore-Stonks options); /encore import takes
+-- such a text and applies it after a /reload. Window positions, learned data and price history are not
 -- included. The text is read by a small parser, never run as code. Before anything is saved it is checked against
 -- the settings Encore knows (unknown keys dropped, numbers kept finite and in range, choices kept to their list), and
 -- the window lists what the text would switch on, so the player sees that before pressing Apply again.
@@ -117,15 +117,14 @@ local function copy(t, skip)
 end
 
 -- Places, sizes and learned data stay with each player.
+-- dbWindow: the old Encore-DB window's settings (the window was removed in Dec 2026), left in older saved data.
 local SKIP_CORE = { dbWindow = true }
-local SKIP_DBWINDOW = { displays = true, displaysBuild = true, size = true, point = true, inst = true, boss = true, tab = true, recent = true }
 
 local function collect()
     local s = {}
     local core = EncoreEssentialsDB and EncoreEssentialsDB.settings
     s.core = copy(core, SKIP_CORE)
     if s.core and s.core.minimap then s.core.minimap.point = nil end
-    s.dbWindow = copy(core and core.dbWindow, SKIP_DBWINDOW)
     s.qol = EncoreQoLDB and copy(EncoreQoLDB.features)
     s.prof = EncoreQoLProfDB and copy(EncoreQoLProfDB.features)
     s.pvp = EncorePvPDB and copy(EncorePvPDB.features)
@@ -234,18 +233,9 @@ local function coreFields()
         showLoginMessage = B,
         look = { S, enum = enumOf(looks) },
         widgetLook = { S, enum = enumOf(widgets) },
-        wishAlerts = B,
-        wishAlertOff = { T, each = B },
         minimap = { T, fields = { hide = B, detached = B, locked = B, square = B, size = { N, min = 24, max = 72 } } },
     }
 end
-
-local DB_FIELDS = {
-    highlight = { N, enum = { [1] = true, [2] = true, [3] = true } },
-    iconSize = { S, enum = enumOf({ "small", "normal", "large" }) },
-    randomOpen = { T, each = B },
-    ahPrices = B, tooltipSources = B, splitBRS = B,
-}
 
 local STONKS_FIELDS = {
     keepDays = { N, enum = { [7] = true, [14] = true, [30] = true } },
@@ -308,7 +298,6 @@ function Encore:CheckSettings(s)
     local out = {}
     out.core = cleanSection(s.core, coreFields(), core)
     if out.core then out.core.dbWindow = nil end
-    out.dbWindow = cleanSection(s.dbWindow, DB_FIELDS, core.dbWindow)
     local stonks = type(s.stonks) == "table" and copy(s.stonks, SKIP_STONKS) or nil
     out.stonks = type(EncoreStonksDB) == "table" and cleanSection(stonks, STONKS_FIELDS, EncoreStonksDB.settings) or nil
     out.qol = cleanFeatures(s.qol, EncoreQoLDB, "qol")
@@ -359,10 +348,6 @@ function Encore:ImportSettings(text)
     if not raw then return false, err end
     local s = self:CheckSettings(raw)
     if s.core then merge(EncoreEssentialsDB.settings, s.core) end -- keeps your own minimap button position
-    if s.dbWindow then
-        if type(EncoreEssentialsDB.settings.dbWindow) ~= "table" then EncoreEssentialsDB.settings.dbWindow = {} end
-        merge(EncoreEssentialsDB.settings.dbWindow, s.dbWindow)
-    end
     for _, part in ipairs({ { s.qol, EncoreQoLDB }, { s.prof, EncoreQoLProfDB }, { s.pvp, EncorePvPDB } }) do
         local new, root = part[1], part[2]
         if new and type(root) == "table" then

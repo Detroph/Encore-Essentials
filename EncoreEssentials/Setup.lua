@@ -18,8 +18,6 @@ local MEDIA = "Interface\\AddOns\\EncoreEssentials\\Media\\"
 -- needs: the folder this one depends on; while that one is off, this one can't load either.
 -- uses: an addon it works with (label, found/missing tone); auctionator: needs Auctionator.
 local MODULES = {
-    { folder = "EncoreEssentials_DB", name = "Encore-DB", icon = MEDIA .. "encore-db-icon",
-      short = L.SETUP_DB_SHORT, text = L.SETUP_DB_TEXT, uses = "QuestieDB", slash = "/encore db" },
     { folder = "EncoreEssentials_Stonks", name = "Encore-Stonks", icon = MEDIA .. "encore-stonks-icon",
       short = L.SETUP_STONKS_SHORT, text = L.SETUP_STONKS_TEXT, auctionator = true, slash = "/encore stonks" },
     { folder = "EncoreEssentials_QoL", name = "Encore-QoL", icon = MEDIA .. "encore-qol-icon",
