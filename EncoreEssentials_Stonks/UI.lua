@@ -7,7 +7,7 @@ ns.UI = U
 
 U.TEX = {
     crest = "Interface\\AddOns\\EncoreEssentials\\Media\\encore-crest",
-    cog = "Interface\\AddOns\\EncoreEssentials_DB\\Media\\cogwheel",
+    cog = "Interface\\AddOns\\EncoreEssentials\\Media\\cogwheel",
     market = "Interface\\AddOns\\EncoreEssentials\\Media\\encore-stonks-icon",
     questionMark = 134400,
 }
@@ -240,7 +240,7 @@ function U.CreateWindow(opts)
         width = opts.width, height = opts.height, minW = opts.minW, minH = opts.minH, defaultX = opts.defaultX,
         saved = s[opts.settingsKey], onMoved = opts.onMoved,
         cog = opts.onOptions and { tip = "Encore-Stonks options", onClick = opts.onOptions,
-            texture = C_AddOns.DoesAddOnExist("EncoreEssentials_DB") and U.TEX.cog or nil } or nil,
+            texture = U.TEX.cog } or nil,
     })
     -- Other title-bar buttons (the panel's Graphs / History tabs) ask to be kept on top the same way.
     function frame:KeepOnTop(button) _G.EncoreEssentials.UI.KeepOnTop(self, button) end

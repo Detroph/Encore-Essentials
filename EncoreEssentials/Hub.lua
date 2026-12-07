@@ -18,27 +18,11 @@ local function loadProfessions()
     return Encore:LoadModule("Professions", "EncoreEssentials_Professions", L.PROFESSIONS_MISSING)
 end
 
--- The modules shown in the window, in order. New modules are added here.
+-- The modules shown in the window, in order. New modules are added here (Encore-Loot's tile goes first, where
+-- Encore-DB's was).
 -- short: one line on what it does; slash: its command; buttons: { label, onClick, tooltip } (label may be a
 -- function for a switch); options: returns its options page; needs: the module it can't load without.
 Encore.MODULE_LIST = {
-    {
-        name = "Encore-DB",
-        folder = "EncoreEssentials_DB",
-        icon = MEDIA .. "encore-db-icon",
-        desc = L.MODULE_DB_DESC,
-        short = L.SETUP_DB_SHORT,
-        slash = "/encore db",
-        buttons = { { L.HUB_OPEN, function() Encore:ToggleDB() end } },
-        options = function() return Encore.dbOptionsCategory end,
-        status = function()
-            local q, line
-            if Encore.Questie then q, line = Encore.Questie:Status() end
-            if q == "old" or line then return L.STATUS_QUESTIE_PROBLEM, "bad" end
-            if Encore.modules.DB then return L.STATUS_DB_READY, "good" end
-            return L.STATUS_DB_IDLE, "dim"
-        end,
-    },
     {
         name = "Encore-Stonks",
         folder = "EncoreEssentials_Stonks",
@@ -144,11 +128,13 @@ Encore.MODULE_LIST = {
     },
 }
 
--- Five module tiles in a row, each led by its icon at full size with big buttons under it; Encore Essentials itself
--- is the bar under them.
-local TILES, TILE_W, TILE_H, GAP, SIDE, FOOT, BASE_H = 5, 150, 270, 10, 16, 34, 66
+-- The module tiles in a row, each led by its icon at full size with big buttons under it; Encore Essentials itself
+-- is the bar under them. The window stays 822 wide (it carries the Encore mark): the tiles share that width, 150
+-- each with five modules.
+local WIDTH, TILE_H, GAP, SIDE, FOOT, BASE_H = 822, 270, 10, 16, 34, 66
+local TILES = math.max(1, #Encore.MODULE_LIST)
+local TILE_W = math.floor((WIDTH - 2 * SIDE - (TILES - 1) * GAP) / TILES)
 local ICON = 96
-local WIDTH = 2 * SIDE + TILES * TILE_W + (TILES - 1) * GAP
 local function topY() return -Encore.UI.PaneTop(-66) end -- the Encore frame has the portrait, Soft the medallion
 local function height() return topY() + TILE_H + GAP + BASE_H + FOOT end
 local BIG = 30 -- button height

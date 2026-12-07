@@ -1,13 +1,12 @@
 # Encore Essentials
 
-**A loot, quest and recipe database plus hourly auction price graphs with guild sharing, built for World of Warcraft: Forever.**
+**Hourly auction price graphs with guild sharing, a profession levelling guide, quality of life and battleground tools, built for World of Warcraft: Forever.**
 
-Encore Essentials is the addon suite of **Encore**, a Horde guild on the EU PvP realms. Seven addons ship together:
+Encore Essentials is the addon suite of **Encore**, a Horde guild on the EU PvP realms. Six addons ship together:
 
 | Folder | In-game name | What it does |
 |---|---|---|
 | `EncoreEssentials/` | Encore Essentials | Core: settings, the `/encore` command, the minimap crest button and the Encore Essentials window that opens the modules. Always loaded. |
-| `EncoreEssentials_DB/` | Encore-DB | Dungeon loot, dungeon quests, world epics and rares, recipes, PvP and reputation vendors. Loads only when you open it. |
 | `EncoreEssentials_Stonks/` | Encore-Stonks | Auction price history by date, weekday and hour from Auctionator scans, shared with your guild. |
 | `EncoreEssentials_QoL/` | Encore-QoL | Quality of life, interface, visual and combat options, and one-button fishing. Every feature starts off. |
 | `EncoreEssentials_PvP/` | Encore-PvP | Battleground timers for Alterac Valley and Arathi Basin, a resurrection timer, enemy bars and battleground history. Works with or without Encore-QoL: `/epvp` opens its settings, on the PvP page of the Encore-QoL window when that is on. |
@@ -16,20 +15,6 @@ Encore Essentials is the addon suite of **Encore**, a Horde guild on the EU PvP 
 Open everything from the Encore crest on the minimap, the game's addon list button, or `/encore`.
 
 ## Highlights
-
-### Encore-DB
-- **Loot from WoW Forever itself.** Drops, drop rates, vendors and recipe sources are the ones players saw in Forever. Classic and emulator data is left out.
-- **28 dungeons**, Forever's new ones included (The Hall of Thanes, Ruins of Lordaeron, City of Dalaran, Drowned City, Krol'dok Stronghold, Alcaz Prison, Blackmaw Hold, Shaper's Terrace and others), in one list by level. Blackrock Spire can be split into Lower and Upper.
-- **Boss portraits with level badges** coloured like the target frame against your level, a skull for boss-level mobs, and the **silver dragon frame for rare spawns**.
-- **Drop rates per looted kill**, a fold-out list of each boss's random drops, and trash loot.
-- **Dungeon quests and quest chains**, read top to bottom with the steps out in the world, marked *done* or *in your log*, with *Hide finished*, a faction filter and a map pin to where each quest starts and ends.
-- **Laid out like AtlasLoot:** Dungeons & Raids, Crafting, Factions, PvP, Collections and Wishlist tabs.
-- **Crafting:** every recipe by skill bracket with difficulty colours; click one for reagents, trainer cost, vendors (with a map pin), drops, quests and the reputation it needs.
-- **PvP and faction vendors** seen in Forever, with the standing or PvP rank and price of every item. Factions are grouped into Classic factions, New in WoW Forever and Steamwheedle Cartel; the PvP tab has the battleground factions (Arathi Basin, Warsong Gulch, Alterac Valley and Forever's own), the honor rewards (armor, weapons, insignia, war mounts) and the PvP sets.
-- **Collections:** item sets by tier or source (Zul'Gurub, Ahn'Qiraj, PvP, crafted and dropped sets), then by class, with each piece in slot order, where it drops, whether you have it and the set bonuses; World Epics and World Rares by required level; mounts, companions, tabards and legendaries with where each comes from.
-- **Rogue poisons** in the Collections tab under Class skills, by the level you learn them.
-- **Highlight Forever changes** marks what is new or changed in Forever, with teal counters per dungeon and boss; **Forever only** hides the rest.
-- Search across all loot and recipes, quality and slot filters, three icon sizes, a resizable window, click-to-sort columns, coin-icon prices and tooltips that follow the cursor.
 
 ### Encore-Stonks
 - **Hourly price history.** Auctionator keeps one price per item per day; Stonks records every scan by the hour.
@@ -64,7 +49,7 @@ The Encore crest sits under the day and night indicator at the same size at any 
 
 ## Install
 
-From CurseForge: install **Encore Essentials** with the CurseForge app, or download the zip and unzip it into your WoW Forever folder's `Interface\AddOns`, so that `Interface\AddOns\EncoreEssentials`, `EncoreEssentials_DB`, `EncoreEssentials_Stonks` and `EncoreEssentials_QoL` exist. Encore-Stonks needs [Auctionator](https://www.curseforge.com/wow/addons/auctionator) for scanning.
+From CurseForge: install **Encore Essentials** with the CurseForge app, or download the zip and unzip it into your WoW Forever folder's `Interface\AddOns`, so that `Interface\AddOns\EncoreEssentials`, `EncoreEssentials_Stonks`, `EncoreEssentials_QoL`, `EncoreEssentials_PvP` and `EncoreEssentials_Professions` exist. Encore-Stonks needs [Auctionator](https://www.curseforge.com/wow/addons/auctionator) for scanning.
 
 Encore Essentials is in English only. The core's text is in `EncoreEssentials/Locales/enUS.lua`; the modules' text is written in their own files.
 
@@ -73,7 +58,6 @@ Encore Essentials is in English only. The core's text is in `EncoreEssentials/Lo
 | Command | What it does |
 |---|---|
 | `/encore` | List the commands |
-| `/encore db` | Open Encore-DB |
 | `/encore stonks` | Open Encore-Stonks |
 | `/encore qol` or `/eqol` | Open Encore-QoL (`/eqol check` checks your other addons again, `/eqol preview` or `/epvp preview` shows the battleground frames) |
 | `/encore minimap` | Show or hide the minimap button |
@@ -94,7 +78,7 @@ git clone https://github.com/Detroph/Encore-Essentials.git C:\dev\Encore-Essenti
 powershell -ExecutionPolicy Bypass -File C:\dev\Encore-Essentials\tools\setup-dev.ps1
 ```
 
-The script finds your `_forever_` folder (or asks for it), creates `Interface\AddOns` if needed and links all three addon folders. It never replaces an existing addon folder. Run it again any time; it also pulls the latest version.
+The script finds your `_forever_` folder (or asks for it), creates `Interface\AddOns` if needed and links every addon folder. It never replaces an existing addon folder. Run it again any time; it also pulls the latest version.
 
 ### Manual setup
 
@@ -107,20 +91,20 @@ The script finds your `_forever_` folder (or asks for it), creates `Interface\Ad
 3. Open **Command Prompt** (not PowerShell) and create one link per addon folder. Replace `<FOREVER>` with the folder from step 2:
    ```bat
    mklink /J "<FOREVER>\Interface\AddOns\EncoreEssentials" "C:\dev\Encore-Essentials\EncoreEssentials"
-   mklink /J "<FOREVER>\Interface\AddOns\EncoreEssentials_DB" "C:\dev\Encore-Essentials\EncoreEssentials_DB"
    mklink /J "<FOREVER>\Interface\AddOns\EncoreEssentials_Stonks" "C:\dev\Encore-Essentials\EncoreEssentials_Stonks"
    mklink /J "<FOREVER>\Interface\AddOns\EncoreEssentials_QoL" "C:\dev\Encore-Essentials\EncoreEssentials_QoL"
+   mklink /J "<FOREVER>\Interface\AddOns\EncoreEssentials_PvP" "C:\dev\Encore-Essentials\EncoreEssentials_PvP"
+   mklink /J "<FOREVER>\Interface\AddOns\EncoreEssentials_Professions" "C:\dev\Encore-Essentials\EncoreEssentials_Professions"
    ```
    If `Interface\AddOns` does not exist yet, create it first. Junctions (`/J`) need no administrator rights.
-4. Start the game. On the character screen, open **AddOns** and check that *Encore Essentials*, *Encore-DB* and *Encore-Stonks* are listed and enabled.
+4. Start the game. On the character screen, open **AddOns** and check that *Encore Essentials* and its modules are listed and enabled.
 
 ### Check that it works
 
 In game:
 
 - `/encore` lists the commands.
-- `/encore info` shows the addon version and the game's Interface number. If it reports a mismatch, change `## Interface:` in all three `.toc` files to the number shown, then **fully restart the game** (`/reload` does not re-read `.toc` files).
-- `/encore db` opens the Encore-DB window.
+- `/encore info` shows the addon version and the game's Interface number. If it reports a mismatch, change `## Interface:` in every `.toc` file to the number shown, then **fully restart the game** (`/reload` does not re-read `.toc` files).
 - `/encore stonks` opens the Encore-Stonks browser.
 - The Encore crest button sits on the minimap ring just below the day/night indicator, at the same size, and keeps that size at any resolution or UI scale. Left-click it to open the **Encore Essentials window** in the middle of the screen, which lists the modules. Right-click it for options: addon info, the login-message setting and *Hide minimap button*. `/encore minimap` shows or hides it. The game's addon list button on the minimap (Addon Compartment) also opens the window.
 - Right-click the button and choose *Unlock button* to drag it anywhere on screen, or *Use large square button* for a larger rounded-square version. While it's unlocked, the square button has a resize knob at its bottom-right corner (up to 72 px, the width of two standard icons). Right-click again to *Lock button position*, switch between round and square, or *Reattach to minimap*. These settings are saved account-wide.
@@ -154,37 +138,19 @@ Weekdays and hours use the computer's time zone. Only hours you actually scan in
 
 ```
 EncoreEssentials/        core addon (TOC, Lua, Media/*.tga textures)
-EncoreEssentials_DB/     Encore-DB module (load on demand)
 EncoreEssentials_Stonks/ Encore-Stonks module (auction price graphs, records Auctionator scans)
-docs/                    guild sharing design notes and the Encore-DB window mock-up
+docs/                    guild sharing design notes and window mock-ups
 assets/                  Encore crest and icons (SVG sources and PNG exports)
 EncoreEssentials_Professions/ Encore-Professions module (levelling guide beside the profession window)
-tools/                   data-extraction scripts for the Encore-DB database (tools/professions/ for Encore-Professions)
+tools/                   data-extraction scripts for Encore-Professions (tools/data/Recipes.lua is its recipe source)
 ```
 
-## Data sources for Encore-DB
+## Data sources
 
-**Data from ForeverDB.net (https://foreverdb.net).** ForeverDB.net is the main source. Encore-DB is built from the data files of its addon, which are GPL-3.0 with an attribution term. The generated files keep ForeverDB's credit line, and [`EncoreEssentials_DB/NOTICE.txt`](EncoreEssentials_DB/NOTICE.txt) gives the terms.
+Encore-Professions' recipes, skill colours, reagents, trainer fees and recipe vendors are **Data from ForeverDB.net (https://foreverdb.net)**, filled in from [foreverchanges.pro](https://foreverchanges.pro) and checked against [Wowhead Forever](https://www.wowhead.com/forever). Its trainers, rank quests and zone levels are read in the game from the [QuestieDB](https://github.com/Questie/QuestieDB) addon by the Questie team (GPL-3.0), through its public API; nothing of QuestieDB is bundled. The data files keep ForeverDB's credit line, and [`EncoreEssentials_Professions/NOTICE.txt`](EncoreEssentials_Professions/NOTICE.txt) gives the terms and every other source. See [`tools/README.md`](tools/README.md) for how the data is built.
 
-- **Bosses, loot and drop rates:** ForeverDB's loot data. It covers instances and bosses in the game client's order, with NPC IDs. Encore-DB keeps only the drops that players' ForeverDB addons saw in WoW Forever, with drop rates per looted kill. ForeverDB's Classic data and its unconfirmed client clues are left out. Random world drops seen from a boss go in a separate list.
-- **Reputation and PvP vendors:** ForeverDB's vendor lists, only for vendors that players saw in Forever. Warsong Gulch, Alterac Valley, honor rewards and reputation rewards ForeverDB has not seen come from Wowhead Forever.
-- **Collections, item sets and rogue poisons:** Wowhead Forever. AtlasLoot Continued's lists are read only to know which items to look up; an item is listed only when Wowhead Forever shows a source for it, and none of AtlasLoot's data is included. World events are left out until they run in Forever.
-- **Recipes:** ForeverDB's recipe data, taken from the Forever client. Each recipe has its reagents, crafted item and skill colours, and how it is learned: trainer, recipe item or automatic. Trainer costs are included where they were seen at Forever trainers, and so are Merchant's Favor costs. Recipes ForeverDB marks as speculation (Season of Discovery leftovers) are left out.
-- **Recipe item sources:** the vendors, drops and quests that ForeverDB players saw in Forever, plus the reputation the item needs. Sources ForeverDB labels as Classic are left out. Vendor positions come only from vendors seen in Forever.
-- **Filling the gaps:**
-  - The dungeon pages of [foreverchanges.pro](https://foreverchanges.pro/dungeons) add bosses, items and instances that ForeverDB has no Forever drops for yet.
-  - The item pages of foreverchanges.pro add recipe sources that ForeverDB lacks.
-  - Its Classic drop chances and "in Classic" entries are not used.
-  - [Wowhead Forever](https://www.wowhead.com/forever) gives item details (name, quality, icon, slot and levels), boss drops and drop chances ForeverDB has not seen, reputation rewards, world drops (rare and epic only) and quest details QuestieDB leaves blank. Every recipe is also checked against it.
-  - AtlasLoot Continued (by Okrah, Lag and many others, with a WoW Forever port) decides which drops each boss it covers shows: the build looks up each of its drops on Wowhead Forever and lists the ones Wowhead confirms. Everything else (drop chances, recipes, other bosses and instances) comes from the sources above. None of AtlasLoot's data is included, since it is GPL v2 only and Encore-DB is GPL-3.0.
-- **Boss levels:** read in the game from the [QuestieDB](https://github.com/Questie/QuestieDB) addon (GPL-3.0), its WoW Forever NPC data, for the level on each boss portrait; Wowhead Forever's levels where QuestieDB has none. Bosses without a known level show none.
-- **Recipe data from the client:** the WoW Forever client's own data tables (product `wowf` on [wago.tools](https://wago.tools/)), compared with the Classic Era client, for the profession tools in `tools/`.
-- **Boss portraits:** pictures from Dungeon Journal (ForeverDungeonJournal) by Exehn, photographed from the game's own portraits. They are renamed to each boss's NPC ID by `tools/import-dj-portraits.mjs`. Bosses without a picture get the game's live portrait.
-- **Dungeon quests:** read in the game from the [QuestieDB](https://github.com/Questie/QuestieDB) addon by the Questie team (GPL-3.0), its WoW Forever database, through its public API. Nothing of QuestieDB is bundled: it is a required dependency on CurseForge, and without it Encore-DB's other pages still work and the Quests rows say how to get it. That is Questie's Classic quest data, originally built from CMaNGOS/VMaNGOS data, converted to Forever's maps and corrected with Forever layers: QuestieTrace recordings made in Forever and hand-written Forever fixes.
-- WoW Forever is its own game. No Vanilla server or emulator databases (CMaNGOS, VMaNGOS, AzerothCore, TrinityCore) are used, and that includes the CMaNGOS-derived parts of ForeverDB's files. The one exception is QuestieDB: its Forever data starts from Questie's Classic data, which is built from CMaNGOS, with Forever corrections on top, and Encore-DB takes quests and boss levels from it.
-
-See [`tools/README.md`](tools/README.md) for how the data is extracted. Encore-Professions' data and credits are in [`EncoreEssentials_Professions/NOTICE.txt`](EncoreEssentials_Professions/NOTICE.txt).
+WoW Forever is its own game. No Vanilla server or emulator databases (CMaNGOS, VMaNGOS, AzerothCore, TrinityCore) are used, apart from what comes through QuestieDB, whose Forever data starts from Questie's Classic data with Forever corrections on top.
 
 ## License
 
-Copyright (C) 2026 the Encore Essentials authors. Licensed under GPL-3.0: see [`LICENSE`](LICENSE). Encore-DB reads its quest data from the QuestieDB addon (GPL-3.0), and its data files carry ForeverDB.net's attribution term (GPL-3.0 section 7(b)): see [`EncoreEssentials_DB/NOTICE.txt`](EncoreEssentials_DB/NOTICE.txt). World of Warcraft and its content are trademarks and copyrights of Blizzard Entertainment.
+Copyright (C) 2026 the Encore Essentials authors. Licensed under GPL-3.0: see [`LICENSE`](LICENSE). Encore-Professions reads data from the QuestieDB addon (GPL-3.0), and its data files carry ForeverDB.net's attribution term (GPL-3.0 section 7(b)): see [`EncoreEssentials_Professions/NOTICE.txt`](EncoreEssentials_Professions/NOTICE.txt). World of Warcraft and its content are trademarks and copyrights of Blizzard Entertainment.

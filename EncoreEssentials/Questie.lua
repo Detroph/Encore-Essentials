@@ -1,11 +1,11 @@
 -- Encore Essentials: the one place that reads the QuestieDB addon (https://github.com/Questie/QuestieDB, GPL-3.0).
--- Encore-DB (quests, boss levels) and Encore-Professions (trainers, zones, rank and recipe vendors) both read
--- QuestieDB through Encore.Questie, so a change in QuestieDB is fixed here once.
+-- Encore-Professions (trainers, zones, rank and recipe vendors) reads QuestieDB through Encore.Questie, so a change
+-- in QuestieDB is fixed here once, for every module that reads it.
 --
 -- Public API (LibQuestieDB, QuestieDB's docs/api.md): Lib.Quest, Lib.Npc, Lib.Item, Lib.Object, Lib.Enum and
 -- Lib.RequireContract. QuestieDB keeps a few tables only in its Support modules (zone maps, dungeon areas, quest
 -- XP); those reads are marked "not public API" below, each guarded, so a QuestieDB refactor turns the matching
--- part off and shows up in Encore.Questie:Status() (Encore-QoL self-test, Encore window) instead of erroring.
+-- part off and shows up in Encore.Questie:Status() (Encore-QoL self-test) instead of erroring.
 local _, ns = ...
 local Encore = ns.Encore
 

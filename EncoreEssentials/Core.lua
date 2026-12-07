@@ -1,11 +1,11 @@
 -- Encore Essentials: core module.
--- Owns saved data, the /encore slash command and loading of optional modules such as Encore-DB.
+-- Owns saved data, the /encore slash command and loading of optional modules such as Encore-Stonks.
 local addonName, ns = ...
 local L = ns.L
 
 local Encore = {}
 ns.Encore = Encore
-_G.EncoreEssentials = Encore -- public handle for Encore modules (EncoreEssentials_DB and later ones)
+_G.EncoreEssentials = Encore -- public handle for Encore modules
 
 local tocVersion = C_AddOns.GetAddOnMetadata(addonName, "Version")
 -- The packager replaces @project-version@ with the release tag; a copy straight from git shows "dev".
@@ -18,12 +18,10 @@ local CHAT_PREFIX = "|cffeb9339Encore|r: "
 -- Key binding names (Bindings.xml)
 _G.BINDING_HEADER_ENCORE = L.BIND_HEADER
 _G.BINDING_NAME_ENCORE_TOGGLE_HUB = L.BIND_HUB
-_G.BINDING_NAME_ENCORE_TOGGLE_DB = L.BIND_DB
 _G.BINDING_NAME_ENCORE_TOGGLE_STONKS = L.BIND_STONKS
 _G.BINDING_NAME_ENCORE_TOGGLE_QOL = L.BIND_QOL
 _G.BINDING_NAME_ENCORE_TOGGLE_PVP = L.BIND_PVP
 _G.BINDING_NAME_ENCORE_PVP_HISTORY = L.BIND_PVP_HISTORY
-_G.BINDING_NAME_ENCORE_WISHLIST = L.BIND_WISHLIST
 ---------------------------------------------------------------------------
 -- Messages between Encore modules: one module fires, any module listens. Used instead of hooking another
 -- module's functions, so who listens to what is written down and a listener can be removed again.
@@ -98,7 +96,10 @@ local function migrate(db)
     if s then
         if s.look == "blizz" then s.look = "encore" end
         if s.widgetLook == "blizz" then s.widgetLook = "encore" end
+        -- Encore-DB and the wishlist were removed (Dec 2026): their settings go with them.
+        s.dbWindow, s.wishAlerts, s.wishAlertOff = nil, nil, nil
     end
+    db.wishlist, db.questRewards = nil, nil
     -- Future schema upgrades go here, one step per version:
     -- if db.schema < 2 then ... db.schema = 2 end
 end
@@ -135,26 +136,14 @@ function Encore:SetLook(key)
     StaticPopup_Show("ENCORE_RELOAD_LOOK")
 end
 
--- Settings only. What Encore has learned is kept: quest rewards seen at quest givers (questRewards), login count
--- and Encore-DB's boss portrait cache.
+-- Settings only. The login count is kept.
 function Encore:ResetDB()
     local db = EncoreEssentialsDB
     if type(db) ~= "table" then db = {} end
-    local old = type(db.settings) == "table" and db.settings or {}
-    local dbWindow = type(old.dbWindow) == "table" and old.dbWindow or nil
     db.settings = {}
-    if dbWindow and type(dbWindow.displays) == "table" then
-        db.settings.dbWindow = { displays = dbWindow.displays, displaysBuild = dbWindow.displaysBuild }
-    end
     EncoreEssentialsDB = db
     self:InitDB()
     if self.RefreshMinimapButton then self:RefreshMinimapButton() end
-end
-
--- Forgets the quest rewards Encore noted at quest givers and in the quest log (Encore-DB falls back to its data).
-function Encore:ForgetQuestRewards()
-    if type(EncoreEssentialsDB) == "table" then EncoreEssentialsDB.questRewards = {} end
-    if self.QuestRewards then self.QuestRewards.version = self.QuestRewards.version + 1 end
 end
 
 -- A unit's whole name. On WoW Forever UnitName gives the first name and the surname apart, while chat and addon
@@ -184,7 +173,7 @@ end
 function Encore:LoadModule(name, folder, missingMessage)
     if self.modules[name] then return self.modules[name] end
     if not C_AddOns.DoesAddOnExist(folder) then
-        self:Print(missingMessage or L.DB_MISSING)
+        self:Print(missingMessage or L.MODULE_MISSING, folder)
         return nil
     end
     local loaded, reason = C_AddOns.LoadAddOn(folder)
@@ -193,12 +182,6 @@ function Encore:LoadModule(name, folder, missingMessage)
         return nil
     end
     return self.modules[name]
-end
-
--- Opens or closes Encore-DB, loading it first if needed.
-function Encore:ToggleDB()
-    local db = self:LoadModule("DB", "EncoreEssentials_DB")
-    if db then db:Toggle() end
 end
 
 -- Opens or closes Encore-Stonks (auction price graphs). It loads with the game so it can record every scan.
@@ -230,7 +213,6 @@ end
 ---------------------------------------------------------------------------
 local function showHelp()
     Encore:Print(L.HELP_HEADER)
-    DEFAULT_CHAT_FRAME:AddMessage(L.HELP_DB)
     DEFAULT_CHAT_FRAME:AddMessage(L.HELP_STONKS)
     DEFAULT_CHAT_FRAME:AddMessage(L.HELP_QOL)
     DEFAULT_CHAT_FRAME:AddMessage(L.HELP_MINIMAP)
@@ -238,10 +220,8 @@ local function showHelp()
     DEFAULT_CHAT_FRAME:AddMessage(L.HELP_LOOK)
     DEFAULT_CHAT_FRAME:AddMessage(L.HELP_INFO)
     DEFAULT_CHAT_FRAME:AddMessage(L.HELP_RESET)
-    DEFAULT_CHAT_FRAME:AddMessage(L.HELP_FORGET_QUESTS)
     DEFAULT_CHAT_FRAME:AddMessage(L.HELP_WHATSNEW)
     DEFAULT_CHAT_FRAME:AddMessage(L.HELP_SETUP)
-    DEFAULT_CHAT_FRAME:AddMessage(L.HELP_WISHLIST)
     DEFAULT_CHAT_FRAME:AddMessage(L.HELP_SHARE)
     DEFAULT_CHAT_FRAME:AddMessage(L.HELP_MODULES)
 end
@@ -254,16 +234,10 @@ local COMMANDS = {
         Encore:ResetDB()
         Encore:Print(L.RESET_DONE)
     end,
-    forgetquests = function()
-        Encore:ForgetQuestRewards()
-        Encore:Print(L.FORGET_QUESTS_DONE)
-    end,
     whatsnew = function() Encore:ShowWhatsNew() end,
     setup = function() Encore:ShowSetup() end,
-    wishlist = function() Encore:ShowWishlist() end,
     export = function() Encore:ShowExport() end,
     import = function() Encore:ShowImport() end,
-    db = function() Encore:ToggleDB() end,
     stonks = function() Encore:ToggleStonks() end,
     qol = function() Encore:ToggleQoL() end,
     options = function() Encore:OpenOptions() end,
@@ -300,10 +274,6 @@ frame:SetScript("OnEvent", function(self, event, arg1)
             Encore:Print(L.LOADED, "Encore Essentials " .. Encore.version, "/encore")
         end
         C_Timer.After(4, function() Encore:CheckWhatsNew() end)
-        local dbw = Encore.db.settings.dbWindow
-        if type(dbw) == "table" and dbw.loadAtLogin and C_AddOns.DoesAddOnExist("EncoreEssentials_DB") then
-            C_Timer.After(2, function() C_AddOns.LoadAddOn("EncoreEssentials_DB") end)
-        end
     end
 end)
 frame:RegisterEvent("ADDON_LOADED")

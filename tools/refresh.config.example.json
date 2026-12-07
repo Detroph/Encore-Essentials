@@ -1,7 +1,3 @@
 {
-  "dungeonJournal": "<your WoW Forever folder>/Interface/AddOns/ForeverDungeonJournal",
-  "atlasLoot": "<your WoW Forever folder>/Interface/AddOns",
-  "lootSources": ["dungeon-journal-check", "atlasloot", "foreverdb", "foreverchanges", "wowhead"],
-  "wowheadPauseSeconds": 8,
-  "questieDB": "tools/cache/questiedb"
+  "wowheadPauseSeconds": 8
 }

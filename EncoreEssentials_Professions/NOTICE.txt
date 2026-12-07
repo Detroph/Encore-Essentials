@@ -22,10 +22,18 @@ Ideas and code from other addons
   calls GatherLite's own SetNodeTracking when GatherLite is installed.
 
 Data
-  Recipes, skill colours, reagents, trainer fees and recipe vendors with their places
-  come from Encore-DB: Data from ForeverDB.net (https://foreverdb.net), GPL-3.0 with
-  ForeverDB.net's attribution term (see EncoreEssentials_DB/NOTICE.txt), checked against
-  Wowhead Forever (https://www.wowhead.com/forever).
+  Recipes, skill colours, reagents, trainer fees and recipe vendors with their places:
+  Data from ForeverDB.net (https://foreverdb.net), checked against Wowhead Forever
+  (https://www.wowhead.com/forever), with recipe sources filled in from
+  foreverchanges.pro (https://foreverchanges.pro).
+  Data/Recipes.lua and Data/World.lua are built (tools/professions/build.py, from
+  tools/data/Recipes.lua in the repository) from the ForeverDB addon's data files,
+  Copyright (C) 2026 ForeverDB.net, licensed under GPL-3.0 with an attribution term
+  under section 7(b): keep the notices in the files and credit "Data from
+  ForeverDB.net (https://foreverdb.net)" where the work lists its credits and
+  sources. Anyone reusing these files must do the same. Only what ForeverDB labels
+  as seen in WoW Forever and what it reads from the WoW Forever client is used; its
+  Classic data, unconfirmed client clues and speculative recipes are left out.
   Profession trainers and their places, the NPCs and quests behind the rank books and
   quests, recipe vendors' places, beasts and mob levels per zone: read in the game from
   the QuestieDB addon (https://github.com/Questie/QuestieDB, GPL-3.0), its WoW Forever

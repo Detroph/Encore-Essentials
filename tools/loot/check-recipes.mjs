@@ -1,4 +1,4 @@
-// Double-checks EncoreEssentials_DB/Data/Recipes.lua (ForeverDB) against Wowhead Forever's item tooltips, the project's rule for
+// Double-checks tools/data/Recipes.lua (ForeverDB) against Wowhead Forever's item tooltips, the project's rule for
 // professions: ForeverDB first, then check everything with Wowhead Forever. Changes nothing; writes a report.
 //   - recipe items Wowhead Forever does not know (not live in Forever, or a wrong ID);
 //   - recipe items whose Wowhead profession or skill level differs from ForeverDB's;
@@ -14,7 +14,7 @@ import { readLuaTables } from './lua-table.mjs';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(DIR, '..', '..');
-const R = readLuaTables(fs.readFileSync(path.join(REPO, 'EncoreEssentials_DB', 'Data', 'Recipes.lua'), 'utf8'))['ns.Recipes'] || {};
+const R = readLuaTables(fs.readFileSync(path.join(REPO, 'tools', 'data', 'Recipes.lua'), 'utf8'))['ns.Recipes'] || {};
 const list = [];
 for (const [prof, rs] of Object.entries(R)) for (const r of rs) {
   list.push({ prof, spell: r[0], name: r[1], skill: typeof r[2] === 'number' ? r[2] : null, makes: typeof r[6] === 'number' ? r[6] : null, item: typeof r[9] === 'number' ? r[9] : null });

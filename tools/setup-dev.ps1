@@ -15,7 +15,7 @@ param(
 )
 $ErrorActionPreference = "Stop"
 $RepoUrl = "https://github.com/Detroph/Encore-Essentials.git"
-$Addons = @("EncoreEssentials", "EncoreEssentials_DB", "EncoreEssentials_Stonks")
+$Addons = @("EncoreEssentials", "EncoreEssentials_Stonks", "EncoreEssentials_QoL", "EncoreEssentials_PvP", "EncoreEssentials_Professions")
 
 function Say($msg, $color = "Gray") { Write-Host $msg -ForegroundColor $color }
 

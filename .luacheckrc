@@ -93,5 +93,4 @@ read_globals = {
 }
 
 -- Generated data tables: only syntax matters there.
-files["EncoreEssentials_DB/Data/**"] = { ignore = { "." } }
 files["EncoreEssentials_Professions/Data/**"] = { ignore = { "." } }
