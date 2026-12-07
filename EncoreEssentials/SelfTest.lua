@@ -10,7 +10,7 @@ local Q = _G.EncoreQoL -- the shared feature engine (Features/Engine.lua)
 local T = { errors = {}, order = {} }
 Q.SelfTest = T
 
-local ADDONS = { "EncoreEssentials", "EncoreEssentials_PvP", "EncoreEssentials_Professions", "EncoreEssentials_Stonks" }
+local ADDONS = { "EncoreEssentials", "EncoreEssentials_PvP", "EncoreEssentials_Professions", "EncoreEssentials_Stonks", "EncoreEssentials_Farm" }
 local OPTION_KINDS = { check = true, slider = true, choice = true, color = true, edit = true, button = true,
     note = true, group = true }
 local NEEDS_KEY = { check = true, slider = true, choice = true, color = true, edit = true }

@@ -11,6 +11,7 @@ local MEDIA = "Interface\\AddOns\\EncoreEssentials\\Media\\"
 local COG = "Interface\\Buttons\\UI-OptionsButton"
 
 local function stonks() return Encore.modules.Stonks end
+local function farm() return Encore.modules.Farm end
 
 local function loadPvP() return Encore:LoadModule("PvP", "EncoreEssentials_PvP", L.PVP_MISSING) end
 local function loadProfessions()
@@ -55,6 +56,29 @@ Encore.MODULE_LIST = {
             if s.HookProblem and s:HookProblem() then return L.STATUS_STONKS_HOOK, "bad" end
             if s.IsRecording and s:IsRecording() then return L.STATUS_STONKS_ON, "good" end
             return L.STATUS_STONKS_WAIT, "dim"
+        end,
+    },
+    {
+        name = "Encore-Farm",
+        folder = "EncoreEssentials_Farm",
+        icon = MEDIA .. "encore-farm-icon",
+        desc = L.MODULE_FARM_DESC,
+        short = L.SETUP_FARM_SHORT,
+        slash = "/efarm",
+        missing = L.FARM_MISSING,
+        buttons = {
+            { L.HUB_OPEN, function() local f = farm(); if f then f.Toggle() end end },
+            { L.HUB_HISTORY, function() local f = farm(); if f then f.ShowHistory() end end },
+        },
+        options = function() return farm() and farm().optionsCategory end,
+        status = function()
+            local f = farm()
+            if not (f and f.Running) then return nil end
+            if f.Running() then
+                local t = f.Totals()
+                return L.STATUS_FARM_ON:format(Encore.UI.Coins(f.PerHour(t.full), true)), "good"
+            end
+            return L.STATUS_FARM_OFF, "dim"
         end,
     },
     {
@@ -120,8 +144,8 @@ Encore.MODULE_LIST = {
 }
 
 -- The module tiles in a row, each led by its icon at full size with big buttons under it; Encore Essentials itself
--- is the bar under them. The window stays 822 wide (it carries the Encore mark): the tiles share that width, 190
--- each with four modules.
+-- is the bar under them. The window stays 822 wide (it carries the Encore mark): the tiles share that width, 150
+-- each with five modules.
 local WIDTH, TILE_H, GAP, SIDE, FOOT, BASE_H = 822, 270, 10, 16, 34, 66
 local TILES = math.max(1, #Encore.MODULE_LIST)
 local TILE_W = math.floor((WIDTH - 2 * SIDE - (TILES - 1) * GAP) / TILES)

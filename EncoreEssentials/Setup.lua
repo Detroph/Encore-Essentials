@@ -22,6 +22,8 @@ local MODULES = {
       short = L.SETUP_LOOT_SHORT, text = L.SETUP_LOOT_TEXT, slash = "/encore loot" },
     { folder = "EncoreEssentials_Stonks", name = "Encore-Stonks", icon = MEDIA .. "encore-stonks-icon",
       short = L.SETUP_STONKS_SHORT, text = L.SETUP_STONKS_TEXT, auctionator = true, slash = "/encore stonks" },
+    { folder = "EncoreEssentials_Farm", name = "Encore-Farm", icon = MEDIA .. "encore-farm-icon",
+      short = L.SETUP_FARM_SHORT, text = L.SETUP_FARM_TEXT, slash = "/efarm", slashText = L.SETUP_SLASH_FARM },
     { folder = "EncoreEssentials_PvP", name = "Encore-PvP", icon = MEDIA .. "encore-pvp-icon",
       short = L.SETUP_PVP_SHORT, text = L.SETUP_PVP_TEXT, slash = "/epvp",
       slashText = L.SETUP_SLASH_PVP },

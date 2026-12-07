@@ -2,13 +2,14 @@
 
 **Hourly auction price graphs with guild sharing, a profession levelling guide, quality of life and battleground tools, built for World of Warcraft: Forever.**
 
-Encore Essentials is the addon suite of **Encore**, a Horde guild on the EU PvP realms. Seven addons ship together:
+Encore Essentials is the addon suite of **Encore**, a Horde guild on the EU PvP realms. Eight addons ship together:
 
 | Folder | In-game name | What it does |
 |---|---|---|
 | `EncoreEssentials/` | Encore Essentials | Core: settings, the `/encore` command, the minimap crest button and the Encore Essentials window that opens the modules. Always loaded. |
 | `EncoreEssentials_Loot/` | Encore-Loot | A dungeon journal: each dungeon's bosses in the order you meet them with their loot and drop chances, the dungeon's quests coloured by your progress, recipes by profession with where to learn them, reputation and PvP rewards, item sets, and Search all. `/encore loot` opens it. |
 | `EncoreEssentials_Stonks/` | Encore-Stonks | Auction price history by date, weekday and hour from Auctionator scans, shared with your guild. |
+| `EncoreEssentials_Farm/` | Encore-Farm | Gold per hour while you farm (Raw profit and Potential profit at auction prices from Auctionator or Encore-Stonks), crafting included, and a Farm history of the sessions you keep. `/efarm`. |
 | `EncoreEssentials_PvP/` | Encore-PvP | Battleground timers for Alterac Valley and Arathi Basin, a resurrection timer, enemy bars and battleground history. `/epvp` opens its settings. |
 | `EncoreEssentials_Professions/` | Encore-Professions | A levelling guide beside the profession window: the cheapest or fastest route of trainer and vendor recipes with where to learn them, an Auctionator shopping list, where to farm for Mining, Herbalism, Skinning and Fishing (`/eprof`), plus one-button fishing and Train all (`/eprof fishing`). |
 
@@ -32,6 +33,11 @@ Open everything from the Encore crest on the minimap, the game's addon list butt
 - **Deals tab in the auction house:** listings under vendor price, or a chosen percentage under the market average, from an Auctionator full scan under 15 minutes old. Click one to buy it right there, one purchase per click, never above the limit.
 - **Watchlist:** set your own price for items you want; Stonks tells you when your scans or a guildmate's scan finds one under it (also what you missed while logged out), shows them on the Watchlist page of the Stonks window with your price on the graph, and the Deals tab buys them.
 - **Guild price sharing:** one claimed scan per hour, a login summary of what changed while you were away (AFK players send first), and *Share item* / *Share scan* chat links that guildmates import only after clicking and confirming. At most 400 bytes a second, nothing in combat or instances, only item, price, quantity and hour leave your client. See [`docs/stonks-guild-sharing.md`](docs/stonks-guild-sharing.md).
+
+### Encore-Farm
+- **Gold per hour:** `/efarm` or its own minimap button opens a small, resizable tracker: Raw profit (looted money + vendoring everything) and Potential profit (the item categories you pick at auction price, never soulbound items), per hour and in total, with a History or Total loot list below, left or right.
+- **Crafting counts:** materials you looted this session come off when you craft with them, and what you make is added.
+- **Farm history:** Save and stop keeps a session in its own window (`/efarm history`): when, where, how long and both rates, all columns sortable; Clear history asks first.
 
 ### Encore-PvP
 - **Everything starts off.** Turn on only what you want in its settings window (`/epvp`): a tree of sections on the left, a search box and an Overview. When another addon (Capping and others) already does something, its switch is locked and names that addon.
