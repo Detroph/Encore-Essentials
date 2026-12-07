@@ -32,7 +32,7 @@ read_globals = {
     "C_Container", "C_FriendList", "C_GossipInfo", "C_Item", "C_LootHistory", "C_Map", "C_MerchantFrame", "C_PlayerInfo",
     "C_NamePlate", "C_PartyInfo", "C_PvP", "C_QuestLog", "C_Reputation", "C_Spell", "C_SummonInfo", "C_SuperTrack",
     "C_Texture", "C_Timer", "C_TooltipInfo", "C_TradeSkillUI", "C_Traits", "C_UIWidgetManager", "C_UnitAuras",
-    "CanGuildBankRepair", "CanMerchantRepair", "CancelDuel", "ChatEdit_ActivateChat", "ChatEdit_InsertLink",
+    "CanGuildBankRepair", "CanMerchantRepair", "CancelDuel", "ChatEdit_ActivateChat", "ChatEdit_InsertLink", "DressUpItemLink",
     "ChatEdit_UpdateHeader", "ChatFrameUtil", "ChatFrame_AddMessageEventFilter", "ChatFrame_OpenChat",
     "ChatTypeInfo", "ClearOverrideBindings", "CloseAllBags", "ClosePetition", "CompleteQuest",
     "ConfirmAcceptQuest", "ConfirmSummon", "Constants", "CopyTable", "CreateColor", "CreateDataProvider",

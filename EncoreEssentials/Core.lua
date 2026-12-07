@@ -18,6 +18,7 @@ local CHAT_PREFIX = "|cffeb9339Encore|r: "
 -- Key binding names (Bindings.xml)
 _G.BINDING_HEADER_ENCORE = L.BIND_HEADER
 _G.BINDING_NAME_ENCORE_TOGGLE_HUB = L.BIND_HUB
+_G.BINDING_NAME_ENCORE_TOGGLE_LOOT = L.BIND_LOOT
 _G.BINDING_NAME_ENCORE_TOGGLE_STONKS = L.BIND_STONKS
 _G.BINDING_NAME_ENCORE_TOGGLE_QOL = L.BIND_QOL
 _G.BINDING_NAME_ENCORE_TOGGLE_PVP = L.BIND_PVP
@@ -196,6 +197,12 @@ function Encore:LoadModule(name, folder, missingMessage)
     return self.modules[name]
 end
 
+-- Opens or closes Encore-Loot (the dungeon journal). It loads the first time it is opened.
+function Encore:ToggleLoot()
+    local loot = self:LoadModule("Loot", "EncoreEssentials_Loot", L.LOOT_MISSING)
+    if loot then loot:Toggle() end
+end
+
 -- Opens or closes Encore-Stonks (auction price graphs). It loads with the game so it can record every scan.
 function Encore:ToggleStonks()
     local stonks = self:LoadModule("Stonks", "EncoreEssentials_Stonks", L.STONKS_MISSING)
@@ -225,6 +232,7 @@ end
 ---------------------------------------------------------------------------
 local function showHelp()
     Encore:Print(L.HELP_HEADER)
+    DEFAULT_CHAT_FRAME:AddMessage(L.HELP_LOOT)
     DEFAULT_CHAT_FRAME:AddMessage(L.HELP_STONKS)
     DEFAULT_CHAT_FRAME:AddMessage(L.HELP_QOL)
     DEFAULT_CHAT_FRAME:AddMessage(L.HELP_MINIMAP)
@@ -255,6 +263,7 @@ local COMMANDS = {
     setup = function() Encore:ShowSetup() end,
     export = function() Encore:ShowExport() end,
     import = function() Encore:ShowImport() end,
+    loot = function() Encore:ToggleLoot() end,
     stonks = function() Encore:ToggleStonks() end,
     qol = function() Encore:ToggleQoL() end,
     options = function() Encore:OpenOptions() end,
