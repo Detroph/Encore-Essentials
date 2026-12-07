@@ -481,6 +481,10 @@ local function createWindow()
             renderList()
         end,
     })
+    -- Escape leaves the tracker open (Det 2026-12-07); the kit lists every window for Escape, so take this one off.
+    for i = #UISpecialFrames, 1, -1 do
+        if UISpecialFrames[i] == "EncoreFarmTracker" then table.remove(UISpecialFrames, i) end
+    end
     applySize()
     applyScale()
     local h = frame.header
