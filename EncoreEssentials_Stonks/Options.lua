@@ -72,6 +72,10 @@ Stonks.optionsCategory = Encore:AddOptionsPage("Encore-Stonks", {
             HideUIPanel(SettingsPanel)
             Stonks.Gph.Show()
         end },
+    { kind = "checkbox", key = "StonksGphButton", name = "Gold per hour minimap button", default = true,
+        tooltip = "A round button on the minimap's edge: click to open the tracker, right-click for Start/Pause and Reset, drag to move it around the minimap.",
+        get = function() return Stonks.Gph.MinimapButtonShown() end,
+        set = function(v) Stonks.Gph.SetMinimapButtonShown(v) end },
     { kind = "dropdown", key = "StonksGphSide", name = "Item list", default = "bottom", varType = "string", options = Stonks.Gph.SIDES,
         tooltip = "Where the loot list sits: below the gold per hour numbers, or beside them.",
         get = function() return Stonks.Gph.Settings().side end,

@@ -16,7 +16,7 @@ local GetItemClassInfo = C_Item and C_Item.GetItemClassInfo or _G.GetItemClassIn
 local floor = math.floor
 
 local SUM_W, SUM_H = 300, 150 -- the rates block: its width beside the list, its height above it
-local DEFAULT_SIZE = { compact = { 330, 236 }, bottom = { 330, 470 }, side = { 700, 300 } }
+local DEFAULT_SIZE = { compact = { 330, 236 }, bottom = { 330, 470 }, side = { 760, 300 } }
 
 local frame, valueFrame, sum, list, ticker
 local rawTip, profitTip
@@ -296,7 +296,7 @@ G.Refresh = refreshAll
 
 local QUALITY_NAMES = { [2] = "Uncommon", [3] = "Rare", [4] = "Epic" }
 local function createValueFrame()
-    local f = UI.Window({ name = "EncoreStonksGoldValue", title = "How items are valued", icon = U.TEX.market, width = 300, height = 508 })
+    local f = UI.Window({ name = "EncoreStonksGoldValue", title = "How items are valued", icon = U.TEX.market, width = 300, height = 560 })
     local c = f.content
     local g = G.Settings()
     local y = -2
@@ -343,9 +343,14 @@ local function createValueFrame()
         end, 86)
         b:SetPoint("TOPLEFT", x, y)
         local col = qualityColour(q)
-        b:SetText(("|cff%02x%02x%02x%s|r"):format(floor(col[1] * 255), floor(col[2] * 255), floor(col[3] * 255), QUALITY_NAMES[q]))
+        local coloured = ("|cff%02x%02x%02x%s|r"):format(floor(col[1] * 255), floor(col[2] * 255), floor(col[3] * 255), QUALITY_NAMES[q])
         UI.Tooltip(b, QUALITY_NAMES[q] .. " weapons and armour", "Click to count bind on equip " .. QUALITY_NAMES[q]:lower() .. " weapons and armour at auction price.")
-        syncs[#syncs + 1] = function() b:SetOn(g.gearQ[q] == true) end
+        -- Picked: white text on the picked button colour (quality colours don't read on it); not picked: the quality colour.
+        syncs[#syncs + 1] = function()
+            local on = g.gearQ[q] == true
+            b:SetOn(on)
+            b:SetText(on and QUALITY_NAMES[q] or coloured)
+        end
         x = x + 90
     end
     y = y - 28

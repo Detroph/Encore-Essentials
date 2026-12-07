@@ -33,4 +33,5 @@ Sync\Slash.lua
 Sync\Buttons.lua
 Gph.lua
 GphView.lua
+GphButton.lua
 Options.lua
