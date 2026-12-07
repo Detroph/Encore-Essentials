@@ -38,7 +38,7 @@ Open everything from the Encore crest on the minimap, the game's addon list butt
 - **Auction-house-style browser** with categories and your Auctionator shopping lists.
 - **Item tooltips** with the 3, 7 and 14-day averages.
 - **Deals tab in the auction house:** listings under vendor price, or a chosen percentage under the market average, from an Auctionator full scan under 15 minutes old. Click one to buy it right there, one purchase per click, never above the limit.
-- **Watchlist:** set your own price for items you want; Stonks tells you when your scans or a guildmate's scan finds one under it, and the Deals tab buys them.
+- **Watchlist:** set your own price for items you want; Stonks tells you when your scans or a guildmate's scan finds one under it (also what you missed while logged out), shows them on the Watchlist page of the Stonks window with your price on the graph, and the Deals tab buys them.
 - **Guild price sharing:** one claimed scan per hour, a login summary of what changed while you were away (AFK players send first), and *Share item* / *Share scan* chat links that guildmates import only after clicking and confirming. At most 400 bytes a second, nothing in combat or instances, only item, price, quantity and hour leave your client. See [`docs/stonks-guild-sharing.md`](docs/stonks-guild-sharing.md).
 
 ### Encore-QoL

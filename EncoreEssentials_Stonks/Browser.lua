@@ -18,6 +18,7 @@ local TREE_ROW_H, RESULT_ROW_H = 20, 26
 local PAGE_SIZE = 100 -- items per page (Det, 2026-11-21: 500 at once lagged when sorting by iLvl/Req)
 
 local frame, tree, results, searchBox, countText, pager
+local resultPane, credit, watchPane, applyView -- the Watchlist page (WatchView.lua) takes the item list's place
 local renderTree, renderResults, settingsSort
 
 -- Item level and required level columns (Det, 2026-11-21). Shown only while the list holds items where they mean
@@ -80,6 +81,7 @@ local function initTreeRow(row)
         end
         state.node, state.match, state.page = d.id, d.match, 1
         if d.onSelect then d.onSelect() end
+        applyView()
         renderTree()
         renderResults()
     end)
@@ -129,6 +131,8 @@ function renderTree()
     if not tree then return end
     local rows = {}
     rows[#rows + 1] = { id = "all", text = "All items", depth = 0, onSelect = function() Stonks:ShowMarket() end }
+    local watched = Stonks.Watch and Stonks.Watch.Count() or 0
+    rows[#rows + 1] = { id = "watch", text = watched > 0 and ("Watchlist (" .. watched .. ")") or "Watchlist", depth = 0 }
     local function add(node, depth, path)
         local id = "cat:" .. path .. node.name
         local match = function(key)
@@ -333,6 +337,10 @@ end
 
 function renderResults(keepScroll)
     if not results then return end
+    if state.node == "watch" then
+        if watchPane then countText:SetText(watchPane:Render(state.search)) end
+        return
+    end
     local sort = settingsSort()
     if not LEVEL_SORTS[sort.id] then state.base = { id = sort.id, desc = sort.desc } end
     local base = state.base or { id = "days", desc = true }
@@ -413,9 +421,33 @@ local function openOptions(owner)
         root:CreateCheckbox("Show averages in item tooltips", function() return Stonks:Settings().tooltip ~= false end, function()
             Stonks:Settings().tooltip = Stonks:Settings().tooltip == false
         end)
+        if Stonks.Watch then
+            local w = Stonks.Watch.Settings()
+            root:CreateDivider()
+            root:CreateTitle("Watchlist")
+            root:CreateCheckbox("Alerts from guild members' scans", function() return w.guild ~= false end, function() w.guild = not w.guild end)
+            root:CreateCheckbox("Play a sound with alerts", function() return w.sound ~= false end, function() w.sound = not w.sound end)
+            root:CreateCheckbox("Alt-click an item to watch it", function() return w.altClick ~= false end, function()
+                w.altClick = not w.altClick
+                if state.node == "watch" then renderResults() end
+            end)
+        end
         root:CreateDivider()
         root:CreateButton("Reset window size and position", function() frame:ResetSize(); Stonks:DockPanel() end)
     end)
+end
+
+-- Item list or Watchlist page, following the tree.
+function applyView()
+    if not resultPane then return end
+    local watch = state.node == "watch" and watchPane ~= nil
+    resultPane:SetShown(not watch)
+    pager:SetShown(not watch)
+    credit:SetShown(not watch)
+    if watchPane then
+        watchPane:SetShown(watch)
+        watchPane.footer:SetShown(watch)
+    end
 end
 
 local function createWindow()
@@ -456,7 +488,7 @@ local function createWindow()
     tree = createList(treePane, "EncoreStonksTreeRowTemplate", TREE_ROW_H, fillTreeRow)
 
     -- Results with a column header
-    local resultPane = U.well(frame)
+    resultPane = U.well(frame)
     resultPane:SetPoint("TOPLEFT", 12 + TREE_W + 6, -62)
     resultPane:SetPoint("BOTTOMRIGHT", -12, 28)
     local head = CreateFrame("Frame", nil, resultPane)
@@ -488,7 +520,7 @@ local function createWindow()
     levelButtons = { headButtons[2], headButtons[3] } -- iLvl, Req
     Stonks:Settings().filters = nil -- left over from the Filter dropdown (0.1.3-beta to 0.1.5)
 
-    local credit = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    credit = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     credit:SetPoint("BOTTOMLEFT", 16, 9)
     credit:SetText("Only items with recorded prices are listed. Prices from your Auctionator scans.")
     setColor(credit, DIM)
@@ -536,6 +568,14 @@ local function createWindow()
     credit:SetJustifyH("LEFT")
     credit:SetWordWrap(false)
 
+    -- The Watchlist page, in the same place as the item list
+    if ns.WatchView then
+        watchPane = ns.WatchView.Create(frame, createList)
+        watchPane:SetPoint("TOPLEFT", resultPane, "TOPLEFT")
+        watchPane:SetPoint("BOTTOMRIGHT", resultPane, "BOTTOMRIGHT")
+    end
+    applyView()
+
     local namesPending = false
     local watcher = CreateFrame("Frame", nil, frame)
     watcher:RegisterEvent("GET_ITEM_INFO_RECEIVED")
@@ -576,6 +616,7 @@ end
 
 -- Selected item changed in the panel: refresh the highlight.
 function Stonks:OnPanelItem()
+    if frame and frame:IsShown() and watchPane and watchPane:IsShown() then watchPane:Highlight() end
     if frame and frame:IsShown() and results then
         results:ForEachFrame(function(row)
             if row.sel then row.sel:SetShown(row.key ~= nil and row.key == Stonks:PanelKey()) end
@@ -618,3 +659,26 @@ function Stonks:ToggleWindow()
 end
 
 function Stonks:BrowserShown() return frame ~= nil and frame:IsShown() end
+
+-- Opens the Stonks window on the Watchlist page (/stonks watch, the watchlist notice's Show button).
+function Stonks:ShowWatchlist()
+    if not frame then createWindow() end
+    state.node, state.match, state.page = "watch", nil, 1
+    applyView()
+    if frame:IsShown() then
+        renderTree()
+        renderResults()
+    else
+        frame:Show()
+    end
+end
+
+-- The watchlist changed (Watch.lua): the tree's count, the page, and the graph's price line.
+function Stonks:OnWatchChanged()
+    if frame and frame:IsShown() then
+        renderTree()
+        if state.node == "watch" then renderResults() end
+    end
+    local key = self:PanelKey()
+    if key and self.RedrawPanel then self:RedrawPanel() end
+end

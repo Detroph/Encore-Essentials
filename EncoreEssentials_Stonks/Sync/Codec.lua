@@ -113,6 +113,40 @@ function Codec.decodeObs(body)
 end
 
 ---------------------------------------------------------------------------
+-- Recent lows (sent with a login summary, Det 2026-12-07): "id,price,qty,hour;..." with ids as gaps like the scan
+-- observations above and the hour as the gap back from the message's own hour (the header). One record per item:
+-- the lowest price the sender saw for it since the asker's last summary. The asker's watchlist checks them for the
+-- "since you logged out" line; nothing about the asker's list goes out. Versions before this ignore the message.
+---------------------------------------------------------------------------
+function Codec.encodeLow(prevId, id, price, qty, back)
+    return Codec.enc(id - prevId) .. "," .. Codec.enc(price) .. "," .. Codec.enc(qty) .. "," .. Codec.enc(back) .. ";"
+end
+
+-- Returns a list of { id, price, qty, hour } or nil (and a reason).
+function Codec.decodeLows(body, hourNow)
+    if type(body) ~= "string" or #body == 0 or #body > 255 then return nil, "size" end
+    local hs, rest = body:match("^([^:]+):(.+)$")
+    local top = Codec.dec(hs)
+    if not top or not rest or (hourNow and (top > hourNow + 1 or top < hourNow - 24 * 60)) then return nil, "hour" end
+    if rest:find("[^0-9A-Za-z*=,;]") then return nil, "chars" end
+    local list, id, pos = {}, 0, 1
+    while pos <= #rest do
+        local s, e, g, p, q, b = rest:find("^([^,;]+),([^,;]+),([^,;]+),([^,;]+);", pos)
+        if not s then return nil, "format" end
+        local gap, price, qty, back = Codec.dec(g), Codec.dec(p), Codec.dec(q), Codec.dec(b)
+        if not gap or (#list > 0 and gap < 1) then return nil, "id" end
+        id = id + gap
+        if not inRange(id, 1, Codec.MAX_ITEM_ID) then return nil, "id" end
+        if not inRange(price, 1, Codec.MAX_PRICE) then return nil, "price" end
+        if not inRange(qty, 0, Codec.MAX_QTY) then return nil, "qty" end
+        if not inRange(back, 0, 24 * 60) then return nil, "hour" end
+        list[#list + 1] = { id, price, qty, top - back }
+        pos = e + 1
+    end
+    return list
+end
+
+---------------------------------------------------------------------------
 -- Item summaries (past data): "id,median,q25,q75,avg3,avg7,avg14,days,buckets" where buckets is a "."-separated
 -- list of <index><count>/<sum>: index is one alphabet character, 0-6 = Monday-Sunday, 7-30 = hour 0-23; count is
 -- the number of samples and sum the sum of log(price / normal) x 1000 (signed).

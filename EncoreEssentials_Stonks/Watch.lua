@@ -34,7 +34,9 @@ end
 ---------------------------------------------------------------------------
 -- items[itemID] = { price = copper (fixed) or nil, pct = percent under the 7-day average or nil, qty = most to buy
 -- or nil, guild = false to skip guild scans, added = time }; seen[itemID] = { at, price, qty, src ("you"/"guild"),
--- who }: the latest price Stonks saw for it.
+-- who }: the latest price Stonks saw for it; hits[itemID] = the last HITS_KEPT times it was seen under the player's
+-- price, newest first: { at, price, qty, who } (who nil = the player's own scan). lastOnline = time the player was
+-- last seen online (for the "since you logged out" line).
 local function W()
     local s = Stonks:Settings()
     if type(s.watch) ~= "table" then s.watch = {} end
@@ -44,6 +46,7 @@ local function W()
     if w.sound == nil then w.sound = true end
     if w.guild == nil then w.guild = true end
     if w.altClick == nil then w.altClick = true end
+    if type(w.hits) ~= "table" then w.hits = {} end
     return w
 end
 Watch.Settings = W
@@ -59,6 +62,14 @@ end
 
 local function changed()
     if Stonks.Deals and Stonks.Deals.Refresh then Stonks.Deals.Refresh() end
+    if Stonks.OnWatchChanged then Stonks:OnWatchChanged() end
+end
+-- The same, at most once a second (a full scan can bring many watched prices at once).
+local changeSoon = false
+local function changedSoon()
+    if changeSoon then return end
+    changeSoon = true
+    C_Timer.After(1, function() changeSoon = false; changed() end)
 end
 
 function Watch.Set(id, entry)
@@ -75,7 +86,29 @@ function Watch.Remove(id)
     if not id then return end
     W().items[id] = nil
     W().seen[id] = nil
+    W().hits[id] = nil
     changed()
+end
+
+-- Times the item was seen under the player's price, newest first (see W()).
+function Watch.Hits(id) id = tonumber(id); return id and W().hits[id] or {} end
+
+local HITS_KEPT = 8
+-- One entry per hour and seller kind: a later, lower price in the same hour replaces the earlier one.
+local function addHit(id, at, price, qty, who)
+    local hits = W().hits
+    local list = hits[id] or {}
+    hits[id] = list
+    local hour = floor(at / 3600)
+    for _, h in ipairs(list) do
+        if floor(h.at / 3600) == hour and (h.who == nil) == (who == nil) then
+            if price < h.price then h.price, h.qty, h.who = price, qty, who end
+            return
+        end
+    end
+    table.insert(list, 1, { at = at, price = price, qty = qty, who = who })
+    table.sort(list, function(a, b) return a.at > b.at end)
+    while #list > HITS_KEPT do table.remove(list) end
 end
 
 -- The item's 7-day average from the Stonks summary (nil while Stonks has none).
@@ -131,11 +164,13 @@ local function buildNotice()
     f.sub:SetPoint("TOPLEFT", 66, -48)
     f.show = UI.Button(f, "Show", function()
         f:Hide()
-        if Stonks.Deals and Stonks.Deals.Open then Stonks.Deals.Open("watch") end
+        local ah = _G.AuctionHouseFrame
+        if ah and ah:IsShown() and Stonks.Deals and Stonks.Deals.Open and Stonks.Deals.Open("watch") then return end
+        if Stonks.ShowWatchlist then Stonks:ShowWatchlist() end
     end, 58, "on")
     f.show:SetPoint("RIGHT", -10, 0)
     f:SetScript("OnClick", function(self) self:Hide() end)
-    UI.Tooltip(f, "Watchlist", "Click to close. Watchlist settings are on the Watchlist card of the Stonks tab in the auction house.")
+    UI.Tooltip(f, "Watchlist", "Click to close. Show opens your watchlist (/stonks watch).")
     f.anim = f:CreateAnimationGroup()
     local fade = f.anim:CreateAnimation("Alpha")
     fade:SetFromAlpha(1); fade:SetToAlpha(0)
@@ -150,8 +185,7 @@ local function showNotice(id, price, qty, target, guildWho)
     notice.line:SetText(linkOf(id) .. " under your price")
     local listed = (qty and qty > 0) and (qty .. " at ") or "Seen at "
     notice.sub:SetText(listed .. coin(price) .. "  ·  yours " .. coin(target) .. (guildWho and ("  ·  guild scan by " .. guildWho) or ""))
-    local ah = _G.AuctionHouseFrame
-    notice.show:SetShown(ah and ah:IsShown() and true or false)
+    notice.show:SetShown(true)
     notice.anim:Stop()
     notice:SetAlpha(1)
     notice:Show()
@@ -186,8 +220,90 @@ function Watch.Check(key, price, qty, src, who)
     seen[id] = { at = time(), price = price, qty = qty, src = src, who = who }
     if src == "guild" and (w.guild == false or not W().guild) then return end
     local target = Watch.Target(id)
-    if target and price < target then alert(id, price, qty, target, src, who) end
+    if target and price < target then
+        addHit(id, time(), price, qty, src == "guild" and (who or "?") or nil)
+        alert(id, price, qty, target, src, who)
+        changedSoon()
+    end
 end
+
+---------------------------------------------------------------------------
+-- Since you logged out: the guildmate who sends the login summary also sends the lowest price they saw for each
+-- item since your last summary (Sync.lua, "1M"). Watched items that went under your price after you logged out are
+-- collected here and told in one chat line (and a notice) once the summary is in.
+---------------------------------------------------------------------------
+local awaySince -- lastOnline as it was at login
+local missed = {} -- [itemID] = { price, qty, hour, who }
+
+function Watch.Missed(key, price, qty, hour, who)
+    local id = tonumber(key)
+    local w = id and W().items[id]
+    if not w or not awaySince or not W().guild or w.guild == false then return end
+    local at = hour * 3600 + 1800
+    if hour < floor(awaySince / 3600) or at < (w.added or 0) then return end
+    local target = Watch.Target(id)
+    if not target or price >= target then return end
+    -- Already told live (the player was online that hour): keep it out of the line.
+    for _, h in ipairs(W().hits[id] or {}) do
+        if floor(h.at / 3600) == hour and h.price <= price then return end
+    end
+    local m = missed[id]
+    if not m or price < m.price then missed[id] = { price = price, qty = qty, at = at, who = who } end
+    local seen = W().seen
+    if not seen[id] or (seen[id].at or 0) < at then seen[id] = { at = at, price = price, qty = qty, src = "guild", who = who } end
+    addHit(id, at, price, qty, who or "?")
+end
+
+function Watch.ReportMissed()
+    local ids = {}
+    for id in pairs(missed) do ids[#ids + 1] = id end
+    if #ids == 0 then return end
+    table.sort(ids, function(a, b) return missed[a].price / (Watch.Target(a) or 1) < missed[b].price / (Watch.Target(b) or 1) end)
+    local parts = {}
+    for i = 1, math.min(3, #ids) do
+        local id, m = ids[i], missed[ids[i]]
+        parts[#parts + 1] = linkOf(id) .. " " .. coin(m.price) .. " (yours " .. coin(Watch.Target(id) or 0) .. ")"
+    end
+    local more = #ids > 3 and (" and " .. (#ids - 3) .. " more") or ""
+    print(P .. "Since you logged out, guild scans saw " .. (#ids == 1 and "1 item" or (#ids .. " items"))
+        .. " on your watchlist under your price: " .. table.concat(parts, ", ") .. more .. ". /stonks watch shows them.")
+    local first = missed[ids[1]]
+    local guildWho = first.who and Ambiguate and Ambiguate(first.who, "short") or first.who
+    pcall(function()
+        notice = notice or buildNotice()
+        notice.icon:SetTexture((C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(ids[1])) or U.itemIcon(tostring(ids[1])))
+        notice.line:SetText(#ids == 1 and (linkOf(ids[1]) .. " went under your price")
+            or (#ids .. " watched items went under your price"))
+        notice.sub:SetText("Since you logged out  ·  lowest " .. coin(first.price) .. (guildWho and ("  ·  guild scan by " .. guildWho) or ""))
+        notice.show:SetShown(true)
+        notice.anim:Stop()
+        notice:SetAlpha(1)
+        notice:Show()
+        notice.anim:Play()
+    end)
+    if W().sound then
+        local kit = SOUNDKIT and (SOUNDKIT.RAID_WARNING or SOUNDKIT.READY_CHECK) or 8959
+        pcall(PlaySound, kit, "Master")
+    end
+    wipe(missed)
+    changed()
+end
+
+-- lastOnline: kept up to date every minute (a crash skips PLAYER_LOGOUT) and at logout.
+local online = CreateFrame("Frame")
+online:RegisterEvent("PLAYER_LOGIN")
+online:RegisterEvent("PLAYER_LOGOUT")
+online:SetScript("OnEvent", function(_, event)
+    if not Stonks.db then return end
+    local w = W()
+    if event == "PLAYER_LOGIN" then
+        awaySince = tonumber(w.lastOnline)
+        w.lastOnline = time()
+        C_Timer.NewTicker(60, function() W().lastOnline = time() end)
+    else
+        w.lastOnline = time()
+    end
+end)
 
 _G.EncoreEssentials:On("STONKS_PRICE", function(key, price, qty)
     local ok, err = pcall(Watch.Check, key, price, qty, "you")
