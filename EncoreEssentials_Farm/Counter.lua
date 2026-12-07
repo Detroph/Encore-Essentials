@@ -325,7 +325,9 @@ local function addKey(t, l, key, n, link)
 end
 local function snapshot()
     local t, l = {}, {}
-    local bags = _G.NUM_BAG_SLOTS or 4
+    -- Bags 0-4 plus the reagent bag (5), where trade goods such as bolts of cloth stack on newer clients
+    -- (Det 2026-12-07: bolts from a trunk weren't counted, potions were).
+    local bags = _G.NUM_TOTAL_EQUIPPED_BAG_SLOTS or ((_G.NUM_BAG_SLOTS or 4) + (_G.NUM_REAGENTBAG_SLOTS or 1))
     if GetContainerNumSlots and GetContainerItemInfo then
         for bag = 0, bags do
             for slot = 1, GetContainerNumSlots(bag) or 0 do
