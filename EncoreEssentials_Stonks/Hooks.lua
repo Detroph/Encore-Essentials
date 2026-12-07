@@ -308,6 +308,8 @@ SlashCmdList.ENCORESTONKS = function(input)
         report()
     elseif cmd == "debug" then
         report()
+    elseif cmd == "watch" or cmd == "watchlist" then
+        if Stonks.ShowWatchlist then Stonks:ShowWatchlist() end
     else
         Stonks:Toggle()
     end

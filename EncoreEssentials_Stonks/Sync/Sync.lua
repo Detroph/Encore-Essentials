@@ -4,6 +4,8 @@
 --  * Login summary: a minute after login, out of combat, the player says HELLO; the best-placed guildmate (AFK
 --    players first, then freshest data) offers, the asker accepts one offer, and the summary arrives by whisper in
 --    self-contained blocks. If the sender goes away, the asker resumes from the last item it got with someone else.
+--    Alongside it ("1M") come the lowest prices the sender saw since the asker's last summary, for the watchlist's
+--    "since you logged out" line (Watch.lua); versions before that ignore the extra message.
 --  * One delivery at a time: an hourly scan waits while a login summary runs, and a hello waits while an hourly
 --    scan is coming in.
 --  * Received prices are kept apart from your own: guild samples in realm.guild (same format as your own samples,
@@ -451,7 +453,11 @@ local function acceptObsMessage(body, sender, live)
     for _, o in ipairs(list) do
         local key = tostring(o[1])
         if Sync.AddGuildSample(key, hour, o[2], o[3], sender) then kept = kept + 1 end
-        if live then lastSlot[o[1]] = { o[2], o[3] } end
+        if live then
+            lastSlot[o[1]] = { o[2], o[3] }
+            -- the watchlist alerts on a guild member's hourly scan too (Watch.lua)
+            if Stonks.Watch then pcall(Stonks.Watch.Check, key, o[2], o[3], "guild", sender) end
+        end
     end
     Sync.Touched()
     -- Sync history: an hourly guild scan, or a scan shared by chat link (whisper).
@@ -602,12 +608,33 @@ Comm.On("O", function(body, sender, channel)
     end
 end)
 
+-- The lowest price we have for an item (our own samples and guild members' hourly scans) after the given hour:
+-- price, qty, hour, or nil.
+local function lowSince(key, from)
+    local bestP, bestQ, bestH
+    local function add(h, p, q)
+        if h > from and p and p > 0 and (not bestP or p < bestP) then bestP, bestQ, bestH = p, q or 0, h end
+    end
+    local r = Stonks.realmData
+    for _, str in ipairs({ r.items[key] or false, r.guild and r.guild[key] or false }) do
+        if str then
+            local lh = lastSample(str)
+            if lh and lh > from then Stonks.EachSample(str, add) end
+        end
+    end
+    local pend = Stonks:Pending(key)
+    if pend then add(pend[1], pend[2], pend[3]) end
+    return bestP, bestQ, bestH
+end
+Sync.LowSince = lowSince
+
 local function serve(asker, since, resume)
     serving = { asker = asker }
     local r = Stonks.realmData
     local keys = {}
     for k in pairs(r.items) do keys[#keys + 1] = k end
     for k in pairs(r.agg) do if not r.items[k] then keys[#keys + 1] = k end end
+    for k in pairs(r.guild or {}) do if not r.items[k] and not r.agg[k] then keys[#keys + 1] = k end end
     local ids = {}
     for _, k in ipairs(keys) do
         local id = tonumber(k)
@@ -616,9 +643,33 @@ local function serve(asker, since, resume)
     table.sort(ids)
     Comm.AddJob(function()
         local header, body, len, count = "1Y", {}, 2, 0
+        -- Recent lows ride along in their own "1M" messages (older versions ignore them): one per item that sold
+        -- under its 7-day average since the asker's last summary, at most a week back.
+        local now = hourNow()
+        local from = math.max(since, now - 7 * 24)
+        local lowHead = "1M" .. Codec.enc(now) .. ":"
+        local lows, lowLen, lowPrev = {}, #lowHead, 0
+        local function flushLows()
+            if #lows > 0 then Comm.Send(lowHead .. table.concat(lows), "WHISPER", asker) end
+            lows, lowLen, lowPrev = {}, #lowHead, 0
+        end
         for i, id in ipairs(ids) do
             if not serving or serving.asker ~= asker then return end
             local key = tostring(id)
+            local lp, lq, lh = lowSince(key, from)
+            if lp then
+                local st = Stonks.Summary and Stonks:Summary(key)
+                local avg = st and tonumber(st.avg7)
+                if avg and lp < avg then
+                    local rec = Codec.encodeLow(lowPrev, id, lp, math.min(lq or 0, Codec.MAX_QTY), now - lh)
+                    if lowLen + #rec > 250 then
+                        flushLows()
+                        rec = Codec.encodeLow(0, id, lp, math.min(lq or 0, Codec.MAX_QTY), now - lh)
+                    end
+                    lows[#lows + 1] = rec
+                    lowLen, lowPrev = lowLen + #rec, id
+                end
+            end
             if since == 0 or ownLastHour(key) > since then
                 local rec = Sync.BuildSummary(key)
                 if rec then
@@ -636,6 +687,7 @@ local function serve(asker, since, resume)
             Comm.MaybeYield()
         end
         if #body > 0 then Comm.Send(header .. table.concat(body, ";"), "WHISPER", asker) end
+        flushLows()
         Comm.Send("1Z" .. Codec.enc(count), "WHISPER", asker, function() serving = nil end)
     end, "serve")
 end
@@ -673,8 +725,20 @@ Comm.On("Y", function(body, sender, channel)
     Sync.Touched()
 end)
 
+-- Recent lows from the guildmate sending our login summary: only the watchlist looks at them (Watch.lua).
+Comm.On("M", function(body, sender, channel)
+    if channel ~= "WHISPER" or not ask or ask.chosen ~= sender then return end
+    ask.lastBlock = Comm.now()
+    local list, why = Codec.decodeLows(body, hourNow())
+    if not list then return Comm.Reject("lows " .. tostring(why)) end
+    if Stonks.Watch and Stonks.Watch.Missed then
+        for _, o in ipairs(list) do pcall(Stonks.Watch.Missed, tostring(o[1]), o[2], o[3], o[4], sender) end
+    end
+end)
+
 Comm.On("Z", function(body, sender, channel)
     if channel ~= "WHISPER" or not ask or ask.chosen ~= sender then return end
+    if Stonks.Watch and Stonks.Watch.ReportMissed then pcall(Stonks.Watch.ReportMissed) end
     Log.Finish("summary", sender, "login", { expected = Codec.dec(body) })
     local r = realm()
     r.sync.since, r.sync.from, r.sync.at = ask.asOf, sender, time()

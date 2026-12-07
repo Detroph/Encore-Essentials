@@ -19,6 +19,8 @@ Panel.lua
 Browser.lua
 Hooks.lua
 AuctionatorTip.lua
+Watch.lua
+WatchView.lua
 Deals.lua
 DealsBuy.lua
 Sync\Codec.lua
