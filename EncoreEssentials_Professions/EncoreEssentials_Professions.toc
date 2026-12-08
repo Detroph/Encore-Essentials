@@ -1,0 +1,25 @@
+## Interface: 16001
+## Title: |cffeb9339Encore|r-Professions
+## Notes: Levelling routes and your most profitable crafts beside the profession window, for Encore Essentials: the cheapest or fastest recipes from trainers and vendors, where to learn them, an Auctionator shopping list, where to farm, and what sells for a profit at the auction house, vendors, Waylaid Crates and Craftsman's Writs. Also one-button fishing with a catch log, and Train all at trainers. /eprof turns the guide on or off, /eprof fishing opens the fishing settings.
+## Author: Encore
+## X-License: GPL-3.0
+## Version: @project-version@
+## IconTexture: Interface\AddOns\EncoreEssentials\Media\encore-professions-icon
+## Dependencies: EncoreEssentials
+## OptionalDeps: QuestieDB, Auctionator, GatherLite, TomTom, EncoreEssentials_Stonks, BetterFishing, EzFishing, EzFishingForever, Angleur, OneCast, FishingBuddy, Leatrix_Plus, EnhanceQoL
+## SavedVariables: EncoreProfessionsDB
+
+Data\Recipes.lua
+Data\World.lua
+Data\Selling.lua
+Core.lua
+QuestieLive.lua
+Prices.lua
+Planner.lua
+RecipeList.lua
+Shopping.lua
+Gather.lua
+Selling.lua
+Panel.lua
+Fishing.lua
+Trainer.lua

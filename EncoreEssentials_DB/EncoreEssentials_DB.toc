@@ -1,0 +1,21 @@
+## Interface: 16001
+## Title: |cffeb9339Encore|r-DB
+## Notes: Loot, quest and recipe data for Encore Essentials (for Encore-Loot). Loads on demand.
+## Author: Encore
+## X-License: GPL-3.0
+## Version: @project-version@
+## IconTexture: Interface\AddOns\EncoreEssentials\Media\encore-icon
+## Dependencies: EncoreEssentials
+## OptionalDeps: QuestieDB
+## LoadOnDemand: 1
+
+Data\Loot.lua
+Data\Recipes.lua
+Data\Extras.lua
+Data\Portraits.lua
+Data\Wings.lua
+Data\Quests-fillin.lua
+DB.lua
+LootData.lua
+QuestData.lua
+QuestieLive.lua

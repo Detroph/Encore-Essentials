@@ -1,0 +1,34 @@
+## Interface: 16001
+## Title: |cffeb9339Encore|r-Stonks
+## Notes: Auction price history for Encore Essentials: trends, moving averages, weekday and hour patterns from Auctionator scans. Opens beside the auction house; /encore stonks opens the browser.
+## Author: Encore
+## X-License: GPL-3.0
+## Version: @project-version@
+## IconTexture: Interface\AddOns\EncoreEssentials\Media\encore-stonks-icon
+## Dependencies: EncoreEssentials
+## OptionalDeps: Auctionator
+## SavedVariables: EncoreStonksDB
+
+Recorder.lua
+Stats.lua
+Summary.lua
+Browse.lua
+Templates.xml
+UI.lua
+Panel.lua
+Browser.lua
+Hooks.lua
+AuctionatorTip.lua
+Watch.lua
+WatchView.lua
+Deals.lua
+DealsBuy.lua
+Sync\Codec.lua
+Sync\Comm.lua
+Sync\Log.lua
+Sync\Sync.lua
+Sync\Links.lua
+Sync\HistoryView.lua
+Sync\Slash.lua
+Sync\Buttons.lua
+Options.lua

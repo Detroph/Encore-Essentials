@@ -1,0 +1,29 @@
+## Interface: 16001
+## Title: |cffeb9339Encore|r Essentials
+## Notes: Encore's toolkit for WoW Forever. Type /encore for commands.
+## Author: Encore
+## X-License: GPL-3.0
+## X-Curse-Project-ID: 1816863
+## Version: @project-version@
+## IconTexture: Interface\AddOns\EncoreEssentials\Media\encore-icon
+## SavedVariables: EncoreEssentialsDB
+## AddonCompartmentFunc: EncoreEssentials_OnAddonCompartmentClick
+
+Locales\enUS.lua
+Core.lua
+UI\Kit.lua
+Features\Engine.lua
+SelfTest.lua
+Features\Detect.lua
+Features\Widgets.lua
+Features\Window.lua
+WhatsNew.lua
+Setup.lua
+Services.lua
+Share.lua
+Questie.lua
+GroupQuests.lua
+Hub.lua
+Minimap.lua
+QuestRewards.lua
+Options.lua
