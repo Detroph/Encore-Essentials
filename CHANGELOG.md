@@ -1,5 +1,14 @@
 # Encore Essentials
 
+## 1.1.0
+
+Main release with everything from 1.0.1-beta, plus:
+
+- Encore-Alts is removed (Syndicator and Journalator cover alts). Delete the old EncoreEssentials_Alts folder if it is still there.
+- The Encore window shows its module tiles in rows of three.
+- What's new scrolls in the shared Encore scroll text, so long notes fit.
+- Encore-Professions: the fishing catch log fills in item names and icons that the game had not loaded yet.
+
 ## 1.0.1-beta
 
 - Encore-Reskin is its own module: its own window with a card per skin (what it does, on or off, waiting for a reload), a Reload UI button that lights up when a change waits, a tile in the Encore window, a row in the setup window and its own icon. `/ereskin` opens the window, `/ereskin options` the options page.
