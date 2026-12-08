@@ -1237,7 +1237,8 @@ end
 -- A list with a heading per column; every column sorts on click (again to reverse), like every Encore list.
 -- cols = { { key, head, w, right, icon }, ... }. t:SetRows(rows, text(row, key) -> text [, colour [, icon texture]],
 -- value(row, key) -> sort value). A column with icon = true shows the icon text() gives before its text.
--- opts.sort = { key, desc } (kept and changed in place), opts.rowHeight, opts.onRowClick(row, button).
+-- opts.sort = { key, desc } (kept and changed in place), opts.rowHeight, opts.onRowClick(row, button),
+-- opts.selected(row) -> true to keep that row marked as selected.
 function UI.Table(parent, cols, opts)
     opts = opts or {}
     local t = CreateFrame("Frame", nil, parent)
@@ -1283,6 +1284,17 @@ function UI.Table(parent, cols, opts)
         local hl = r:CreateTexture(nil, "HIGHLIGHT")
         hl:SetAllPoints()
         hl:SetColorTexture(UI.COPPER[1], UI.COPPER[2], UI.COPPER[3], 0.12)
+        -- The selected row: a stronger copper wash with a copper bar on its left edge.
+        r.sel = r:CreateTexture(nil, "BORDER")
+        r.sel:SetAllPoints()
+        r.sel:SetColorTexture(UI.COPPER[1], UI.COPPER[2], UI.COPPER[3], 0.22)
+        r.sel:Hide()
+        r.selBar = r:CreateTexture(nil, "ARTWORK")
+        r.selBar:SetPoint("TOPLEFT")
+        r.selBar:SetPoint("BOTTOMLEFT")
+        r.selBar:SetWidth(2)
+        r.selBar:SetColorTexture(UI.COPPER[1], UI.COPPER[2], UI.COPPER[3], 0.9)
+        r.selBar:Hide()
         r.cells, r.icons = {}, {}
         local x = 0
         for k, c in ipairs(cols) do
@@ -1351,6 +1363,9 @@ function UI.Table(parent, cols, opts)
         for i, e in ipairs(list) do
             local r = row(i)
             r.data = e
+            local selected = opts.selected and opts.selected(e) and true or false
+            r.sel:SetShown(selected)
+            r.selBar:SetShown(selected)
             for k, c in ipairs(cols) do
                 local s, colour, icon = self.text(e, c.key)
                 r.cells[k]:SetText(s or "")
