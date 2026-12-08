@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Encore-Loot dungeon quests show which group members with Encore have each quest in their quest log ("Group: Name, Name" on the card, and a count in the status line), and fill in XP, money and reward items the game showed you at the quest giver or in your quest log when its database has none.
+- Encore-Loot dungeon quests show which group members have each quest and how far they are ("Group: Name 3/10, Name done" on the card, and a count in the status line), read from Questie when it is installed (group members need Questie too). Encore's own quest-list sharing in the group is removed. Quest cards also fill in XP, money and reward items the game showed you at the quest giver or in your quest log when Encore-Loot's data has none.
 
 ## 1.0.0
 

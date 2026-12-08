@@ -6,6 +6,7 @@
 ## Version: @project-version@
 ## IconTexture: Interface\AddOns\EncoreEssentials\Media\encore-db-icon
 ## Dependencies: EncoreEssentials
+## OptionalDeps: Questie
 ## LoadOnDemand: 1
 
 Data\Items.lua

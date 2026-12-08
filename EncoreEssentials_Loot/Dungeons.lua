@@ -221,11 +221,12 @@ local function fillCard(c, id, width)
     if q.req then meta[#meta + 1] = "needs " .. q.req end
     if q.side then meta[#meta + 1] = q.side == "A" and "Alliance" or "Horde" end
     meta[#meta + 1] = state == "done" and "Completed" or state == "log" and "In your quest log" or nil
-    local group = Loot.GroupHolders(id)
-    if #group > 0 then
-        local names = #group > 3 and (table.concat(group, ", ", 1, 3) .. " +" .. (#group - 3)) or table.concat(group, ", ")
-        meta[#meta + 1] = "|cff7ad1ccGroup: " .. names .. "|r"
+    local group, names = Loot.GroupHolders(id), {}
+    for i, g in ipairs(group) do
+        if i > 3 then names[#names + 1] = "+" .. (#group - 3) break end
+        names[#names + 1] = g.name .. " " .. ((g.done and "done") or (g.need > 0 and (g.have .. "/" .. g.need)) or "has it")
     end
+    if #names > 0 then meta[#meta + 1] = "|cff7ad1ccGroup: " .. table.concat(names, ", ") .. "|r" end
     c.meta:SetText(table.concat(meta, "  ·  "))
     local text = q.objective or ""
     if state == "log" and progress and progress ~= "" then text = "|cffffde28" .. progress .. "|r   " .. text end
@@ -365,7 +366,7 @@ function V:Build(panel)
     questBadge.bg:SetPoint("CENTER", questBadge)
     questBadge.bg:SetVertexColor(QYELLOW[1], QYELLOW[2], QYELLOW[3], 1)
     questBadge:SetDrawLayer("OVERLAY", 7)
-    UI.Tooltip(questBtn, "Quests", "White: not taken. Yellow: in your quest log. Green: done. The yellow badge counts the ones in your log. Group members with Encore show on the quests they have.")
+    UI.Tooltip(questBtn, "Quests", "White: not taken. Yellow: in your quest log. Green: done. The yellow badge counts the ones in your log. With Questie installed, group members who use Questie show on the quests they have, with their progress.")
 
     local rule = main:CreateTexture(nil, "ARTWORK")
     rule:SetHeight(1)

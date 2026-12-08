@@ -277,11 +277,56 @@ function Loot.QuestRewards(id)
     return out
 end
 
--- Group members with Encore (short names) who have this quest in their quest log (EncoreEssentials/GroupQuests.lua).
+-- Group members' quests come from Questie, when it is installed: Questie players in your group send each other
+-- their quest logs with each objective's progress (addon messages, prefix "questie"), and Questie keeps what it
+-- received in QuestieComms.remoteQuestLogs[questID][player] = { { fulfilled, required, finished }, ... }.
+-- Encore only reads that table; it sends nothing itself.
+local function questieComms()
+    local QL = _G.QuestieLoader
+    local mods = type(QL) == "table" and rawget(QL, "_modules")
+    local comms = type(mods) == "table" and mods.QuestieComms
+    return type(comms) == "table" and type(comms.remoteQuestLogs) == "table" and comms or nil
+end
+
+local function shortName(name)
+    return (Ambiguate and Ambiguate(name, "short")) or (name:gsub("%-.*$", ""))
+end
+
+-- Group members with Questie who have this quest: { { name, have, need, done }, ... } sorted by name, where have
+-- and need add up every objective (Questie sends counts per objective).
 function Loot.GroupHolders(id)
-    if not Encore.GroupQuestHolders then return {} end
-    local ok, list = pcall(Encore.GroupQuestHolders, Encore, id)
-    return ok and list or {}
+    local out = {}
+    local comms = questieComms()
+    local logs = comms and comms.remoteQuestLogs[id]
+    if type(logs) ~= "table" then return out end
+    for name, objectives in pairs(logs) do
+        if type(name) == "string" then
+            local have, need, done = 0, 0, true
+            for _, o in pairs(type(objectives) == "table" and objectives or {}) do
+                if type(o) == "table" then
+                    local f, r = tonumber(o.fulfilled) or 0, tonumber(o.required) or 0
+                    have, need = have + math.min(f, r), need + r
+                    if not (o.finished or (r > 0 and f >= r)) then done = false end
+                end
+            end
+            out[#out + 1] = { name = shortName(name), have = have, need = need, done = done }
+        end
+    end
+    table.sort(out, function(a, b) return a.name < b.name end)
+    return out
+end
+
+-- Draw the quest cards again when Questie takes in a group member's progress (it schedules its party map update).
+local hookedQuestie = false
+function Loot.HookQuestie()
+    if hookedQuestie then return end
+    local QL = _G.QuestieLoader
+    local mods = type(QL) == "table" and rawget(QL, "_modules")
+    local party = type(mods) == "table" and mods.QuestiePartyObjectives
+    if type(party) == "table" and type(party.ScheduleUpdate) == "function" then
+        hookedQuestie = true
+        hooksecurefunc(party, "ScheduleUpdate", function() if Loot.Redraw then Loot:Redraw() end end)
+    end
 end
 
 function Loot.PlayerSide()
@@ -476,12 +521,7 @@ end
 ---------------------------------------------------------------------------
 -- Events
 ---------------------------------------------------------------------------
--- A group member's quest list arrived: draw the quest cards again.
-local previousGroupHook = Encore.OnGroupQuests
-function Encore:OnGroupQuests(who)
-    if previousGroupHook then pcall(previousGroupHook, self, who) end
-    if Loot.Redraw then Loot:Redraw() end
-end
+pcall(Loot.HookQuestie)
 
 local events = CreateFrame("Frame")
 events:SetScript("OnEvent", function(_, event, id)
