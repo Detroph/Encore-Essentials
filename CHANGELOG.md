@@ -1,5 +1,9 @@
 # Encore Essentials
 
+## Unreleased
+
+- Encore-Farm: the icon sits centred in the window portrait at the same size as the other Encore icons (Encore-Stonks as the guide), and the minimap button follows.
+
 ## 1.0.0
 
 The first 1.0 release. In short: Encore-Loot replaces Encore-DB and the wishlist, Encore-QoL is removed (fishing and Train all live on in Encore-Professions), and two new modules arrive, Encore-Farm and Encore-Reskin. Encore-Stonks Deals is rebuilt with a watchlist. From now on a patch number (1.0.x) is a beta and a minor number (1.x.0) a main release.

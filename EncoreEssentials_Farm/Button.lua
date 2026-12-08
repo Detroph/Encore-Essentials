@@ -91,7 +91,7 @@ local function create()
     icon:SetPoint("TOPLEFT", 7, -5)
     icon:SetTexture(U.TEX.market)
     -- Zoomed in on the bag and hourglass, past the ring (Det 2026-12-07), and cut round like the button.
-    icon:SetTexCoord(0.2, 0.8, 0.22, 0.82)
+    icon:SetTexCoord(0.2, 0.8, 0.255, 0.855)
     if b.CreateMaskTexture and icon.AddMaskTexture then
         local mask = b:CreateMaskTexture()
         mask:SetAllPoints(icon)
