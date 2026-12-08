@@ -14,8 +14,8 @@ unused_secondaries = false
 exclude_files = { "tools/**", ".luacheckrc" }
 
 globals = {
-    "EncoreAltsDB", "EncoreEssentialsDB", "EncoreProfessionsDB", "EncorePvPDB", "EncoreQoLDB", "EncoreQoLProfDB",
-    "EncoreStonksDB", "SLASH_ENCOREESSENTIALS1", "SLASH_ENCOREALTS1", "SLASH_ENCOREALTS2",
+    "EncoreEssentialsDB", "EncoreProfessionsDB", "EncorePvPDB", "EncoreQoLDB", "EncoreQoLProfDB",
+    "EncoreStonksDB", "SLASH_ENCOREESSENTIALS1",
     "SLASH_ENCOREPROFESSIONS1", "SLASH_ENCOREPROFESSIONS2", "SLASH_ENCOREPVP1", "SLASH_ENCOREPVP2", "EncoreFarmDB", "SLASH_ENCOREFARM1", "SLASH_ENCOREFARM2",
     "SLASH_ENCOREQOL1", "SLASH_ENCOREQOL2", "SLASH_ENCORESTONKS1", "SLASH_ENCORESTONKSSYNC1",
     "EncoreEssentials_OnAddonCompartmentClick", "EncoreReskinDB", "SLASH_ENCORERESKIN1",

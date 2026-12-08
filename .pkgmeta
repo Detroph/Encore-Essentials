@@ -17,8 +17,6 @@ required-dependencies:
   - questiedb
 
 ignore:
-  # Encore-Alts stays in the repository but is not released (Det, 2026-11-26).
-  - EncoreEssentials_Alts
   # Encore-DB's old data: not released. Encore-Loot has its own database (built by tools/loot-db/build.py).
   - EncoreEssentials_DB
   - tools
