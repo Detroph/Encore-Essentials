@@ -95,29 +95,37 @@ local function nodesOf(r, madeBy, depth, parent, flat, seen)
 end
 
 -- What crafting the reagents of a route step takes, for the shopping list and the Now card (the step's crafted
--- reagents are st.made). crafts: how many of the step's own crafts. pool: { item = count } of crafted reagents
--- already in the bags, used (and taken from the pool) before crafting more; P.BagPool() makes one. nil counts none.
+-- reagents are st.made). crafts: how many of the step's own crafts. pool: { item = count } of items already there,
+-- used (and taken from the pool) before crafting or buying more: with all = true for every reagent, otherwise only
+-- for crafted ones (P.BagPool() makes one from the bags). With no pool, the items the route keeps for this step from
+-- earlier steps (st.uses) are the pool. want, when given, adds up every reagent the step asks for.
 -- Returns buy { item = n } and buyOrder, subs { spell = crafts } and subOrder ({ spell, name, item, count }).
-function P.StepNeeds(st, crafts, pool)
+function P.StepNeeds(st, crafts, pool, all, want)
+    if pool == nil and st.uses then
+        pool, all = {}, true
+        local f = crafts / math.max(1, st.crafts or crafts)
+        for item, n in pairs(st.uses) do pool[item] = n * f end
+    end
     local buy, buyOrder, subs, subOrder = {}, {}, {}, {}
     local function walk(reag, made, mult)
         for k = 1, #reag, 2 do
             local item, n = reag[k], reag[k + 1] * mult
             local m
             for _, x in ipairs(made or {}) do if x.item == item then m = x break end end
+            if want then want[item] = (want[item] or 0) + n end
+            if pool and (m or all) then
+                local take = math.min(math.max(0, pool[item] or 0), n)
+                pool[item] = (pool[item] or 0) - take
+                n = n - take
+            end
             if m then
-                if pool then
-                    local take = math.min(math.max(0, pool[item] or 0), n)
-                    pool[item] = (pool[item] or 0) - take
-                    n = n - take
-                end
                 local c = math.ceil(n / math.max(1, m.count or 1) - 1e-9)
                 if c > 0 then
                     if not subs[m.spell] then subOrder[#subOrder + 1] = m end
                     subs[m.spell] = (subs[m.spell] or 0) + c
                     walk(m.reag, m.made, c)
                 end
-            elseif n > 0 then
+            elseif n > 1e-9 then
                 if not buy[item] then buyOrder[#buyOrder + 1] = item end
                 buy[item] = (buy[item] or 0) + n
             end
@@ -156,7 +164,6 @@ function P.Plan(prof, start, o)
     local ranks = ns.Ranks[prof] or {}
     local bonus, mode = o.bonus or 0, o.mode or "cheap"
     local known = o.known or P.Knows
-    local cap = o.cap or 75
     local top = 75
     for _, r in ipairs(ranks) do top = math.max(top, r.cap) end
 
@@ -178,7 +185,30 @@ function P.Plan(prof, start, o)
         local kids = nodesOf(r, madeBy, 0, nil, flat, { [r] = true })
         if #flat > 0 then flatOf[r], kidsOf[r] = flat, kids end
     end
-    local planned = {}
+    local planned, credit, produced = {}, nil, {}
+
+    -- Items later steps need from earlier ones (credit: item -> units) are worth what they save there: the price
+    -- of buying one, or what crafting one costs, whichever is less. Until that many are made, a step making them
+    -- counts its items at that worth instead of a vendor's price ("craft and save" in the levelling guides).
+    local worthOf = {}
+    local function worth(x)
+        if worthOf[x] == nil then
+            local w = priceFor(x, madeBy, cache)
+            local mr = madeBy[x]
+            if mr and not unknown[mr] then
+                local c = cost[mr] / math.max(1, mr[8] or 1)
+                w = w and math.min(w, c) or c
+            end
+            worthOf[x] = w or 0
+        end
+        return worthOf[x]
+    end
+    local function backNow(r)
+        local x = r[7]
+        local d = credit and x and credit[x]
+        if d and (produced[x] or 0) < d then return math.max(back[r], worth(x) * math.max(1, r[8] or 1)) end
+        return back[r]
+    end
 
     -- One craft of r at skill s with the crafted reagents in `choice` (node -> true): reagent copper, true when a
     -- price is missing, skill-ups to expect, crafts, and recipes to learn (copper).
@@ -215,7 +245,7 @@ function P.Plan(prof, start, o)
     end
     -- The expected cost of one skill point (cheap) or the crafts for one (fast), and the other as a tie-break.
     local function keys(r, m, p, k, l)
-        local exp = (m - back[r]) / p + l / 3
+        local exp = (m - backNow(r)) / p + l / 3
         if mode == "fast" then return k / p, exp end
         return exp, 0
     end
@@ -269,97 +299,198 @@ function P.Plan(prof, start, o)
         return list
     end
 
-    local steps, s, nextRank = {}, start, 1
-    while nextRank <= #ranks and ranks[nextRank].cap <= cap do nextRank = nextRank + 1 end
-    while s < top do
-        -- Train the next rank once the skill allows it, or when the cap stops the route.
-        local rank = ranks[nextRank]
-        if rank and (s >= rank.skill and rank.cap > cap) then
-            steps[#steps + 1] = { kind = "rank", at = s, rank = rank, name = rank.name, cost = rank.cost or 0 }
-            cap = rank.cap
-            nextRank = nextRank + 1
-        end
-        if s >= cap then break end
-        local best, bestKey, bestKey2, bestPoints, bestChosen
-        for _, r in ipairs(recipes) do
-            if r[3] <= s then
-                local c = chance(r, s, bonus)
-                if c > 0 then
-                    local key, key2, p, chosen
-                    if flatOf[r] then
-                        key, key2, p, chosen = bestBundle(r, s, c)
-                    else
-                        local learnNow = (isKnown[r] or planned[r]) and 0 or learnCost[r]
-                        key, key2 = keys(r, cost[r], c, 1, learnNow)
-                        p = c
-                    end
-                    if not best or key < bestKey or (key == bestKey and key2 < bestKey2) then
-                        best, bestKey, bestKey2, bestPoints, bestChosen = r, key, key2, p, chosen
+    local function run(bundles)
+        planned, produced = {}, {}
+        local cap = o.cap or 75
+        local steps, s, nextRank = {}, start, 1
+        while nextRank <= #ranks and ranks[nextRank].cap <= cap do nextRank = nextRank + 1 end
+        while s < top do
+            -- Train the next rank once the skill allows it, or when the cap stops the route.
+            local rank = ranks[nextRank]
+            if rank and (s >= rank.skill and rank.cap > cap) then
+                steps[#steps + 1] = { kind = "rank", at = s, rank = rank, name = rank.name, cost = rank.cost or 0 }
+                cap = rank.cap
+                nextRank = nextRank + 1
+            end
+            if s >= cap then break end
+            local best, bestKey, bestKey2, bestPoints, bestChosen
+            for _, r in ipairs(recipes) do
+                if r[3] <= s then
+                    local c = chance(r, s, bonus)
+                    if c > 0 then
+                        local key, key2, p, chosen
+                        if bundles and flatOf[r] then
+                            key, key2, p, chosen = bestBundle(r, s, c)
+                        else
+                            local learnNow = (isKnown[r] or planned[r]) and 0 or learnCost[r]
+                            key, key2 = keys(r, cost[r], c, 1, learnNow)
+                            p = c
+                        end
+                        if not best or key < bestKey or (key == bestKey and key2 < bestKey2) then
+                            best, bestKey, bestKey2, bestPoints, bestChosen = r, key, key2, p, chosen
+                        end
                     end
                 end
             end
-        end
-        if not best then
-            steps[#steps + 1] = { kind = "gap", from = s, to = cap }
-            break
-        end
-        local sig = ""
-        if bestChosen then
-            local parts = {}
-            for _, node in ipairs(flatOf[best]) do if bestChosen[node] then parts[#parts + 1] = node.q[1] end end
-            sig = table.concat(parts, ",")
-        end
-        local last = steps[#steps]
-        if not (last and last.kind == "craft" and last.spell == best[1] and (last.sig or "") == sig) then
-            local m, stepMiss = cost[best], unknown[best]
-            if bestChosen then
-                for node in pairs(bestChosen) do choice[node] = true end
-                m, stepMiss = bundle(best, s, 1, kidsOf[best], flatOf[best])
-                for node in pairs(bestChosen) do choice[node] = nil end
+            if not best then
+                steps[#steps + 1] = { kind = "gap", from = s, to = cap }
+                break
             end
-            last = { kind = "craft", spell = best[1], name = best[2], from = s, to = s, expect = 0, mat = m,
-                unknown = stepMiss or nil, reag = best[9], makes = best[7], how = best[10],
-                back = back[best] > 0 and back[best] or nil, sellTo = backHow[best], count = best[8],
-                learn = planned[best] and 0 or learnCost[best], learnAt = s, colours = {},
-                sig = sig ~= "" and sig or nil }
-            planned[best] = true
-            if bestChosen then last.made = madeList(kidsOf[best], bestChosen, s) end
-            steps[#steps + 1] = last
+            local sig = ""
+            if bestChosen then
+                local parts = {}
+                for _, node in ipairs(flatOf[best]) do if bestChosen[node] then parts[#parts + 1] = node.q[1] end end
+                sig = table.concat(parts, ",")
+            end
+            local last = steps[#steps]
+            if not (last and last.kind == "craft" and last.spell == best[1] and (last.sig or "") == sig) then
+                local m, stepMiss = cost[best], unknown[best]
+                if bestChosen then
+                    for node in pairs(bestChosen) do choice[node] = true end
+                    m, stepMiss = bundle(best, s, 1, kidsOf[best], flatOf[best])
+                    for node in pairs(bestChosen) do choice[node] = nil end
+                end
+                last = { kind = "craft", spell = best[1], name = best[2], from = s, to = s, expect = 0, mat = m,
+                    unknown = stepMiss or nil, reag = best[9], makes = best[7], how = best[10],
+                    back = back[best] > 0 and back[best] or nil, sellTo = backHow[best], count = best[8],
+                    learn = planned[best] and 0 or learnCost[best], learnAt = s, colours = {},
+                    sig = sig ~= "" and sig or nil }
+                planned[best] = true
+                if bestChosen then last.made = madeList(kidsOf[best], bestChosen, s) end
+                steps[#steps + 1] = last
+            end
+            last.expect = last.expect + 1 / bestPoints
+            last.to = s + 1
+            if best[7] then produced[best[7]] = (produced[best[7]] or 0) + math.max(1, best[8] or 1) / bestPoints end
+            local col = colour(best, s)
+            last.colours[col] = (last.colours[col] or 0) + 1
+            s = s + 1
         end
-        last.expect = last.expect + 1 / bestPoints
-        last.to = s + 1
-        local col = colour(best, s)
-        last.colours[col] = (last.colours[col] or 0) + 1
-        s = s + 1
+        for _, st in ipairs(steps) do
+            if st.kind == "craft" then
+                st.crafts = math.max(1, math.ceil(st.expect - 0.05))
+                local most, n = "o", -1
+                for c, k in pairs(st.colours) do if k > n then most, n = c, k end end
+                st.colour, st.colours, st.expect = most, nil, nil
+            end
+        end
+        return steps
     end
 
-    local total, allCrafts, prices, returned = 0, 0, {}, 0
-    for _, st in ipairs(steps) do
-        if st.kind == "craft" then
-            st.crafts = math.max(1, math.ceil(st.expect - 0.05))
-            st.total = st.crafts * st.mat
-            st.backTotal = st.back and st.crafts * st.back or nil
-            returned = returned + (st.backTotal or 0)
-            local most, n = "o", -1
-            for c, k in pairs(st.colours) do if k > n then most, n = c, k end end
-            st.colour, st.colours, st.expect = most, nil, nil
-            local buy, buyOrder, subs, subOrder = P.StepNeeds(st, st.crafts)
-            st.subCrafts = 0
-            for _, m in ipairs(subOrder) do st.subCrafts = st.subCrafts + subs[m.spell] end
-            if st.subCrafts == 0 then st.subCrafts = nil end
-            for _, l in ipairs(P.StepLearns(st)) do if l ~= st then st.subLearn = (st.subLearn or 0) + l.learn end end
-            total = total + st.total + (st.learn or 0) + (st.subLearn or 0)
-            allCrafts = allCrafts + st.crafts + (st.subCrafts or 0)
-            for _, item in ipairs(buyOrder) do
-                local p = cache[item]
-                if p then prices[item] = math.floor(p + 0.5) end
+    -- What later steps ask for of items earlier steps make (item -> units).
+    local function demandOf(steps)
+        local d, madeSoFar, any = {}, {}, false
+        for _, st in ipairs(steps) do
+            if st.kind == "craft" then
+                local want = {}
+                P.StepNeeds(st, st.crafts, nil, nil, want)
+                for item, n in pairs(want) do
+                    if madeSoFar[item] then d[item], any = (d[item] or 0) + n, true end
+                end
+                if st.makes then madeSoFar[st.makes] = true end
             end
-        elseif st.kind == "rank" then
-            total = total + (st.cost or 0)
         end
+        return any and d or nil
     end
-    return { made = time(), prof = prof, mode = mode, bonus = bonus, start = start, top = top, steps = steps,
-        total = total, crafts = allCrafts, prices = prices, back = returned, sellMissing = sellMissing }
+
+    -- Totals, with what each step keeps for later steps: later steps take items earlier steps made (first made,
+    -- first used) before they craft or buy more; the earlier step sells back only the rest.
+    local function account(steps)
+        local producers = {}
+        local total, allCrafts, prices, returned = 0, 0, {}, 0
+        for _, st in ipairs(steps) do
+            if st.kind == "craft" then
+                local avail, pool = {}, {}
+                for item, list in pairs(producers) do
+                    local n = 0
+                    for _, pr in ipairs(list) do n = n + pr.left end
+                    if n > 0 then avail[item], pool[item] = n, n end
+                end
+                local buy, buyOrder, subs, subOrder = P.StepNeeds(st, st.crafts, pool, true)
+                for item, n in pairs(avail) do
+                    local taken = math.floor(n - (pool[item] or 0) + 0.5)
+                    if taken > 0 then
+                        st.uses = st.uses or {}
+                        st.uses[item] = taken
+                        for _, pr in ipairs(producers[item]) do
+                            local x = math.min(pr.left, taken)
+                            if x > 0 then
+                                pr.left, taken = pr.left - x, taken - x
+                                pr.st.keep = (pr.st.keep or 0) + x
+                                if not pr.st.keepFor then
+                                    pr.st.keepFor, pr.st.keepAt = st.name, st.from
+                                elseif pr.st.keepLast ~= st then
+                                    pr.st.keepMore = (pr.st.keepMore or 0) + 1
+                                end
+                                pr.st.keepLast = st
+                                st.usesFrom = st.usesFrom or {}
+                                st.usesFrom[item] = st.usesFrom[item] or pr.st.from
+                            end
+                            if taken <= 0 then break end
+                        end
+                    end
+                end
+                local spent, noPrice = 0, false
+                for _, item in ipairs(buyOrder) do
+                    local p = priceFor(item, madeBy, cache)
+                    if p then prices[item] = math.floor(p + 0.5) else p, noPrice = UNKNOWN, true end
+                    spent = spent + p * buy[item]
+                end
+                st.total, st.mat, st.unknown = spent, spent / st.crafts, noPrice or nil
+                st.subCrafts = 0
+                for _, sub in ipairs(subOrder) do st.subCrafts = st.subCrafts + subs[sub.spell] end
+                if st.subCrafts == 0 then st.subCrafts = nil end
+                st.subLearn = nil
+                for _, l in ipairs(P.StepLearns(st)) do if l ~= st then st.subLearn = (st.subLearn or 0) + l.learn end end
+                total = total + st.total + (st.learn or 0) + (st.subLearn or 0)
+                allCrafts = allCrafts + st.crafts + (st.subCrafts or 0)
+                if st.makes then
+                    producers[st.makes] = producers[st.makes] or {}
+                    local list = producers[st.makes]
+                    list[#list + 1] = { st = st, left = st.crafts * math.max(1, st.count or 1) }
+                end
+            elseif st.kind == "rank" then
+                total = total + (st.cost or 0)
+            end
+        end
+        for _, st in ipairs(steps) do
+            if st.kind == "craft" then
+                st.keepLast = nil
+                if st.keepMore then st.keepFor = ("%s and %d more step%s"):format(st.keepFor, st.keepMore, st.keepMore > 1 and "s" or "") end
+                local made = st.crafts * math.max(1, st.count or 1)
+                local rest = math.max(0, made - (st.keep or 0))
+                st.backTotal = st.back and rest > 0 and st.back / math.max(1, st.count or 1) * rest or nil
+                returned = returned + (st.backTotal or 0)
+            end
+        end
+        return total, allCrafts, prices, returned
+    end
+
+    -- Plan without crafting reagents (the route before they were added), then with them, then again with what
+    -- later steps take from earlier ones counted; keep the best. The greedy choice of one skill point at a time can
+    -- miss a cheaper whole, so the plain route stays a candidate and the result is never worse than it.
+    local best
+    for pass = 0, 3 do
+        local steps = run(pass > 0)
+        local total, allCrafts, prices, returned = account(steps)
+        local score, score2 = total - returned, allCrafts
+        if mode == "fast" then score, score2 = allCrafts, total - returned end
+        if not best or score < best.score or (score == best.score and score2 < best.score2) then
+            best = { steps = steps, total = total, crafts = allCrafts, prices = prices, back = returned,
+                score = score, score2 = score2 }
+        end
+        local d = pass > 0 and demandOf(steps)
+        if pass > 0 and not d then break end
+        local same = credit ~= nil
+        if same then
+            for k, v in pairs(d) do if math.abs((credit[k] or 0) - v) > 0.5 then same = false break end end
+            for k in pairs(credit) do if not d[k] then same = false break end end
+        end
+        if same then break end
+        credit = d or nil
+    end
+    return { made = time(), prof = prof, mode = mode, bonus = bonus, start = start, top = top, steps = best.steps,
+        total = best.total, crafts = best.crafts, prices = best.prices, back = best.back, sellMissing = sellMissing }
 end
 
 -- Where the player is on a route: the index of the first step not done yet.

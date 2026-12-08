@@ -17,7 +17,8 @@ P.HasShoppingAPI = function() return api() ~= nil end
 function P.ListName(prof) return "Encore: " .. prof end
 
 -- { { item, count }, ... } for the next STEPS craft steps from index `from`. Reagents a step crafts itself (the
--- powder for dynamite) are not bought: their own reagents are, less what the bags already hold of the crafted ones.
+-- powder for dynamite) are not bought: their own reagents are. What the bags hold is used first, and so are the
+-- items earlier steps in these three make and keep (powder made now for the bombs after it).
 function P.Missing(route, from, skill)
     local need, order, n = {}, {}, 0
     local pool = P.BagPool()
@@ -26,11 +27,12 @@ function P.Missing(route, from, skill)
         if st.kind == "craft" then
             n = n + 1
             local left = P.CraftsLeft(st, skill)
-            local buy, buyOrder = P.StepNeeds(st, left, pool)
+            local buy, buyOrder = P.StepNeeds(st, left, pool, true)
             for _, item in ipairs(buyOrder) do
                 if not need[item] then order[#order + 1] = item end
                 need[item] = (need[item] or 0) + buy[item]
             end
+            if st.makes then pool[st.makes] = pool[st.makes] + left * math.max(1, st.count or 1) end
             if n >= STEPS then break end
         elseif st.kind == "gap" then
             break
@@ -39,7 +41,7 @@ function P.Missing(route, from, skill)
     local list = {}
     for _, item in ipairs(order) do
         local _, source = P.Price(item)
-        local count = math.ceil(need[item] - P.Have(item) - 1e-9)
+        local count = math.ceil(need[item] - 1e-9)
         if source ~= "vendor" and count > 0 then list[#list + 1] = { item = item, count = count } end
     end
     return list

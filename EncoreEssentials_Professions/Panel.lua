@@ -510,6 +510,17 @@ end
 -- What to do with a step's crafted items, for the Then column and the Now card.
 local THEN = { vendor = "Vendor", ah = "AH" }
 function P.ThenTooltip(tt, st)
+    if st.keep then
+        local made = st.crafts * math.max(1, st.count or 1)
+        tt:SetText("Keep them", 1, 0.82, 0)
+        tt:AddLine(("Keep %d of the %d for %s at %d: that step uses them instead of buying or crafting more."):format(
+            math.min(st.keep, made), made, st.keepFor or "a later step", st.keepAt or 0), 1, 1, 1, true)
+        if st.backTotal then
+            tt:AddDoubleLine(st.sellTo == "ah" and "Sell the rest on the AH" or "Vendor the rest", "+" .. P.Coins(st.backTotal), 0.64, 0.57, 0.47, 0.5, 0.88, 0.42)
+        end
+        tt:AddLine("Levelling guides do the same: make these while they still give skill-ups, and save them.", 0.64, 0.57, 0.47, true)
+        return
+    end
     if not st.sellTo then
         tt:SetText("Nothing to sell back", 1, 0.82, 0)
         tt:AddLine("No vendor price is known for this item, and players don't buy it for Waylaid Crates. Reagents only.", 1, 1, 1, true)
@@ -546,7 +557,13 @@ function P.StepTooltip(tt, st)
             end
             tt:AddLine("Crafting these reagents levels cheaper than buying them: they cost less, or their crafts give skill-ups too.", 0.64, 0.57, 0.47, true)
         end
+        for item, n in pairs(st.uses or {}) do
+            tt:AddDoubleLine("Kept from " .. ((st.usesFrom or {})[item] or "?"), ("%d × %s"):format(n, itemName(item)), 0.64, 0.57, 0.47, 0.5, 0.88, 0.42)
+        end
         tt:AddDoubleLine("Reagents", P.Coins(st.total), 0.64, 0.57, 0.47, 1, 1, 1)
+        if st.keep then
+            tt:AddDoubleLine("Keep for " .. (st.keepFor or "later"), tostring(st.keep), 0.64, 0.57, 0.47, 0.5, 0.88, 0.42)
+        end
         if st.backTotal then
             tt:AddDoubleLine(st.sellTo == "ah" and "Sell on the auction house" or "Vendor the items", "+" .. P.Coins(st.backTotal), 0.64, 0.57, 0.47, 0.5, 0.88, 0.42)
         end
@@ -599,7 +616,9 @@ local function stepText(st, key)
         if st.kind == "rank" then return P.Coins(st.cost or 0) end
         return P.Coins(st.total + (st.learn or 0) + (st.subLearn or 0)), st.unknown and { 1, 0.5, 0.25 } or nil
     elseif key == "then" then
-        if st.kind ~= "craft" or not st.sellTo then return "" end
+        if st.kind ~= "craft" then return "" end
+        if st.keep then return "Keep", { 0.5, 0.88, 0.42 } end
+        if not st.sellTo then return "" end
         return THEN[st.sellTo], st.sellTo == "ah" and { 1, 0.82, 0 } or { 0.07, 0.78, 0.78 }
     elseif key == "net" then
         if st.kind == "gap" then return "" end
@@ -618,7 +637,7 @@ local function stepValue(st, key)
     if key == "crafts" then return st.crafts or 0 end
     if key == "reag" then return st.reag and st.reag[1] and itemName(st.reag[1]) or "" end
     if key == "cost" then return st.kind == "rank" and (st.cost or 0) or ((st.total or 0) + (st.learn or 0) + (st.subLearn or 0)) end
-    if key == "then" then return st.sellTo or "" end
+    if key == "then" then return st.keep and "keep" or st.sellTo or "" end
     if key == "net" then return -(st.kind == "rank" and (st.cost or 0) or stepNet(st)) end
 end
 
@@ -661,8 +680,22 @@ local function showCraft(o)
         now.title:SetText(hex(COLOUR[st.colour]) .. ("Make %d × %s|r"):format(left, st.name))
         now.sub:SetText(("%s · about %d crafts · %s"):format(COLOUR_NAME[st.colour], st.crafts, P.Coins(st.total)))
         -- Reagents the step crafts itself first (what the bags hold of them is used first), then what to buy.
-        local buy, buyOrder, subs, subOrder = P.StepNeeds(st, left, P.BagPool())
+        -- The step to do now counts what the bags hold; a step further on counts what earlier steps keep for it.
+        local buy, buyOrder, subs, subOrder = P.StepNeeds(st, left, (not sel) and P.BagPool() or nil)
         local n = 0
+        if sel and st.uses then
+            local f = left / math.max(1, st.crafts)
+            for item, k in pairs(st.uses) do
+                local r = now.reag[n + 1]
+                if not r then break end
+                n = n + 1
+                r.item, r.sub, r.subCrafts = item, nil, nil
+                r.icon:SetTexture(itemIcon(item))
+                r.left:SetText("|cff80e06bKept|r " .. itemName(item))
+                r.right:SetText(("%d · from %s"):format(math.ceil(k * f - 1e-9), tostring((st.usesFrom or {})[item] or "?")))
+                r:Show()
+            end
+        end
         for _, m in ipairs(subOrder) do
             local r = now.reag[n + 1]
             if not r then break end
@@ -693,7 +726,12 @@ local function showCraft(o)
         y = -76 - h - 6
         now.back:ClearAllPoints()
         now.back:SetPoint("TOPLEFT", 8, -60 - n * 14)
-        if st.sellTo and st.back then
+        if st.keep then
+            local made = left * math.max(1, st.count or 1)
+            local keep = math.min(made, math.ceil(st.keep * left / math.max(1, st.crafts) - 1e-9))
+            now.back:SetText((keep >= made and "|cff80e06bThen keep all %d for %s|r" or "|cff80e06bThen keep %d for %s|r, sell the rest"):format(
+                keep, st.keepFor or "a later step"))
+        elseif st.sellTo and st.back then
             local back = st.back * left
             local cost = st.mat * left
             now.back:SetText(("Then %s the %d: +%s back, so %s"):format(st.sellTo == "ah" and "sell on the AH" or "vendor",
@@ -895,7 +933,7 @@ local replanned = {}
 function P:Route(o)
     local routes = self:Char().routes
     local r = routes[o.name]
-    if not r or r.version ~= 3 then
+    if not r or r.version ~= 4 then
         r = self:MakeRoute(o)
     end
     -- Vendor prices of items the client hasn't loaded yet are missing from a fresh route: the client loads them
@@ -912,7 +950,8 @@ end
 
 function P:MakeRoute(o)
     local r = P.Plan(o.name, o.base, { mode = self:DB().mode, bonus = self:Bonus(), cap = o.max })
-    r.version = 3 -- 2: steps carry what their items sell back for; 3: and the reagents they craft (st.made)
+    r.version = 4 -- 2: steps carry what their items sell back for; 3: the reagents they craft (st.made); 4: what
+    -- they keep for later steps (st.keep, st.uses)
     self:Char().routes[o.name] = r
     return r
 end

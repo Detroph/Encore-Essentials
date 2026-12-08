@@ -210,18 +210,25 @@ def select_check(lua, ns):
 
 
 PRICE_STUB = r"""
-local base = Auctionator.API.v1.GetAuctionPriceByItemID
-Auctionator.API.v1.GetAuctionPriceByItemID = function(c, id)
-  if id == 4364 then return 5000 end -- Coarse Blasting Powder
-  if id == 2836 then return 5 end    -- Coarse Stone
-  return base(c, id)
-end
+-- A made-up profession: Test Powder (from cheap stone) goes into Test Dynamite; buying the powder is dear.
+local PRICES = { [90010] = 5, [90001] = 400, [90011] = 10, [90012] = 5000 }
+Auctionator.API.v1.GetAuctionPriceByItemID = function(_, id) return PRICES[id] end
+C_Item.GetItemInfo = function(id) return "Item " .. id, nil, nil, nil, nil, nil, nil, nil, nil, nil, 0 end
+"""
+TEST_RECIPES = r"""
+local ns = ...
+ns.Recipes.Testcraft = {
+  { 9001, "Test Powder", 1, 30, 40, 50, 90001, 1, { 90010, 1 }, "a", 0 },
+  { 9002, "Test Dynamite", 20, 60, 70, 80, 90002, 1, { 90001, 3, 90011, 1 }, "a", 0 },
+  { 9003, "Test Filler", 1, 75, 75, 80, 90003, 1, { 90012, 1 }, "a", 0 },
+}
+ns.Ranks.Testcraft = {}
 """
 
 
 def subcraft_check():
-    """With Coarse Blasting Powder dear and Coarse Stone cheap, every Engineering step that needs the powder crafts it,
-    and the shopping list asks for the stone, not the powder."""
+    """A made-up profession where the powder for the dynamite is dear to buy and cheap to make: every dynamite step
+    crafts its powder or uses powder an earlier step kept, and no shopping list buys powder."""
     lua = lua51.LuaRuntime(unpack_returned_tuples=True)
     lua.execute(STUBS)
     lua.execute(PRICE_STUB)
@@ -229,26 +236,32 @@ def subcraft_check():
     for f in ("Data/Recipes.lua", "Data/World.lua", "Data/Selling.lua", "Core.lua", "Prices.lua", "Planner.lua", "Shopping.lua"):
         lua.eval("function(src, name) return assert(loadstring(src, name)) end")(
             open(os.path.join(ADDON, f), encoding="utf-8").read(), f)("EncoreEssentials_Professions", ns)
-    uses, crafted, bought = lua.eval("""function(P)
-        local r = P.Plan("Engineering", 75, { mode = "cheap", bonus = 0, cap = 150, known = function() return false end })
-        local uses, crafted, bought = 0, 0, 0
+    lua.eval("function(src) return assert(loadstring(src)) end")(TEST_RECIPES)(ns)
+    uses, covered, bought, kept = lua.eval("""function(P)
+        local r = P.Plan("Testcraft", 1, { mode = "cheap", bonus = 0, cap = 75, known = function() return false end })
+        local uses, covered, bought, kept = 0, 0, 0, 0
         for i, st in ipairs(r.steps) do
             if st.kind == "craft" then
-                local needs = false
-                for k = 1, #st.reag, 2 do if st.reag[k] == 4364 then needs = true end end
-                if needs then
+                local _, _, subs = P.StepNeeds(st, st.crafts)
+                print(("    %d-%d %dx %s%s%s%s"):format(st.from, st.to, st.crafts, st.name,
+                    subs[9001] and (", craft " .. subs[9001] .. " powder") or "",
+                    st.uses and st.uses[90001] and (", uses " .. st.uses[90001] .. " kept powder") or "",
+                    st.keep and (", keep " .. st.keep .. " for " .. st.keepFor) or ""))
+                if st.keep then kept = kept + 1 end
+                if st.spell == 9002 then
                     uses = uses + 1
-                    local _, _, subs = P.StepNeeds(st, st.crafts)
-                    if subs[3929] then crafted = crafted + 1 end
-                    print(("    %d-%d %dx %s, craft %d x Coarse Blasting Powder"):format(st.from, st.to, st.crafts, st.name, subs[3929] or 0))
+                    local need = 3 * st.crafts
+                    local got = (subs[9001] or 0) + (st.uses and st.uses[90001] or 0)
+                    if got >= need then covered = covered + 1 end
                 end
-                for _, e in ipairs(P.Missing(r, i, st.from)) do if e.item == 4364 then bought = bought + 1 end end
+                for _, e in ipairs(P.Missing(r, i, st.from)) do if e.item == 90001 then bought = bought + 1 end end
             end
         end
-        return uses, crafted, bought
+        return uses, covered, bought, kept
     end""")(ns.P)
-    print("Crafted reagents: %d steps use Coarse Blasting Powder, %d craft it, %d shopping lists buy it" % (uses, crafted, bought))
-    return 0 if uses > 0 and crafted == uses and bought == 0 else 1
+    print("Crafted reagents: %d dynamite steps, %d get all their powder made or kept, %d shopping lists buy powder, %d steps keep items"
+          % (uses, covered, bought, kept))
+    return 0 if uses > 0 and covered == uses and bought == 0 and kept > 0 else 1
 
 
 def selling_check(lua, ns):
