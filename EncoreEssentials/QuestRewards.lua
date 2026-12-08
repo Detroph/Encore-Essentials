@@ -1,14 +1,15 @@
--- Encore Essentials: remembers quest rewards the game shows you, for Encore-DB's quest list.
+-- Encore Essentials: remembers quest rewards the game shows you, for Encore-Loot's dungeon quests.
 -- When a quest giver offers a quest or hands out its reward, and for the quests in your log, the game knows the
 -- exact XP, money and reward items (and which of them are a choice). This file notes them in the saved data
--- (EncoreEssentialsDB.questRewards), so Encore-DB can show them even for quests you are not on any more.
--- It lives in the core addon because Encore-DB only loads when you open it.
+-- (EncoreEssentialsDB.questRewards), so Encore-Loot can fill in what its database lacks (XP, money,
+-- reward items), even for quests you are not on any more. It lives in the core addon because Encore-Loot only
+-- loads when you open it.
 local _, ns = ...
 local Encore = ns.Encore
 
 local QR = {}
 Encore.QuestRewards = QR
-QR.version = 0 -- goes up with every change, so Encore-DB knows to read the notes again
+QR.version = 0 -- goes up with every change, so readers know the notes changed
 
 local function store()
     local db = _G.EncoreEssentialsDB
