@@ -1,8 +1,6 @@
 -- Encore Essentials: the game's Options > AddOns tab.
 -- One "Encore Essentials" category for the hub and minimap button, with a subcategory per module.
--- Encore-DB loads on demand, so its page is built here and edits its saved settings directly; when the DB window
--- is already loaded it is told to redraw. Encore-Stonks loads with the game and adds its own page (Stonks
--- Options.lua) through Encore:AddOptionsPage.
+-- Modules add their own pages through Encore:AddOptionsPage (Encore-Stonks: Stonks Options.lua).
 --
 -- Uses the game's Settings API (vertical layout, proxy settings). Every setting reads and writes the same saved
 -- values as the right-click menus, so both stay in step. If the client has no Settings API, nothing is added.
@@ -96,9 +94,6 @@ local MAIN = {
     { kind = "checkbox", key = "LoginMessage", name = L.MENU_LOGIN_MESSAGE, tooltip = L.OPT_LOGIN_MESSAGE_TIP, default = false,
         get = function() return Encore.db.settings.showLoginMessage end,
         set = function(v) Encore.db.settings.showLoginMessage = v end },
-    { kind = "checkbox", key = "WishAlerts", name = L.OPT_WISH_ALERTS, tooltip = L.OPT_WISH_ALERTS_TIP, default = true,
-        get = function() return Encore.db.settings.wishAlerts ~= false end,
-        set = function(v) if v then Encore.db.settings.wishAlerts = nil else Encore.db.settings.wishAlerts = false end end },
     { kind = "button", text = L.MENU_HUB, tooltip = L.OPT_HUB_TIP, onClick = function()
         HideUIPanel(SettingsPanel)
         Encore:ToggleHub()
@@ -138,72 +133,6 @@ local MAIN = {
 }
 
 ---------------------------------------------------------------------------
--- Encore-DB (load on demand: saved in EncoreEssentialsDB.settings.dbWindow, read by Window.lua when it opens)
----------------------------------------------------------------------------
-local function dbSettings()
-    local s = Encore.db.settings
-    if type(s.dbWindow) ~= "table" then s.dbWindow = {} end
-    return s.dbWindow
-end
-
--- Tells a loaded DB window about a change; Window.lua defines DB:ApplyOption.
-local function dbChanged(key)
-    local db = Encore.modules.DB
-    if db and db.ApplyOption then db:ApplyOption(key) end
-end
-
-local DB_PAGE = {
-    { kind = "header", text = L.OPT_DB_DISPLAY },
-    { kind = "dropdown", key = "DBIconSize", name = L.OPT_DB_ICONS, tooltip = L.OPT_DB_ICONS_TIP, default = "normal", varType = "string",
-        options = { { "small", L.OPT_SMALL }, { "normal", L.OPT_NORMAL }, { "large", L.OPT_LARGE } },
-        get = function()
-            local v = dbSettings().iconSize
-            return (v == "small" or v == "large") and v or "normal"
-        end,
-        set = function(v) dbSettings().iconSize = v; dbChanged("iconSize") end },
-    { kind = "dropdown", key = "DBHighlight", name = L.OPT_DB_HIGHLIGHT, tooltip = L.OPT_DB_HIGHLIGHT_TIP, default = 1,
-        options = { { 1, L.OPT_DB_HIGHLIGHT_1 }, { 2, L.OPT_DB_HIGHLIGHT_2 }, { 3, L.OPT_DB_HIGHLIGHT_3 } },
-        get = function()
-            local h = tonumber(dbSettings().highlight)
-            return (h and h >= 1 and h <= 3) and h or 1
-        end,
-        set = function(v) dbSettings().highlight = v; dbChanged("highlight") end },
-    { kind = "checkbox", key = "DBRandomOpen", name = L.OPT_DB_RANDOM, tooltip = L.OPT_DB_RANDOM_TIP, default = false,
-        get = function() return dbSettings().randomOpen == true end,
-        set = function(v) dbSettings().randomOpen = v or nil; dbChanged("randomOpen") end },
-    { kind = "checkbox", key = "DBPrices", name = L.OPT_DB_PRICES, tooltip = L.OPT_DB_PRICES_TIP, default = true,
-        get = function() return dbSettings().ahPrices ~= false end,
-        set = function(v)
-            if v then dbSettings().ahPrices = nil else dbSettings().ahPrices = false end
-            dbChanged("ahPrices")
-        end },
-    { kind = "header", text = L.OPT_DB_TOOLTIPS },
-    { kind = "checkbox", key = "DBTooltipSources", name = L.OPT_DB_SOURCES, tooltip = L.OPT_DB_SOURCES_TIP, default = false,
-        get = function() return dbSettings().tooltipSources == true end,
-        set = function(v) dbSettings().tooltipSources = v or nil end },
-    { kind = "checkbox", key = "DBLoadAtLogin", name = L.OPT_DB_LOGIN, tooltip = L.OPT_DB_LOGIN_TIP, default = false,
-        get = function() return dbSettings().loadAtLogin == true end,
-        set = function(v)
-            dbSettings().loadAtLogin = v or nil
-            if v then Encore:LoadModule("DB", "EncoreEssentials_DB") end
-        end },
-    { kind = "header", text = L.OPT_DB_DUNGEONS },
-    { kind = "checkbox", key = "DBSplitBRS", name = L.OPT_DB_BRS, tooltip = L.OPT_DB_BRS_TIP, default = false,
-        get = function() return dbSettings().splitBRS == true end,
-        set = function(v) dbSettings().splitBRS = v or nil; dbChanged("splitBRS") end },
-    { kind = "header", text = L.OPT_WINDOW },
-    { kind = "button", text = L.OPT_OPEN_DB, onClick = function()
-        HideUIPanel(SettingsPanel)
-        Encore:ToggleDB()
-    end },
-    { kind = "button", text = L.OPT_RESET_WINDOW, tooltip = L.OPT_RESET_WINDOW_TIP, onClick = function()
-        local s = dbSettings()
-        s.size, s.point = nil, nil
-        dbChanged("resetWindow")
-    end },
-}
-
----------------------------------------------------------------------------
 -- Registration
 ---------------------------------------------------------------------------
 if available then
@@ -217,7 +146,5 @@ if available then
     if not ok then
         root = nil
         geterrorhandler()(err)
-    elseif C_AddOns.DoesAddOnExist("EncoreEssentials_DB") then
-        Encore.dbOptionsCategory = Encore:AddOptionsPage("Encore-DB", DB_PAGE)
     end
 end

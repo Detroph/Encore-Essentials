@@ -1,7 +1,9 @@
--- Encore feature engine: saved settings, the feature list and the switch logic, shared by Encore-QoL and
--- Encore-PvP. It lives in the core so either module works without the other; _G.EncoreQoL stays its handle.
+-- Encore feature engine: saved settings, the feature list and the switch logic, shared by Encore-PvP (PvP tab)
+-- and Encore-Professions (Professions tab: one-button fishing, Train all). It lives in the core so either module
+-- works without the other. _G.EncoreQoL stays its handle: Encore-QoL, the module it was written for, was removed
+-- in 1.0.0 and its fishing and trainer features moved into Encore-Professions.
 --
--- Every feature is registered with Q:Feature{...} by a file of Encore-QoL or Encore-PvP. A feature
+-- Every feature is registered with Q:Feature{...} by a file of Encore-PvP or Encore-Professions. A feature
 -- does nothing and hooks nothing until it is switched on. Before it runs, its conflict check (Detect.lua) asks
 -- whether another addon already does the same thing; if one does, Encore stays out and the switch is locked
 -- with that addon named. Encore never changes another addon's settings.
@@ -10,19 +12,35 @@ local addonName = ...
 local Q = {}
 _G.EncoreQoL = Q
 
-local QOL, PVP = "EncoreEssentials_QoL", "EncoreEssentials_PvP"
+local PVP, PROF, OLDQOL = "EncoreEssentials_PvP", "EncoreEssentials_Professions", "EncoreEssentials_QoL"
 local tocVersion = C_AddOns.GetAddOnMetadata(addonName, "Version")
 Q.version = (tocVersion and not tocVersion:find("@", 1, true)) and tocVersion or "dev"
 Q.SCHEMA = 1
 Q.MEDIA = "Interface\\AddOns\\EncoreEssentials\\Media\\"
-Q.ICON = Q.MEDIA .. "encore-qol-icon"
+Q.ICON = Q.MEDIA .. "encore-icon"
 
--- Which modules are loaded: the window and the chat lines carry Encore-PvP's name when Encore-QoL is off.
+-- The modules that put features in the window. The window and the chat lines carry the name of the module whose
+-- tab is open, or of the only module loaded.
 Q.loaded = {}
-function Q.HasQoL() return Q.loaded[QOL] == true end
-function Q.Name() return Q.HasQoL() and "Encore-QoL" or "Encore-PvP" end
-function Q.Icon() return Q.HasQoL() and Q.ICON or (Q.MEDIA .. "encore-pvp-icon") end
-function Q.Slash() return Q.HasQoL() and "/eqol" or "/epvp" end
+Q.MODULES = {
+    pvp = { folder = PVP, name = "Encore-PvP", icon = Q.MEDIA .. "encore-pvp-icon", slash = "/epvp" },
+    professions = { folder = PROF, name = "Encore-Professions", icon = Q.MEDIA .. "encore-professions-icon", slash = "/eprof" },
+}
+local function moduleFor(tab)
+    local m = tab and Q.MODULES[tab]
+    if m then return m end
+    local w = Q.db and type(Q.db.window) == "table" and Q.MODULES[Q.db.window.tab or ""]
+    if w then return w end
+    local pvp, prof = Q.loaded[PVP], Q.loaded[PROF]
+    if pvp and not prof then return Q.MODULES.pvp end
+    if prof and not pvp then return Q.MODULES.professions end
+    return nil
+end
+function Q.Name(tab) local m = moduleFor(tab) return m and m.name or "Encore" end
+function Q.Icon(tab) local m = moduleFor(tab) return m and m.icon or Q.ICON end
+function Q.Slash(tab) local m = moduleFor(tab) return m and m.slash or "/encore" end
+-- Kept for older callers: Encore-QoL is never loaded any more.
+function Q.HasQoL() return false end
 
 function Q:Print(fmt, ...)
     DEFAULT_CHAT_FRAME:AddMessage("|cffeb9339" .. Q.Name() .. "|r: " .. (select("#", ...) > 0 and fmt:format(...) or fmt))
@@ -31,23 +49,21 @@ end
 -- Tabs in window order. "overview" is built by the window itself.
 Q.TABS = {
     { id = "overview", name = "Overview" },
-    { id = "qol", name = "Quality of life" },
-    { id = "interface", name = "Interface" },
-    { id = "visual", name = "Visual & audio" },
-    { id = "combat", name = "Combat" },
     { id = "pvp", name = "PvP" },
     { id = "professions", name = "Professions" },
 }
+local KNOWN_TAB = {}
+for _, t in ipairs(Q.TABS) do KNOWN_TAB[t.id] = true end
 
 ---------------------------------------------------------------------------
 -- Saved data, all account-wide.
---   EncoreQoLDB       Encore-QoL's features, the window, CVars Encore changed
---   EncoreQoLProfDB   the Professions tab (its own table so it can move into its own addon later)
---   EncorePvPDB       Encore-PvP's features and frame positions (since 0.2.9.3; before that they were in
---                     EncoreQoLDB, copied over once by migratePvP)
+--   EncorePvPDB                Encore-PvP's features and frame positions
+--   EncoreProfessionsDB.engine the Professions tab's features (fishing, Train all) and the fishing bar position;
+--                              copied once from Encore-QoL's EncoreQoLProfDB (see retireQoL)
 --   db.features[id] = { on = true|nil, <option> = value, ... }
--- Without Encore-QoL, the window and CVar notes go to EncorePvPDB.engine. A module that isn't loaded gets an
--- empty table, never its saved one, so nothing is lost when it comes back.
+-- The window state and the CVars Encore changed go to EncoreProfessionsDB.engine when Encore-Professions is
+-- loaded, EncorePvPDB.engine otherwise. A module that isn't loaded gets an empty table, never its saved one, so
+-- nothing is lost when it comes back.
 ---------------------------------------------------------------------------
 local function initTable(t)
     if type(t) ~= "table" then t = {} end
@@ -57,62 +73,75 @@ local function initTable(t)
     return t
 end
 
-local function initQoL()
-    EncoreQoLDB = initTable(_G.EncoreQoLDB)
-    EncoreQoLProfDB = initTable(_G.EncoreQoLProfDB)
-    Q.db, Q.profDB = EncoreQoLDB, EncoreQoLProfDB
-    -- The title font moved to EncoreEssentials/Media (0.2.6): point saved font choices at the new file.
-    local old, new = "Interface\\AddOns\\EncoreEssentials_QoL" .. "\\Media\\MarcellusSC.ttf", Q.MEDIA .. "MarcellusSC.ttf"
-    for _, root in ipairs({ Q.db, Q.profDB }) do
-        for _, t in pairs(root.features) do
-            if type(t) == "table" then
-                for k, v in pairs(t) do if v == old then t[k] = new end end
-            end
-        end
-    end
-end
-
 local function initPvP()
     if type(_G.EncorePvPDB) ~= "table" then EncorePvPDB = {} end
     Q.pvpDB = initTable(EncorePvPDB)
 end
 
--- Encore-PvP's settings used to live in EncoreQoLDB. Copied once, never over a setting already in EncorePvPDB;
--- the old copies stay where they were (an older Encore still finds them).
-local function migratePvP()
-    local old = _G.EncoreQoLDB
-    if not (Q.loaded[QOL] and Q.loaded[PVP]) or type(old) ~= "table" or Q.pvpDB.fromQoL then return end
-    for _, f in ipairs(Q.order) do
-        local t = f.tab == "pvp" and type(old.features) == "table" and old.features[f.id]
-        if type(t) == "table" and Q.pvpDB.features[f.id] == nil then Q.pvpDB.features[f.id] = CopyTable(t) end
-    end
-    for k, v in pairs(type(old.frames) == "table" and old.frames or {}) do
-        if Q.pvpDB.frames[k] == nil then Q.pvpDB.frames[k] = type(v) == "table" and CopyTable(v) or v end
-    end
-    Q.pvpDB.fromQoL = true
+local function initProf()
+    if type(_G.EncoreProfessionsDB) ~= "table" then EncoreProfessionsDB = {} end
+    EncoreProfessionsDB.engine = initTable(EncoreProfessionsDB.engine)
+    Q.profDB = EncoreProfessionsDB.engine
+end
+
+local function initLoaded(name)
+    Q.loaded[name] = true
+    if name == PVP then initPvP() else initProf() end
 end
 
 function Q:InitDB()
-    for _, name in ipairs({ QOL, PVP }) do
-        if not Q.loaded[name] and C_AddOns.IsAddOnLoaded(name) then
-            Q.loaded[name] = true
-            if name == QOL then initQoL() else initPvP() end
-        end
+    for _, name in ipairs({ PVP, PROF }) do
+        if C_AddOns.IsAddOnLoaded(name) then initLoaded(name) end
     end
-    if Q.loaded[QOL] then initQoL() end
-    if Q.loaded[PVP] then initPvP() end
     Q.pvpDB = Q.pvpDB or initTable(nil)
-    Q.profDB = Q.profDB or initTable(nil)
-    if not Q.db then
-        if type(_G.EncorePvPDB) == "table" then
-            EncorePvPDB.engine = initTable(EncorePvPDB.engine)
-            Q.db = EncorePvPDB.engine
-        else
-            Q.db = initTable(nil)
-        end
+    if Q.loaded[PROF] then
+        Q.db = Q.profDB
+    elseif Q.loaded[PVP] then
+        EncorePvPDB.engine = initTable(EncorePvPDB.engine)
+        Q.db = EncorePvPDB.engine
+    else
+        Q.db = initTable(nil)
     end
+    Q.profDB = Q.profDB or initTable(nil)
     if type(Q.db.window) ~= "table" then Q.db.window = {} end
     if type(Q.db.seen) ~= "table" then Q.db.seen = {} end
+end
+
+-- Encore-QoL was removed in 1.0.0. If its folder is still in AddOns it loads one last time: its features are not
+-- taken in (Q:Feature ignores them), the fishing and Train all settings are copied into Encore-Professions (never
+-- over a setting already there), every CVar it changed is put back, its saved data is cleared, and it is turned off
+-- for the next /reload.
+local function retireQoL()
+    if not C_AddOns.IsAddOnLoaded(OLDQOL) then return end
+    local prof = type(_G.EncoreQoLProfDB) == "table" and _G.EncoreQoLProfDB
+    if prof and Q.loaded[PROF] then
+        for id, t in pairs(type(prof.features) == "table" and prof.features or {}) do
+            if type(t) == "table" and Q.profDB.features[id] == nil then Q.profDB.features[id] = CopyTable(t) end
+        end
+        for k, v in pairs(type(prof.frames) == "table" and prof.frames or {}) do
+            if Q.profDB.frames[k] == nil then Q.profDB.frames[k] = type(v) == "table" and CopyTable(v) or v end
+        end
+    end
+    local old = type(_G.EncoreQoLDB) == "table" and _G.EncoreQoLDB
+    -- Encore-PvP's settings were in EncoreQoLDB before 0.2.9.3; copied the same way if that never happened.
+    if old and Q.loaded[PVP] and not Q.pvpDB.fromQoL then
+        for _, f in ipairs(Q.order) do
+            local t = f.tab == "pvp" and type(old.features) == "table" and old.features[f.id]
+            if type(t) == "table" and Q.pvpDB.features[f.id] == nil then Q.pvpDB.features[f.id] = CopyTable(t) end
+        end
+        for k, v in pairs(type(old.frames) == "table" and old.frames or {}) do
+            if Q.pvpDB.frames[k] == nil then Q.pvpDB.frames[k] = type(v) == "table" and CopyTable(v) or v end
+        end
+        Q.pvpDB.fromQoL = true
+    end
+    if old and type(old.cvars) == "table" then
+        for name, value in pairs(old.cvars) do pcall(C_CVar.SetCVar, name, tostring(value)) end
+    end
+    _G.EncoreQoLDB, _G.EncoreQoLProfDB = nil, nil
+    if C_AddOns.DisableAddOn then pcall(C_AddOns.DisableAddOn, OLDQOL) end
+    C_Timer.After(5, function()
+        DEFAULT_CHAT_FRAME:AddMessage("|cffeb9339Encore|r: Encore-QoL is no longer part of Encore Essentials. One-button fishing and Train all are in Encore-Professions now, with your settings. Encore-QoL is turned off; /reload to finish, and you can delete the EncoreEssentials_QoL folder.")
+    end)
 end
 
 ---------------------------------------------------------------------------
@@ -185,8 +214,12 @@ Q.order = {}     -- registration order
 local Feature = {}
 Feature.__index = Feature
 
--- Saved table for this feature (in the Professions table for the Professions tab, Encore-PvP's for PvP).
+-- Saved table for this feature (Encore-Professions' table for the Professions tab, Encore-PvP's for PvP).
 function Feature:Saved()
+    if self.ignored then
+        self._saved = self._saved or {}
+        return self._saved
+    end
     local root = (self.tab == "professions" and Q.profDB) or (self.tab == "pvp" and Q.pvpDB) or Q.db
     local t = root.features[self.id]
     if type(t) ~= "table" then t = {}; root.features[self.id] = t end
@@ -257,6 +290,11 @@ end
 function Q:Feature(def)
     assert(def.id and def.tab and def.name, "feature needs id, tab and name")
     local f = setmetatable(def, Feature)
+    -- A tab no module shows any more (a left-over Encore-QoL folder), or an id already taken: kept out.
+    if not KNOWN_TAB[f.tab] or self.features[f.id] then
+        f.status, f.ignored = "off", true
+        return f
+    end
     f.status = "off"
     self.features[f.id] = f
     self.order[#self.order + 1] = f
@@ -410,13 +448,13 @@ function Q.GroupChannel()
 end
 
 -- Remembers a CVar's value the first time Encore changes it, and puts it back later.
--- The original is kept in the saved data (EncoreQoLDB.cvars), because the game saves CVars across sessions: a
+-- The original is kept in the saved data (EncoreProfessionsDB.engine.cvars), because the game saves CVars across sessions: a
 -- value kept only in memory was lost at the next /reload, and turning the feature off then changed nothing.
 -- temporary = true for short boosts (fishing sound): those are put back at logout, and at the next login if the
 -- game closed without one.
 local memoryCVars = {}
 local function cvarStore()
-    local db = Q.db
+    local db = Q.loaded[PROF] and Q.profDB or Q.db
     if not db then return memoryCVars, {} end
     if type(db.cvars) ~= "table" then db.cvars = {} end
     if type(db.cvarTemp) ~= "table" then db.cvarTemp = {} end
@@ -449,10 +487,7 @@ end
 -- Start-up. The settings load with each module (ADDON_LOADED); features start at login, when all are in.
 ---------------------------------------------------------------------------
 Q:On("ADDON_LOADED", function(_, name)
-    if name == QOL or name == PVP then
-        Q.loaded[name] = true
-        if name == QOL then initQoL() else initPvP() end
-    end
+    if name == PVP or name == PROF then initLoaded(name) end
     if Q.ready then
         -- An addon loaded late may own a feature now.
         C_Timer.After(0.5, function() Q:Recheck() end)
@@ -461,7 +496,7 @@ end)
 
 Q:On("PLAYER_LOGIN", function()
     Q:InitDB()
-    migratePvP()
+    retireQoL()
     Q.ready = true
     Q.RestoreTemporaryCVars() -- left over when the game closed during a boost
     for _, f in ipairs(Q.order) do Q:Apply(f) end

@@ -1,5 +1,6 @@
--- Encore-DB: loot and recipe database module (load on demand).
--- /encore db opens the window built in Window.lua (design: docs/mockup/encore-db-mockup.html).
+-- Encore-DB data: loot, quests, recipes, item sets and boss portraits for Encore Essentials (load on demand).
+-- The old Encore-DB window was removed in December 2026; this folder keeps the data and its loaders (LootData.lua,
+-- QuestData.lua, QuestieLive.lua) for Encore-Loot, which is built on them. Not in the release package until then.
 -- Data from ForeverDB.net (https://foreverdb.net); see NOTICE.txt.
 local _, ns = ...
 local Encore = _G.EncoreEssentials
@@ -9,11 +10,3 @@ DB.Loot = ns.Loot
 DB.Recipes = ns.Recipes
 DB.RecipeSources = ns.RecipeSources
 DB.Credit = "Data from ForeverDB.net (https://foreverdb.net)"
-
-function DB:Toggle()
-    if self.ToggleWindow then
-        self:ToggleWindow()
-    else
-        Encore:Print("Encore-DB: the window did not load. Check for Lua errors.")
-    end
-end

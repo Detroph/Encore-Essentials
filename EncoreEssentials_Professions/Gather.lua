@@ -208,14 +208,16 @@ function P.ShowNodes(kind)
 end
 
 ---------------------------------------------------------------------------
--- Encore-QoL Fishing
+-- Fishing settings (Fishing.lua): one-button fishing is a feature of the shared feature engine in the core, on the
+-- Professions tab of its window.
 ---------------------------------------------------------------------------
--- The feature engine is in the core; the Fishing page is there only while Encore-QoL is loaded.
-function P.HasQoL() return _G.EncoreQoL and _G.EncoreQoL.HasQoL and _G.EncoreQoL.HasQoL() and type(_G.EncoreQoL.ShowPage) == "function" end
-
-function P.OpenQoLFishing()
+function P.HasFishing()
     local q = _G.EncoreQoL
-    if not P.HasQoL() then return false end
-    q:ShowPage("professions", "Fishing")
+    return q and q.ready and q.features and q.features.fishing ~= nil and type(q.ShowPage) == "function" or false
+end
+
+function P.OpenFishing()
+    if not P.HasFishing() then return false end
+    _G.EncoreQoL:ShowPage("professions", "Fishing")
     return true
 end

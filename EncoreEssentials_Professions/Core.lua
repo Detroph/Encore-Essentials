@@ -251,11 +251,20 @@ SlashCmdList.ENCOREPROFESSIONS = function(input)
         P:DB().rowText = not P:RowTextOn()
         if P.RefreshRecipeRows then P.RefreshRecipeRows() end
         P.Print("Chance and profit beside each recipe %s.", P:RowTextOn() and "on" or "off")
+    elseif cmd == "fishing" or cmd == "settings" then
+        if not P.OpenFishing() then P.Print("The fishing settings open once you are logged in.") end
+    elseif cmd == "log" then
+        if _G.EncoreQoL and _G.EncoreQoL.ToggleCatchLog then _G.EncoreQoL:ToggleCatchLog() end
+    elseif cmd == "check" then
+        if _G.EncoreQoL and _G.EncoreQoL.ready then
+            _G.EncoreQoL:Recheck()
+            P.Print("Checked one-button fishing and Train all against your other addons again.")
+        end
     elseif cmd == "on" or cmd == "off" then
         P:SetOn(cmd == "on")
         P.Print("Guide %s.", cmd)
     elseif cmd == "help" then
-        P.Print("/eprof turns the guide on or off. /eprof recalc plans the open profession's route again. /eprof rows shows or hides the chance and profit beside each recipe.")
+        P.Print("/eprof turns the guide on or off. /eprof recalc plans the open profession's route again. /eprof rows shows or hides the chance and profit beside each recipe. /eprof fishing opens the one-button fishing and Train all settings, /eprof log the catch log.")
     else
         P:SetOn(not P:IsOn())
         P.Print("Guide %s. It opens beside the profession window.", P:IsOn() and "on" or "off")

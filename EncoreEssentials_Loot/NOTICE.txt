@@ -1,0 +1,39 @@
+Encore-Loot - where its data comes from, and under which terms
+==============================================================
+
+Encore-Loot is part of Encore Essentials, Copyright (C) 2026 the Encore
+Essentials authors, licensed under GPL-3.0 (see LICENSE in the repository).
+
+Its database (Data/*.lua) is built by tools/loot-db/build.py and holds:
+
+1. UnifiedGameData
+   The items, their sources, the dungeon quests (text rephrased; IDs, levels,
+   names and places as in the game) and the recipes, from UnifiedGameData,
+   a data set compiled for Encore by the Encore authors. Encore-Loot shows
+   only the items UnifiedGameData lists.
+
+2. ForeverDB.net
+   Data from ForeverDB.net (https://foreverdb.net)
+   Drop chances (per looted kill), the bosses in the order you meet them,
+   recipe vendors and drops, from Encore-DB's data built from the ForeverDB
+   addon's data files, Copyright (C) 2026 ForeverDB.net, licensed under
+   GPL-3.0 with an attribution term under section 7(b): keep the notices in
+   the files and credit "Data from ForeverDB.net (https://foreverdb.net)"
+   where the work lists its credits and sources. Anyone reusing these files
+   must do the same.
+
+3. Wowhead Forever
+   Drop chances ForeverDB has not seen, item details (names, qualities,
+   icons, slots, levels), item set pieces and reputation rewards, from
+   Wowhead Forever (https://www.wowhead.com/forever). Thank you to Wowhead.
+
+4. QuestieDB
+   Boss levels from QuestieDB (https://github.com/Questie/QuestieDB) by the
+   Questie team, GPL-3.0: its WoW Forever NPC data.
+
+5. Boss portraits
+   The boss portraits in Media/Portraits are by Exehn, from the Dungeon
+   Journal addon, used with credit. Thank you to Exehn.
+
+The game's own item, quest and profession data (names, icons, your quest log
+and skills) is read from the WoW Forever client while you play.

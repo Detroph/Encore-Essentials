@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: |cffeb9339Encore|r-DB
-## Notes: Loot and recipe database for Encore Essentials. Loads when you open it with /encore db.
+## Notes: Loot, quest and recipe data for Encore Essentials (for Encore-Loot). Loads on demand.
 ## Author: Encore
 ## X-License: GPL-3.0
 ## Version: @project-version@
@@ -17,18 +17,5 @@ Data\Wings.lua
 Data\Quests-fillin.lua
 DB.lua
 LootData.lua
-Tooltip.lua
 QuestData.lua
 QuestieLive.lua
-Templates.xml
-Layout.lua
-Window.lua
-DungeonView.lua
-WorldView.lua
-VendorView.lua
-SearchView.lua
-QuestView.lua
-CollectionsView.lua
-WishlistView.lua
-ProfessionView.lua
-VendorGroups.lua

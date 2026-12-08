@@ -1,6 +1,6 @@
 -- Encore-PvP: the module itself. Its features (timers, frames, enemy bars, resurrection timer, helpers) register
--- with the shared feature engine (EncoreEssentials/Features) and show on the PvP page of its window, which is the
--- Encore-QoL window when that is on, and Encore-PvP's own otherwise. Settings and frame positions are kept in
+-- with the shared feature engine (EncoreEssentials/Features) and show on the PvP page of its window (shared with
+-- Encore-Professions' fishing settings). Settings and frame positions are kept in
 -- EncorePvPDB. This file adds the module's hub tile, /epvp, and Battleground history.
 local addonName = ...
 local Q = _G.EncoreQoL

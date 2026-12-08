@@ -13,13 +13,13 @@ Locales\enUS.lua
 Core.lua
 UI\Kit.lua
 Features\Engine.lua
+SelfTest.lua
 Features\Detect.lua
 Features\Widgets.lua
 Features\Window.lua
 WhatsNew.lua
 Setup.lua
 Services.lua
-Wishlist.lua
 Share.lua
 Questie.lua
 GroupQuests.lua

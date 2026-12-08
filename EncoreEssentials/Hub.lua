@@ -11,33 +11,27 @@ local MEDIA = "Interface\\AddOns\\EncoreEssentials\\Media\\"
 local COG = "Interface\\Buttons\\UI-OptionsButton"
 
 local function stonks() return Encore.modules.Stonks end
-local function qol() return Encore.modules.QoL end
+local function farm() return Encore.modules.Farm end
 
 local function loadPvP() return Encore:LoadModule("PvP", "EncoreEssentials_PvP", L.PVP_MISSING) end
 local function loadProfessions()
     return Encore:LoadModule("Professions", "EncoreEssentials_Professions", L.PROFESSIONS_MISSING)
 end
 
--- The modules shown in the window, in order. New modules are added here.
+-- The modules shown in the window, in order. New modules are added here (Encore-Loot's tile goes first, where
+-- Encore-DB's was).
 -- short: one line on what it does; slash: its command; buttons: { label, onClick, tooltip } (label may be a
 -- function for a switch); options: returns its options page; needs: the module it can't load without.
 Encore.MODULE_LIST = {
     {
-        name = "Encore-DB",
-        folder = "EncoreEssentials_DB",
+        name = "Encore-Loot",
+        folder = "EncoreEssentials_Loot",
         icon = MEDIA .. "encore-db-icon",
-        desc = L.MODULE_DB_DESC,
-        short = L.SETUP_DB_SHORT,
-        slash = "/encore db",
-        buttons = { { L.HUB_OPEN, function() Encore:ToggleDB() end } },
-        options = function() return Encore.dbOptionsCategory end,
-        status = function()
-            local q, line
-            if Encore.Questie then q, line = Encore.Questie:Status() end
-            if q == "old" or line then return L.STATUS_QUESTIE_PROBLEM, "bad" end
-            if Encore.modules.DB then return L.STATUS_DB_READY, "good" end
-            return L.STATUS_DB_IDLE, "dim"
-        end,
+        desc = L.MODULE_LOOT_DESC,
+        short = L.SETUP_LOOT_SHORT,
+        slash = "/encore loot",
+        missing = L.LOOT_MISSING,
+        buttons = { { L.HUB_OPEN, function() Encore:ToggleLoot() end } },
     },
     {
         name = "Encore-Stonks",
@@ -65,25 +59,26 @@ Encore.MODULE_LIST = {
         end,
     },
     {
-        name = "Encore-QoL",
-        folder = "EncoreEssentials_QoL",
-        icon = MEDIA .. "encore-qol-icon",
-        desc = L.MODULE_QOL_DESC,
-        short = L.SETUP_QOL_SHORT,
-        slash = "/eqol",
-        missing = L.QOL_MISSING,
-        buttons = { { L.HUB_OPEN, function() Encore:ToggleQoL() end } },
-        options = function() return qol() and qol().optionsCategory end,
+        name = "Encore-Farm",
+        folder = "EncoreEssentials_Farm",
+        icon = MEDIA .. "encore-farm-icon",
+        desc = L.MODULE_FARM_DESC,
+        short = L.SETUP_FARM_SHORT,
+        slash = "/efarm",
+        missing = L.FARM_MISSING,
+        buttons = {
+            { L.HUB_OPEN, function() local f = farm(); if f then f.Toggle() end end },
+            { L.HUB_HISTORY, function() local f = farm(); if f then f.ShowHistory() end end },
+        },
+        options = function() return farm() and farm().optionsCategory end,
         status = function()
-            local q = Encore.modules.QoL
-            if not (q and q.order) then return nil end
-            local on, bad = 0, 0
-            for _, f in ipairs(q.order) do
-                if f.active then on = on + 1 end
-                if f.status == "error" then bad = bad + 1 end
+            local f = farm()
+            if not (f and f.Running) then return nil end
+            if f.Running() then
+                local t = f.Totals()
+                return L.STATUS_FARM_ON:format(Encore.UI.Coins(f.PerHour(t.full), true)), "good"
             end
-            if bad > 0 then return L.STATUS_QOL_ERR:format(on, bad), "bad" end
-            return L.STATUS_QOL:format(on), on > 0 and "good" or "dim"
+            return L.STATUS_FARM_OFF, "dim"
         end,
     },
     {
@@ -106,7 +101,7 @@ Encore.MODULE_LIST = {
         },
         status = function()
             local p = Encore.modules.PvP
-            local q = _G.EncoreQoL -- the feature engine (in the core), loaded with or without Encore-QoL
+            local q = _G.EncoreQoL -- the shared feature engine (in the core)
             if not (p and q and q.features) then return nil end
             local h = q.features.bgHistory
             local list = type(EncorePvPDB) == "table" and EncorePvPDB.history
@@ -134,6 +129,10 @@ Encore.MODULE_LIST = {
                 p:SetOn(not p:IsOn())
                 if p:IsOn() then Encore:Print(L.PROFESSIONS_HOW) end
             end, L.HUB_GUIDE_TIP },
+            { L.HUB_FISHING, function()
+                local p = loadProfessions()
+                if p and p.OpenFishing then p.OpenFishing() end
+            end, L.HUB_FISHING_TIP },
         },
         status = function()
             local p = Encore.modules.Professions
@@ -144,11 +143,13 @@ Encore.MODULE_LIST = {
     },
 }
 
--- Five module tiles in a row, each led by its icon at full size with big buttons under it; Encore Essentials itself
--- is the bar under them.
-local TILES, TILE_W, TILE_H, GAP, SIDE, FOOT, BASE_H = 5, 150, 270, 10, 16, 34, 66
+-- The module tiles in a row, each led by its icon at full size with big buttons under it; Encore Essentials itself
+-- is the bar under them. The window stays 822 wide (it carries the Encore mark): the tiles share that width, 150
+-- each with five modules.
+local WIDTH, TILE_H, GAP, SIDE, FOOT, BASE_H = 822, 270, 10, 16, 34, 66
+local TILES = math.max(1, #Encore.MODULE_LIST)
+local TILE_W = math.floor((WIDTH - 2 * SIDE - (TILES - 1) * GAP) / TILES)
 local ICON = 96
-local WIDTH = 2 * SIDE + TILES * TILE_W + (TILES - 1) * GAP
 local function topY() return -Encore.UI.PaneTop(-66) end -- the Encore frame has the portrait, Soft the medallion
 local function height() return topY() + TILE_H + GAP + BASE_H + FOOT end
 local BIG = 30 -- button height

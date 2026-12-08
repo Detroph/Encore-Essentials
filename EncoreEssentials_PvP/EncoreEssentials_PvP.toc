@@ -6,7 +6,7 @@
 ## Version: @project-version@
 ## IconTexture: Interface\AddOns\EncoreEssentials\Media\encore-pvp-icon
 ## Dependencies: EncoreEssentials
-## OptionalDeps: EncoreEssentials_QoL, Capping
+## OptionalDeps: Capping
 ## SavedVariables: EncorePvPDB
 
 Data.lua

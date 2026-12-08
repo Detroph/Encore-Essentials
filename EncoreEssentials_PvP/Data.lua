@@ -1,4 +1,4 @@
--- Encore-QoL: battleground data for the PvP frames. Where each piece comes from:
+-- Encore-PvP: battleground data for the PvP frames. Where each piece comes from:
 --   Node owner and capture timers  battleground chat lines (CHAT_MSG_BG_SYSTEM_*), plus the map's POI icons
 --                                  (C_AreaPoiInfo). Encore learns which POI icon means which owner from the
 --                                  chat lines, so on a late join the icons alone tell it the owners.
@@ -322,7 +322,7 @@ function BG:ScanPOIs()
     end
 end
 
--- /eqol bgpoi: lists the map labels on this map with their POI IDs and the node each one is matched to, so
+-- /epvp bgpoi: lists the map labels on this map with their POI IDs and the node each one is matched to, so
 -- node names in other client languages can be added to ALIASES.
 function BG:DumpPOIs()
     local map = C_Map and C_Map.GetBestMapForUnit("player")
