@@ -237,7 +237,7 @@ function P.Plan(prof, start, o)
                 local e, e2 = m + l / 3 * p, m2 + l2 / 3 * p2
                 local dominates = mode ~= "fast" and e2 <= e and p2 >= p and (e2 < e or p2 > p)
                 if dominates or key3 < key or (key3 == key and key4 < key2) then
-                    m, p, k, l = m2, p2, k2, l2
+                    m, p, l = m2, p2, l2
                     key, key2, bestP, any = key3, key4, p2, true
                 else
                     choice[node] = nil
@@ -311,14 +311,14 @@ function P.Plan(prof, start, o)
         end
         local last = steps[#steps]
         if not (last and last.kind == "craft" and last.spell == best[1] and (last.sig or "") == sig) then
-            local m, miss = cost[best], unknown[best]
+            local m, stepMiss = cost[best], unknown[best]
             if bestChosen then
                 for node in pairs(bestChosen) do choice[node] = true end
-                m, miss = bundle(best, s, 1, kidsOf[best], flatOf[best])
+                m, stepMiss = bundle(best, s, 1, kidsOf[best], flatOf[best])
                 for node in pairs(bestChosen) do choice[node] = nil end
             end
             last = { kind = "craft", spell = best[1], name = best[2], from = s, to = s, expect = 0, mat = m,
-                unknown = miss or nil, reag = best[9], makes = best[7], how = best[10],
+                unknown = stepMiss or nil, reag = best[9], makes = best[7], how = best[10],
                 back = back[best] > 0 and back[best] or nil, sellTo = backHow[best], count = best[8],
                 learn = planned[best] and 0 or learnCost[best], learnAt = s, colours = {},
                 sig = sig ~= "" and sig or nil }
@@ -333,7 +333,7 @@ function P.Plan(prof, start, o)
         s = s + 1
     end
 
-    local total, crafts, prices, returned = 0, 0, {}, 0
+    local total, allCrafts, prices, returned = 0, 0, {}, 0
     for _, st in ipairs(steps) do
         if st.kind == "craft" then
             st.crafts = math.max(1, math.ceil(st.expect - 0.05))
@@ -349,7 +349,7 @@ function P.Plan(prof, start, o)
             if st.subCrafts == 0 then st.subCrafts = nil end
             for _, l in ipairs(P.StepLearns(st)) do if l ~= st then st.subLearn = (st.subLearn or 0) + l.learn end end
             total = total + st.total + (st.learn or 0) + (st.subLearn or 0)
-            crafts = crafts + st.crafts + (st.subCrafts or 0)
+            allCrafts = allCrafts + st.crafts + (st.subCrafts or 0)
             for _, item in ipairs(buyOrder) do
                 local p = cache[item]
                 if p then prices[item] = math.floor(p + 0.5) end
@@ -359,7 +359,7 @@ function P.Plan(prof, start, o)
         end
     end
     return { made = time(), prof = prof, mode = mode, bonus = bonus, start = start, top = top, steps = steps,
-        total = total, crafts = crafts, prices = prices, back = returned, sellMissing = sellMissing }
+        total = total, crafts = allCrafts, prices = prices, back = returned, sellMissing = sellMissing }
 end
 
 -- Where the player is on a route: the index of the first step not done yet.
