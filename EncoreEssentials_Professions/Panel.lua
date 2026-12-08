@@ -528,7 +528,7 @@ function P.ThenTooltip(tt, st)
     end
     if st.sellTo == "ah" then
         tt:SetText("Sell on the auction house", 1, 0.82, 0)
-        tt:AddLine("Players buy this to fill Waylaid Crates and it shows up in your recent scans, so it should sell. Counted at its auction price after the 5% cut, which beats a vendor.", 1, 1, 1, true)
+        tt:AddLine("Players buy this to fill Waylaid Crates and it shows up in your recent scans, so it should sell. Counted at the lower of its last scan and 7-day average, after the 5% cut, which beats a vendor. If they don't sell, vendor them.", 1, 1, 1, true)
     else
         tt:SetText("Vendor it", 1, 0.82, 0)
         tt:AddLine("A vendor pays the most you can count on. Auction prices of items nobody needs for Waylaid Crates are not counted, because they might not sell.", 1, 1, 1, true)
