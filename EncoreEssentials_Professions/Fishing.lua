@@ -443,6 +443,8 @@ function Q:ToggleCatchLog()
         log:SetTitle("Encore-Professions: catch log")
         if log.CloseButton then log.CloseButton:SetScript("OnClick", function() log:Hide() end) end
         _G.EncoreEssentials.UI.Skin(log, Q.MODULES.professions.icon) -- the shared Encore frame
+        local KUI = _G.EncoreEssentials.UI
+        KUI.Cog(log, "Fishing settings and tools", function() Q:ShowPage("professions", "Fishing") end, KUI.MEDIA .. "cogwheel")
         local x = 20
         for _, col in ipairs(COLS) do
             local b = CreateFrame("Button", nil, log)
