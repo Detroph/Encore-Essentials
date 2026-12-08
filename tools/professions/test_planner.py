@@ -75,6 +75,11 @@ def run(profs):
                             if s.kind == "craft":
                                 print("    %3d-%-3d %3dx %-34s %s %8.2fg%s" % (s["from"], s.to, s.crafts, s.name, s.colour,
                                       (s.total + (s.learn or 0)) / 10000, "  (no price)" if s.unknown else ""))
+                                if s.made:
+                                    _, _, subs, order = P.StepNeeds(s, s.crafts)
+                                    for i in range(1, len(order) + 1):
+                                        m = order[i]
+                                        print("              + craft %3dx %s first" % (subs[m.spell], m.name))
                             elif s.kind == "rank":
                                 print("    %3d     train %s (%s)" % (s.at, s.name, s.rank.how))
                             else:
@@ -152,7 +157,7 @@ def ui_check():
     P = ns.P
     lua.eval("function(P) P:DB(); P.Attach() end")(P)
     errors = 0
-    for prof, skill, mx in (("Tailoring", 112, 150), ("First Aid", 150, 225), ("Cooking", 75, 150), ("Mining", 112, 150),
+    for prof, skill, mx in (("Tailoring", 112, 150), ("Engineering", 75, 150), ("First Aid", 150, 225), ("Cooking", 75, 150), ("Mining", 112, 150),
                             ("Herbalism", 40, 75), ("Skinning", 200, 225), ("Fishing", 112, 150), (None, 0, 0)):
         lua.eval("""function(name, skill, max)
             if name then PROF = { professionName = name, skillLevel = skill, maxSkillLevel = max, skillModifier = 0 }
@@ -170,8 +175,93 @@ def ui_check():
             except Exception as e:  # noqa: BLE001
                 errors += 1
                 print("UI error for", prof, tab, e)
+    errors += select_check(lua, ns)
     errors += selling_check(lua, ns)
     return errors
+
+
+def select_check(lua, ns):
+    """Clicks every step of an Engineering route in turn (the right pane shows it), then Back to now."""
+    try:
+        n = lua.eval("""function(P, ns)
+            TRADE = {}
+            PROF = { professionName = "Engineering", skillLevel = 75, maxSkillLevel = 150, skillModifier = 0 }
+            P:DB().tab = "level"
+            P:Refresh()
+            local v = P.routeView
+            local route = P:Route(P:Open())
+            local n = 0
+            for i = 1, #route.steps do
+                v.sel = route.steps[i]
+                P:Refresh()
+                if v.sel then n = n + 1 end
+            end
+            v.sel = route.steps[#route.steps]
+            P:Refresh()
+            v.now.back2._OnClick(v.now.back2)
+            assert(v.sel == nil, "Back to now left a step selected")
+            return n
+        end""")(ns.P, ns)
+        print("Route step selection: %d steps shown" % n)
+        return 0 if n > 0 else 1
+    except Exception as e:  # noqa: BLE001
+        print("Route step selection error:", e)
+        return 1
+
+
+PRICE_STUB = r"""
+-- A made-up profession: Test Powder (from cheap stone) goes into Test Dynamite; buying the powder is dear.
+local PRICES = { [90010] = 5, [90001] = 400, [90011] = 10, [90012] = 5000 }
+Auctionator.API.v1.GetAuctionPriceByItemID = function(_, id) return PRICES[id] end
+C_Item.GetItemInfo = function(id) return "Item " .. id, nil, nil, nil, nil, nil, nil, nil, nil, nil, 0 end
+"""
+TEST_RECIPES = r"""
+local ns = ...
+ns.Recipes.Testcraft = {
+  { 9001, "Test Powder", 1, 30, 40, 50, 90001, 1, { 90010, 1 }, "a", 0 },
+  { 9002, "Test Dynamite", 20, 60, 70, 80, 90002, 1, { 90001, 3, 90011, 1 }, "a", 0 },
+  { 9003, "Test Filler", 1, 75, 75, 80, 90003, 1, { 90012, 1 }, "a", 0 },
+}
+ns.Ranks.Testcraft = {}
+"""
+
+
+def subcraft_check():
+    """A made-up profession where the powder for the dynamite is dear to buy and cheap to make: every dynamite step
+    crafts its powder or uses powder an earlier step kept, and no shopping list buys powder."""
+    lua = lua51.LuaRuntime(unpack_returned_tuples=True)
+    lua.execute(STUBS)
+    lua.execute(PRICE_STUB)
+    ns = lua.eval("{}")
+    for f in ("Data/Recipes.lua", "Data/World.lua", "Data/Selling.lua", "Core.lua", "Prices.lua", "Planner.lua", "Shopping.lua"):
+        lua.eval("function(src, name) return assert(loadstring(src, name)) end")(
+            open(os.path.join(ADDON, f), encoding="utf-8").read(), f)("EncoreEssentials_Professions", ns)
+    lua.eval("function(src) return assert(loadstring(src)) end")(TEST_RECIPES)(ns)
+    uses, covered, bought, kept = lua.eval("""function(P)
+        local r = P.Plan("Testcraft", 1, { mode = "cheap", bonus = 0, cap = 75, known = function() return false end })
+        local uses, covered, bought, kept = 0, 0, 0, 0
+        for i, st in ipairs(r.steps) do
+            if st.kind == "craft" then
+                local _, _, subs = P.StepNeeds(st, st.crafts)
+                print(("    %d-%d %dx %s%s%s%s"):format(st.from, st.to, st.crafts, st.name,
+                    subs[9001] and (", craft " .. subs[9001] .. " powder") or "",
+                    st.uses and st.uses[90001] and (", uses " .. st.uses[90001] .. " kept powder") or "",
+                    st.keep and (", keep " .. st.keep .. " for " .. st.keepFor) or ""))
+                if st.keep then kept = kept + 1 end
+                if st.spell == 9002 then
+                    uses = uses + 1
+                    local need = 3 * st.crafts
+                    local got = (subs[9001] or 0) + (st.uses and st.uses[90001] or 0)
+                    if got >= need then covered = covered + 1 end
+                end
+                for _, e in ipairs(P.Missing(r, i, st.from)) do if e.item == 90001 then bought = bought + 1 end end
+            end
+        end
+        return uses, covered, bought, kept
+    end""")(ns.P)
+    print("Crafted reagents: %d dynamite steps, %d get all their powder made or kept, %d shopping lists buy powder, %d steps keep items"
+          % (uses, covered, bought, kept))
+    return 0 if uses > 0 and covered == uses and bought == 0 and kept > 0 else 1
 
 
 def selling_check(lua, ns):
@@ -232,6 +322,7 @@ if __name__ == "__main__":
     profs = sys.argv[1:] or ["Tailoring", "First Aid", "Cooking", "Alchemy", "Blacksmithing", "Engineering",
                              "Leatherworking", "Enchanting", "Mining", "Herbalism", "Skinning", "Fishing"]
     bad = run(profs)
+    bad += subcraft_check()
     bad += ui_check()
     print("UI check:", "ok" if not bad else "failed")
     sys.exit(1 if bad else 0)
