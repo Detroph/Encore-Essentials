@@ -221,6 +221,12 @@ local function fillCard(c, id, width)
     if q.req then meta[#meta + 1] = "needs " .. q.req end
     if q.side then meta[#meta + 1] = q.side == "A" and "Alliance" or "Horde" end
     meta[#meta + 1] = state == "done" and "Completed" or state == "log" and "In your quest log" or nil
+    local group, names = Loot.GroupHolders(id), {}
+    for i, g in ipairs(group) do
+        if i > 3 then names[#names + 1] = "+" .. (#group - 3) break end
+        names[#names + 1] = g.name .. " " .. ((g.done and "done") or (g.need > 0 and (g.have .. "/" .. g.need)) or "has it")
+    end
+    if #names > 0 then meta[#meta + 1] = "|cff7ad1ccGroup: " .. table.concat(names, ", ") .. "|r" end
     c.meta:SetText(table.concat(meta, "  ·  "))
     local text = q.objective or ""
     if state == "log" and progress and progress ~= "" then text = "|cffffde28" .. progress .. "|r   " .. text end
@@ -228,13 +234,15 @@ local function fillCard(c, id, width)
     c.line1:SetText(text)
     c.line2:SetWidth(width - 240)
     c.line2:SetText((q.pickup and ("Pick up: " .. q.pickup) or "") .. (q.turnin and ("   ·   Turn in: " .. q.turnin) or ""))
+    local got = Loot.QuestRewards(id)
     local rew = {}
+    if got.money then rew[#rew + 1] = UI.Coins(got.money, true) end
     if q.rewardText then rew[#rew + 1] = q.rewardText end
-    if q.xp then rew[#rew + 1] = BreakUpLargeNumbers(q.xp) .. " XP" end
-    if q.choice then rew[#rew + 1] = "choose one reward" end
+    if got.xp then rew[#rew + 1] = BreakUpLargeNumbers(got.xp) .. " XP" end
+    if got.choice then rew[#rew + 1] = "choose one reward" end
     c.line3:SetWidth(width - 240)
     c.line3:SetText(#rew > 0 and ("Rewards: " .. table.concat(rew, "  ·  ")) or "")
-    local rewards = q.rewards or {}
+    local rewards = got.rewards or {}
     for k, r in ipairs(c.rewards) do
         local rid = rewards[#rewards - k + 1]
         r.id = rid
@@ -243,16 +251,18 @@ local function fillCard(c, id, width)
 end
 
 local function showQuests(d)
-    local ids, shown, inLog, done = Loot.DungeonQuests(d), {}, 0, 0
+    local ids, shown, inLog, done, group = Loot.DungeonQuests(d), {}, 0, 0, 0
     for _, id in ipairs(ids) do
         local st = Loot.QuestState(id)
+        if #Loot.GroupHolders(id) > 0 then group = group + 1 end
         if st == "log" then inLog = inLog + 1 elseif st == "done" then done = done + 1 end
         if not (st == "done" and Loot:Opt("hideDone")) then shown[#shown + 1] = id end
     end
     hideDone:SetOn(Loot:Opt("hideDone"))
     cards:Set(shown, #ids == 0 and "No quests for this dungeon on your side." or "You have done every quest here.", V.keepScroll)
     V.keepScroll = nil
-    Loot:SetStatus(d.name .. ": " .. #ids .. " quests for your side, " .. inLog .. " in your quest log, " .. done .. " done.")
+    Loot:SetStatus(d.name .. ": " .. #ids .. " quests for your side, " .. inLog .. " in your quest log, " .. done .. " done"
+        .. (group > 0 and (", " .. group .. " in your group's quest logs") or "") .. ".")
 end
 
 ---------------------------------------------------------------------------
@@ -356,7 +366,7 @@ function V:Build(panel)
     questBadge.bg:SetPoint("CENTER", questBadge)
     questBadge.bg:SetVertexColor(QYELLOW[1], QYELLOW[2], QYELLOW[3], 1)
     questBadge:SetDrawLayer("OVERLAY", 7)
-    UI.Tooltip(questBtn, "Quests", "White: not taken. Yellow: in your quest log. Green: done. The yellow badge counts the ones in your log.")
+    UI.Tooltip(questBtn, "Quests", "White: not taken. Yellow: in your quest log. Green: done. The yellow badge counts the ones in your log. With Questie installed, group members who use Questie show on the quests they have, with their progress.")
 
     local rule = main:CreateTexture(nil, "ARTWORK")
     rule:SetHeight(1)
