@@ -4,6 +4,9 @@
 -- crafted items sell back for (P.SellBack: vendor, or the auction house for Waylaid Crate items that sell steadily),
 -- divided by the skill-up chance, plus a third of the price of learning it. Fewest crafts takes the highest chance
 -- first.
+-- Reagents the same profession makes (Blasting Powder for Dynamite, Bronze Tubes, Mithril Casings) are bought or
+-- crafted, whichever levels cheaper: crafting them costs their own reagents but their crafts give skill-ups too, so a
+-- step can be "make the powder, then the dynamite". Two levels deep at most (a trigger's powder).
 -- Skill-up chance: orange 100%; yellow and green (grey - skill) / (grey - yellow), plus Working Overtime.
 local _, ns = ...
 local P = ns.P
@@ -69,6 +72,84 @@ function P.ReagentCost(prof, r, cache)
     return reagentCost(r, madeBy, cache or {})
 end
 
+-- Crafted reagents: for each recipe, the reagents this profession makes, as a tree { item, n (per craft of the
+-- parent), q (the recipe that makes it), parent, kids }, and the same nodes as one list, parents first.
+local SUB_DEPTH = 2
+local function nodesOf(r, madeBy, depth, parent, flat, seen)
+    local list = {}
+    if depth >= SUB_DEPTH then return list end
+    for i = 1, #r[9], 2 do
+        local q = madeBy[r[9][i]]
+        if q and q ~= r and not seen[q] then
+            local node = { item = r[9][i], n = r[9][i + 1], q = q, parent = parent }
+            list[#list + 1] = node
+            flat[#flat + 1] = node
+        end
+    end
+    for _, node in ipairs(list) do
+        seen[node.q] = true
+        node.kids = nodesOf(node.q, madeBy, depth + 1, node, flat, seen)
+        seen[node.q] = nil
+    end
+    return list
+end
+
+-- What crafting the reagents of a route step takes, for the shopping list and the Now card (the step's crafted
+-- reagents are st.made). crafts: how many of the step's own crafts. pool: { item = count } of crafted reagents
+-- already in the bags, used (and taken from the pool) before crafting more; P.BagPool() makes one. nil counts none.
+-- Returns buy { item = n } and buyOrder, subs { spell = crafts } and subOrder ({ spell, name, item, count }).
+function P.StepNeeds(st, crafts, pool)
+    local buy, buyOrder, subs, subOrder = {}, {}, {}, {}
+    local function walk(reag, made, mult)
+        for k = 1, #reag, 2 do
+            local item, n = reag[k], reag[k + 1] * mult
+            local m
+            for _, x in ipairs(made or {}) do if x.item == item then m = x break end end
+            if m then
+                if pool then
+                    local take = math.min(math.max(0, pool[item] or 0), n)
+                    pool[item] = (pool[item] or 0) - take
+                    n = n - take
+                end
+                local c = math.ceil(n / math.max(1, m.count or 1) - 1e-9)
+                if c > 0 then
+                    if not subs[m.spell] then subOrder[#subOrder + 1] = m end
+                    subs[m.spell] = (subs[m.spell] or 0) + c
+                    walk(m.reag, m.made, c)
+                end
+            elseif n > 0 then
+                if not buy[item] then buyOrder[#buyOrder + 1] = item end
+                buy[item] = (buy[item] or 0) + n
+            end
+        end
+    end
+    walk(st.reag, st.made, crafts)
+    return buy, buyOrder, subs, subOrder
+end
+
+-- What the bags and bank hold, read once per item: the pool for P.StepNeeds.
+function P.BagPool()
+    return setmetatable({}, { __index = function(t, item)
+        local n = P.Have and P.Have(item) or 0
+        rawset(t, item, n)
+        return n
+    end })
+end
+
+-- The recipes a step needs learned: its own, then those of the reagents it crafts. { spell, name, how, learn }.
+function P.StepLearns(st)
+    local list = {}
+    if (st.learn or 0) > 0 then list[1] = st end
+    local function walk(made)
+        for _, m in ipairs(made or {}) do
+            if (m.learn or 0) > 0 then list[#list + 1] = m end
+            walk(m.made)
+        end
+    end
+    walk(st.made)
+    return list
+end
+
 -- Plan from `start` to the last rank's cap. o = { mode = "cheap"|"fast", bonus, cap (current), known(spell) }.
 function P.Plan(prof, start, o)
     local recipes = ns.Recipes[prof] or {}
@@ -81,7 +162,7 @@ function P.Plan(prof, start, o)
 
     local madeBy, cache, sellMissing = {}, {}, 0
     for _, r in ipairs(recipes) do if r[7] and not madeBy[r[7]] then madeBy[r[7]] = r end end
-    local cost, unknown, learnCost, isKnown, back, backHow = {}, {}, {}, {}, {}, {}
+    local cost, unknown, learnCost, isKnown, back, backHow, flatOf, kidsOf = {}, {}, {}, {}, {}, {}, {}, {}
     for _, r in ipairs(recipes) do
         cost[r], unknown[r] = reagentCost(r, madeBy, cache)
         local b, how
@@ -93,10 +174,102 @@ function P.Plan(prof, start, o)
         backHow[r] = b and how or nil
         isKnown[r] = r[10] == "a" or known(r[1])
         learnCost[r] = isKnown[r] and 0 or (r[11] or 0)
+        local flat = {}
+        local kids = nodesOf(r, madeBy, 0, nil, flat, { [r] = true })
+        if #flat > 0 then flatOf[r], kidsOf[r] = flat, kids end
+    end
+    local planned = {}
+
+    -- One craft of r at skill s with the crafted reagents in `choice` (node -> true): reagent copper, true when a
+    -- price is missing, skill-ups to expect, crafts, and recipes to learn (copper).
+    local choice, counted = {}, {}
+    local mat, miss, points, crafts, learn
+    local function walk(x, kids, mult, s)
+        for i = 1, #x[9], 2 do
+            local item, n = x[9][i], x[9][i + 1] * mult
+            local node
+            for _, k in ipairs(kids) do if k.item == item then node = k break end end
+            if node and choice[node] then
+                local q = node.q
+                local k = n / math.max(1, q[8] or 1)
+                crafts = crafts + k
+                points = points + k * chance(q, s, bonus)
+                if not (isKnown[q] or planned[q] or counted[q]) then
+                    counted[q] = true
+                    learn = learn + learnCost[q]
+                end
+                walk(q, node.kids, k, s)
+            else
+                local p = priceFor(item, madeBy, cache)
+                if not p then p, miss = UNKNOWN, true end
+                mat = mat + p * n
+            end
+        end
+    end
+    local function bundle(r, s, c, kids, flat)
+        mat, miss, points, crafts = 0, false, c, 1
+        learn = (isKnown[r] or planned[r]) and 0 or learnCost[r]
+        walk(r, kids, 1, s)
+        for _, node in ipairs(flat) do counted[node.q] = nil end
+        return mat, miss, points, crafts, learn
+    end
+    -- The expected cost of one skill point (cheap) or the crafts for one (fast), and the other as a tie-break.
+    local function keys(r, m, p, k, l)
+        local exp = (m - back[r]) / p + l / 3
+        if mode == "fast" then return k / p, exp end
+        return exp, 0
+    end
+    -- The best choice of crafted reagents for r at skill s: start by buying all, then craft each reagent (parents
+    -- first) when that lowers the key. Returns key, key2, skill-ups per craft, and the chosen nodes (a set) or nil.
+    local function bestBundle(r, s, c)
+        local flat, kids = flatOf[r], kidsOf[r]
+        local m, _, p, k, l = bundle(r, s, c, kids, flat)
+        local key, key2 = keys(r, m, p, k, l)
+        local bestP, any = p, false
+        for _, node in ipairs(flat) do
+            if node.q[3] <= s and (not node.parent or choice[node.parent]) then
+                choice[node] = true
+                local m2, _, p2, k2, l2 = bundle(r, s, c, kids, flat)
+                local key3, key4 = keys(r, m2, p2, k2, l2)
+                -- Cheaper with at least as many skill-ups always wins (recipes to learn counted as the key counts
+                -- them, a third for each skill point); a cost per point can't judge that when the step sells back
+                -- for more than it costs.
+                local e, e2 = m + l / 3 * p, m2 + l2 / 3 * p2
+                local dominates = mode ~= "fast" and e2 <= e and p2 >= p and (e2 < e or p2 > p)
+                if dominates or key3 < key or (key3 == key and key4 < key2) then
+                    m, p, k, l = m2, p2, k2, l2
+                    key, key2, bestP, any = key3, key4, p2, true
+                else
+                    choice[node] = nil
+                end
+            end
+        end
+        local chosen
+        if any then
+            chosen = {}
+            for _, node in ipairs(flat) do if choice[node] then chosen[node] = true end end
+        end
+        for _, node in ipairs(flat) do choice[node] = nil end
+        return key, key2, bestP, chosen
+    end
+
+    -- The step's crafted reagents as saved with the route: { item, spell, name, count, reag, how, learn, learnAt, made }.
+    local function madeList(kids, chosenSet, s)
+        local list
+        for _, node in ipairs(kids) do
+            if chosenSet[node] then
+                local q = node.q
+                list = list or {}
+                list[#list + 1] = { item = node.item, spell = q[1], name = q[2], count = q[8], reag = q[9], how = q[10],
+                    learn = (isKnown[q] or planned[q]) and 0 or learnCost[q], learnAt = s,
+                    made = madeList(node.kids, chosenSet, s) }
+                planned[q] = true
+            end
+        end
+        return list
     end
 
     local steps, s, nextRank = {}, start, 1
-    local planned = {}
     while nextRank <= #ranks and ranks[nextRank].cap <= cap do nextRank = nextRank + 1 end
     while s < top do
         -- Train the next rank once the skill allows it, or when the cap stops the route.
@@ -107,17 +280,21 @@ function P.Plan(prof, start, o)
             nextRank = nextRank + 1
         end
         if s >= cap then break end
-        local best, bestKey, bestKey2, bestChance
+        local best, bestKey, bestKey2, bestPoints, bestChosen
         for _, r in ipairs(recipes) do
             if r[3] <= s then
                 local c = chance(r, s, bonus)
                 if c > 0 then
-                    local learn = (isKnown[r] or planned[r]) and 0 or learnCost[r] / 3
-                    local exp = (cost[r] - back[r]) / c + learn
-                    local key, key2 = exp, 0
-                    if mode == "fast" then key, key2 = 1 / c, exp end
+                    local key, key2, p, chosen
+                    if flatOf[r] then
+                        key, key2, p, chosen = bestBundle(r, s, c)
+                    else
+                        local learnNow = (isKnown[r] or planned[r]) and 0 or learnCost[r]
+                        key, key2 = keys(r, cost[r], c, 1, learnNow)
+                        p = c
+                    end
                     if not best or key < bestKey or (key == bestKey and key2 < bestKey2) then
-                        best, bestKey, bestKey2, bestChance = r, key, key2, c
+                        best, bestKey, bestKey2, bestPoints, bestChosen = r, key, key2, p, chosen
                     end
                 end
             end
@@ -126,16 +303,30 @@ function P.Plan(prof, start, o)
             steps[#steps + 1] = { kind = "gap", from = s, to = cap }
             break
         end
-        local last = steps[#steps]
-        if not (last and last.kind == "craft" and last.spell == best[1]) then
-            last = { kind = "craft", spell = best[1], name = best[2], from = s, to = s, expect = 0, mat = cost[best],
-                unknown = unknown[best] or nil, reag = best[9], makes = best[7], how = best[10],
-                back = back[best] > 0 and back[best] or nil, sellTo = backHow[best], count = best[8],
-                learn = planned[best] and 0 or learnCost[best], learnAt = s, colours = {} }
-            steps[#steps + 1] = last
-            planned[best] = true
+        local sig = ""
+        if bestChosen then
+            local parts = {}
+            for _, node in ipairs(flatOf[best]) do if bestChosen[node] then parts[#parts + 1] = node.q[1] end end
+            sig = table.concat(parts, ",")
         end
-        last.expect = last.expect + 1 / bestChance
+        local last = steps[#steps]
+        if not (last and last.kind == "craft" and last.spell == best[1] and (last.sig or "") == sig) then
+            local m, miss = cost[best], unknown[best]
+            if bestChosen then
+                for node in pairs(bestChosen) do choice[node] = true end
+                m, miss = bundle(best, s, 1, kidsOf[best], flatOf[best])
+                for node in pairs(bestChosen) do choice[node] = nil end
+            end
+            last = { kind = "craft", spell = best[1], name = best[2], from = s, to = s, expect = 0, mat = m,
+                unknown = miss or nil, reag = best[9], makes = best[7], how = best[10],
+                back = back[best] > 0 and back[best] or nil, sellTo = backHow[best], count = best[8],
+                learn = planned[best] and 0 or learnCost[best], learnAt = s, colours = {},
+                sig = sig ~= "" and sig or nil }
+            planned[best] = true
+            if bestChosen then last.made = madeList(kidsOf[best], bestChosen, s) end
+            steps[#steps + 1] = last
+        end
+        last.expect = last.expect + 1 / bestPoints
         last.to = s + 1
         local col = colour(best, s)
         last.colours[col] = (last.colours[col] or 0) + 1
@@ -152,11 +343,16 @@ function P.Plan(prof, start, o)
             local most, n = "o", -1
             for c, k in pairs(st.colours) do if k > n then most, n = c, k end end
             st.colour, st.colours, st.expect = most, nil, nil
-            total = total + st.total + (st.learn or 0)
-            crafts = crafts + st.crafts
-            for i = 1, #st.reag, 2 do
-                local p = cache[st.reag[i]]
-                if p then prices[st.reag[i]] = math.floor(p + 0.5) end
+            local buy, buyOrder, subs, subOrder = P.StepNeeds(st, st.crafts)
+            st.subCrafts = 0
+            for _, m in ipairs(subOrder) do st.subCrafts = st.subCrafts + subs[m.spell] end
+            if st.subCrafts == 0 then st.subCrafts = nil end
+            for _, l in ipairs(P.StepLearns(st)) do if l ~= st then st.subLearn = (st.subLearn or 0) + l.learn end end
+            total = total + st.total + (st.learn or 0) + (st.subLearn or 0)
+            crafts = crafts + st.crafts + (st.subCrafts or 0)
+            for _, item in ipairs(buyOrder) do
+                local p = cache[item]
+                if p then prices[item] = math.floor(p + 0.5) end
             end
         elseif st.kind == "rank" then
             total = total + (st.cost or 0)
@@ -189,8 +385,9 @@ function P.Drift(route, from)
     for i = from or 1, #route.steps do
         local st = route.steps[i]
         if st.kind == "craft" then
-            for k = 1, #st.reag, 2 do
-                local item, n = st.reag[k], st.reag[k + 1] * st.crafts
+            local buy, order = P.StepNeeds(st, st.crafts)
+            for _, item in ipairs(order) do
+                local n = buy[item]
                 local was = route.prices[item]
                 local now = was and P.Price(item)
                 if was and now then thenSum, nowSum = thenSum + was * n, nowSum + now * n end
