@@ -12,6 +12,7 @@ local COG = "Interface\\Buttons\\UI-OptionsButton"
 
 local function stonks() return Encore.modules.Stonks end
 local function farm() return Encore.modules.Farm end
+local function reskin() return Encore.modules.Reskin end
 
 local function loadPvP() return Encore:LoadModule("PvP", "EncoreEssentials_PvP", L.PVP_MISSING) end
 local function loadProfessions()
@@ -141,13 +142,33 @@ Encore.MODULE_LIST = {
             return L.STATUS_PROFESSIONS_OFF, "dim"
         end,
     },
+    {
+        name = "Encore-Reskin",
+        folder = "EncoreEssentials_Reskin",
+        icon = MEDIA .. "encore-reskin-icon",
+        desc = L.MODULE_RESKIN_DESC,
+        short = L.SETUP_RESKIN_SHORT,
+        slash = "/ereskin",
+        missing = L.RESKIN_MISSING,
+        buttons = { { L.HUB_OPEN, function() local r = reskin(); if r and r.Show then r.Show() end end } },
+        options = function() return reskin() and reskin().optionsCategory end,
+        status = function()
+            local r = reskin()
+            if not (r and r.Counts) then return nil end
+            if r.NeedsReload() then return L.STATUS_RESKIN_RELOAD, "good" end
+            local on, installed = r.Counts()
+            if installed == 0 then return L.STATUS_RESKIN_NONE, "dim" end
+            return L.STATUS_RESKIN:format(on, installed), on > 0 and "good" or "dim"
+        end,
+    },
 }
 
 -- The module tiles in a row, each led by its icon at full size with big buttons under it; Encore Essentials itself
--- is the bar under them. The window stays 822 wide (it carries the Encore mark): the tiles share that width, 150
--- each with five modules.
-local WIDTH, TILE_H, GAP, SIDE, FOOT, BASE_H = 822, 270, 10, 16, 34, 66
+-- is the bar under them. The window is at least 822 wide (it carries the Encore mark): the tiles share that width,
+-- 150 each with five modules; with more it grows so a tile stays 140 wide (922 with six).
+local TILE_H, GAP, SIDE, FOOT, BASE_H = 270, 10, 16, 34, 66
 local TILES = math.max(1, #Encore.MODULE_LIST)
+local WIDTH = math.max(822, TILES * 140 + (TILES - 1) * GAP + 2 * SIDE)
 local TILE_W = math.floor((WIDTH - 2 * SIDE - (TILES - 1) * GAP) / TILES)
 local ICON = 96
 local function topY() return -Encore.UI.PaneTop(-66) end -- the Encore frame has the portrait, Soft the medallion
@@ -249,6 +270,8 @@ local function createCard(module, index)
     c.name:SetPoint("TOP", 0, -(12 + ICON + 8))
     c.name:SetWidth(TILE_W - 12)
     c.name:SetWordWrap(false)
+    -- a long name (Encore-Professions) on a narrower tile steps down a font size rather than being cut
+    if (c.name:GetStringWidth() or 0) > TILE_W - 12 then c.name:SetFontObject(GameFontNormal) end
 
     -- status: a dot and a short line, centred under the name
     c.statusLine = CreateFrame("Frame", nil, c)

@@ -30,6 +30,8 @@ local MODULES = {
     { folder = "EncoreEssentials_Professions", name = "Encore-Professions", icon = MEDIA .. "encore-professions-icon",
       short = L.SETUP_PROF_SHORT, text = L.SETUP_PROF_TEXT, uses = "GatherLite", slash = "/eprof",
       slashText = L.SETUP_SLASH_PROF },
+    { folder = "EncoreEssentials_Reskin", name = "Encore-Reskin", icon = MEDIA .. "encore-reskin-icon",
+      short = L.SETUP_RESKIN_SHORT, text = L.SETUP_RESKIN_TEXT, slash = "/ereskin", slashText = L.SETUP_SLASH_RESKIN },
 }
 Encore.SETUP_MODULES = MODULES
 Encore.SETUP_FROM = "0.2.6" -- the first full release that shows the window to players who already have Encore
@@ -532,7 +534,14 @@ local function createWindow()
     frame = CreateFrame("Frame", "EncoreEssentialsSetupFrame", UIParent, "PortraitFrameTemplate")
     frame:Hide()
     tinsert(UISpecialFrames, "EncoreEssentialsSetupFrame") -- Escape closes it and keeps everything as it is
-    frame:SetSize(WIDTH, HEIGHT)
+    for _, m in ipairs(MODULES) do
+        if C_AddOns.DoesAddOnExist(m.folder) then
+            list[#list + 1] = m
+            byFolder[m.folder] = m
+        end
+    end
+    -- the Modules step has room for five rows; each one more makes the window a row taller
+    frame:SetSize(WIDTH, HEIGHT + 56 * math.max(0, #list - 5))
     frame:SetPoint("CENTER")
     if frame.SetDontSavePosition then frame:SetDontSavePosition(true) end
     frame:SetFrameStrata("DIALOG")
@@ -546,13 +555,6 @@ local function createWindow()
     if frame.CloseButton then frame.CloseButton:SetScript("OnClick", function() frame:Hide() end) end
     UI.Skin(frame, MEDIA .. "encore-icon") -- the shared Encore frame; large enough for the Encore mark
     frame.title:SetText(L.SETUP_TITLE)
-
-    for _, m in ipairs(MODULES) do
-        if C_AddOns.DoesAddOnExist(m.folder) then
-            list[#list + 1] = m
-            byFolder[m.folder] = m
-        end
-    end
 
     local top = -UI.PaneTop(-66) -- the Encore frame has the portrait in the corner
     frame.rail = buildRail(top)

@@ -57,7 +57,7 @@ Open everything from the Encore crest on the minimap, the game's addon list butt
 
 ### Encore-Reskin
 - **Encore's look for other addons:** Baganator (with Syndicator), RestedXP Guides (an Encore theme to pick in RestedXP > Themes), Layer-Swap, LFG Forever, Journalator and PallyPower (three layouts). They follow your Encore look (Encore or Soft).
-- **Every skin starts off.** One switch per installed addon in Options > AddOns > Encore Essentials > Encore-Reskin (`/ereskin`); a change takes effect after a reload. Encore never changes the other addons' own settings.
+- **Every skin starts off.** One switch per addon in the Encore-Reskin window (`/ereskin`, or its tile in the Encore window; the same switches are in Options > AddOns > Encore Essentials > Encore-Reskin); a change takes effect after a reload, and the window's Reload UI button lights up when one is waiting. Encore never changes the other addons' own settings.
 
 ### Minimap button
 The Encore crest sits under the day and night indicator at the same size at any resolution or UI scale, and minimap button collectors (EnhanceQoL's button sink, MinimapButtonBag) leave it alone.
@@ -76,7 +76,7 @@ Encore Essentials is in English only. The core's text is in `EncoreEssentials/Lo
 | `/encore loot` | Open Encore-Loot |
 | `/encore stonks` | Open Encore-Stonks |
 | `/efarm` | Encore-Farm gold per hour tracker (`/efarm history` the Farm history) |
-| `/ereskin` | Encore-Reskin settings |
+| `/ereskin` | Encore-Reskin window (`/ereskin options` its options page) |
 | `/epvp` | Encore-PvP settings (`/epvp preview` shows the battleground frames, `/epvp history` the battleground history) |
 | `/eprof` | Encore-Professions guide on or off (`/eprof fishing` one-button fishing and Train all settings, `/eprof log` catch log, `/eprof check` checks your other addons again) |
 | `/encore selftest` | Check every Encore addon for errors (runs by itself in betas) |

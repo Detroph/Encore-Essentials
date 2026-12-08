@@ -1,5 +1,6 @@
 -- Encore-Reskin: its page in Options > AddOns > Encore Essentials, one switch per skin (all off until turned on),
--- and /ereskin, which opens that page. Only skins for installed addons are listed.
+-- the same switches as its window (Window.lua). Only skins for installed addons are listed here.
+-- /ereskin opens the window; /ereskin options opens this page.
 local _, ns = ...
 local R, Encore = ns.R, ns.Encore
 
@@ -31,6 +32,11 @@ if Encore and Encore.AddOptionsPage then
 end
 
 SLASH_ENCORERESKIN1 = "/ereskin"
-SlashCmdList.ENCORERESKIN = function()
-    if Encore and Encore.OpenOptions then Encore:OpenOptions(R.optionsCategory) end
+SlashCmdList.ENCORERESKIN = function(msg)
+    msg = strlower(strtrim(msg or ""))
+    if msg == "options" or msg == "config" then
+        if Encore and Encore.OpenOptions then Encore:OpenOptions(R.optionsCategory) end
+        return
+    end
+    R.Toggle()
 end

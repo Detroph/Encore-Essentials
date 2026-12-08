@@ -1,10 +1,10 @@
 ## Interface: 16001
 ## Title: |cffeb9339Encore|r-Reskin
-## Notes: Gives other popular addons Encore's look (Encore or Soft). Every skin is off until you turn it on in Options > AddOns > Encore Essentials > Encore-Reskin.
+## Notes: Gives other popular addons Encore's look (Encore or Soft). Every skin is off until you turn it on in the Encore-Reskin window (/ereskin).
 ## Author: Encore
 ## X-License: GPL-3.0
 ## Version: @project-version@
-## IconTexture: Interface\AddOns\EncoreEssentials\Media\encore-icon
+## IconTexture: Interface\AddOns\EncoreEssentials\Media\encore-reskin-icon
 ## Dependencies: EncoreEssentials
 ## OptionalDeps: Baganator, Syndicator, LayerSwap, PallyPower, LFGForever, Journalator, Journalator_Display
 ## SavedVariables: EncoreReskinDB
@@ -17,4 +17,5 @@ Skins\LayerSwap.lua
 Skins\LFGForever.lua
 Skins\Journalator.lua
 Skins\PallyPower.lua
+Window.lua
 Options.lua
