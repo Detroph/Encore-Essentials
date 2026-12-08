@@ -1,7 +1,12 @@
 # Encore Essentials
 
-## Unreleased
+## 1.0.1-beta
 
+- Encore-Reskin is its own module: its own window with a card per skin (what it does, on or off, waiting for a reload), a Reload UI button that lights up when a change waits, a tile in the Encore window, a row in the setup window and its own icon. `/ereskin` opens the window, `/ereskin options` the options page.
+- Encore-Professions: a cogwheel in the guide's title bar while Fishing is open, and in the catch log window, opens the fishing settings (one-button fishing, key, lures, bar, catch log).
+- Encore-Professions levelling route: it now weighs buying a reagent against crafting it with the same profession (Blasting Powder for Dynamite, Heavy Blasting Powder for bombs and so on), and keeps items made in earlier steps for later ones ("Keep N for ..."), so a route can say "make powder now, bombs later" where that is cheaper. The step shows "Craft first" lines, the Now card lists the sub-crafts and raw materials, and the Auctionator shopping list buys only what the route still needs. Saved routes are planned again once.
+- Encore-Professions: items the route sells back on the auction house are priced at the lower of the last scan and the 7-day average.
+- Encore-Professions: click a step in the route list to see it on the right, with its reagents and the trainer or vendor to learn it from (with a waypoint); Back to now, or a second click, returns.
 - Encore-Loot dungeon quests show which group members have each quest and how far they are ("Group: Name 3/10, Name done" on the card, and a count in the status line), read from Questie when it is installed (group members need Questie too). Encore's own quest-list sharing in the group is removed. Quest cards also fill in XP, money and reward items the game showed you at the quest giver or in your quest log when Encore-Loot's data has none.
 - Encore-Farm: the icon sits centred in the window portrait at the same size as the other Encore icons (Encore-Stonks as the guide), and the minimap button follows.
 

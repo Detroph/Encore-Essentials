@@ -7,6 +7,13 @@ local L = ns.L
 -- Newest first. A version here is the tag without the leading v ("0.2.6.1-beta" is written "0.2.6.1").
 -- A full release (three numbers) sums up its betas: players updating to it see only that entry.
 local NOTES = {
+    { version = "1.0.1", lines = {
+        "Encore-Reskin is its own module with its own window, icon and tile in the Encore window (/ereskin).",
+        "Encore-Professions: the levelling route crafts reagents itself and keeps items from earlier steps for later ones when that is cheaper; click a step to see its reagents and trainer.",
+        "Encore-Professions: route sell-backs use the lower of the last auction scan and the 7-day average, and a cogwheel opens the fishing settings.",
+        "Encore-Loot shows your group's progress on each dungeon quest, read from Questie (group members need Questie too). Encore's own group quest sharing is removed.",
+        "Encore-Farm: the icon is centred in its window.",
+    } },
     { version = "1.0.0", lines = {
         "New module Encore-Loot replaces Encore-DB and the wishlist: a dungeon journal with each boss's loot and drop chances, the dungeon's quests, recipes by profession, sets and Search all (/encore loot).",
         "Encore-QoL is removed. One-button fishing and Train all move to Encore-Professions with your settings (/eprof fishing). Delete the old EncoreEssentials_QoL folder if it is still there.",
