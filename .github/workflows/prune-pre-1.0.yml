@@ -1,0 +1,41 @@
+# One-off (Det's go, 2026-12-08): removes every GitHub release and tag before v1.0.0 and re-points
+# v1.0.0 and v1.0.1-beta to the rewritten (squashed) history. Runs from this branch only.
+name: Prune pre-1.0 releases
+
+on:
+  push:
+    branches: [claude/project-thread-sc6wgc]
+    paths: [.github/workflows/prune-pre-1.0.yml]
+
+permissions:
+  contents: write
+
+jobs:
+  prune:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Prune
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -uo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          KEEP="v1.0.0 v1.0.1-beta"
+          gh release list --limit 200 --json tagName --jq '.[].tagName' > rels.txt
+          while read -r t; do
+            case " $KEEP " in *" $t "*) continue;; esac
+            gh release delete "$t" --yes && echo "deleted release $t"
+          done < rels.txt
+          git fetch origin '+refs/tags/*:refs/tags/*' --force
+          for t in $(git tag); do
+            case " $KEEP " in *" $t "*) continue;; esac
+            git push origin ":refs/tags/$t" && echo "deleted tag $t"
+          done
+          GIT_COMMITTER_DATE="1796688114 +0000" git tag -f -a v1.0.0 -m v1.0.0 4591820e754aa5292811471e7cbe3ae641a059e0
+          GIT_COMMITTER_DATE="1796735703 +0000" git tag -f -a v1.0.1-beta -m v1.0.1-beta fbe0c93ed563ac6b9541a069e5c64aed655de8ef
+          git push --force origin refs/tags/v1.0.0 refs/tags/v1.0.1-beta
+          echo "--- left:"; gh release list; git ls-remote --tags origin
