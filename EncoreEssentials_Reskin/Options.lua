@@ -33,7 +33,7 @@ end
 
 SLASH_ENCORERESKIN1 = "/ereskin"
 SlashCmdList.ENCORERESKIN = function(msg)
-    msg = strlower(strtrim(msg or ""))
+    msg = (msg or ""):lower():match("^%s*(.-)%s*$")
     if msg == "options" or msg == "config" then
         if Encore and Encore.OpenOptions then Encore:OpenOptions(R.optionsCategory) end
         return
