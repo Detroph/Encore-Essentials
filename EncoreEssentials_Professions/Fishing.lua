@@ -172,8 +172,14 @@ local session = { catches = 0, start = nil }
 
 local function zoneName() return GetSubZoneText() ~= "" and GetSubZoneText() or GetRealZoneText() or "?" end
 
+local lastFishCast = 0 -- when the last Fishing channel ended: fallback where IsFishingLoot is missing
+local function isFishingLoot()
+    if IsFishingLoot then return IsFishingLoot() end
+    return GetTime() - lastFishCast < 5
+end
+
 local function recordLoot()
-    if not (IsFishingLoot and IsFishingLoot()) then return end
+    if not isFishingLoot() then return end
     local db, zone = catchDB(), zoneName()
     db.catches[zone] = db.catches[zone] or {}
     for i = 1, GetNumLootItems() do
@@ -302,6 +308,7 @@ fish = Q:Feature{
         f:On("UNIT_SPELLCAST_CHANNEL_STOP", function(_, unit, _, spellID)
             if unit ~= "player" or Q.SpellName(spellID) ~= fishingName() then return end
             C_Timer.After(0.3, function() setInteract(false) end)
+            lastFishCast = GetTime()
             if f.castStart then
                 local db, zone = catchDB(), zoneName()
                 db.time[zone] = (db.time[zone] or 0) + (GetTime() - f.castStart)
@@ -387,7 +394,12 @@ local function logRows()
     for zone, items in pairs(db.catches or {}) do
         local hours = (db.time[zone] or 0) / 3600
         for id, count in pairs(items) do
-            local name = Q.GetItemInfo(id) or ("item " .. id)
+            local name = Q.GetItemInfo(id)
+            if not name then
+                -- not cached yet: ask the client, the log redraws once it arrives
+                if C_Item and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(id) end
+                name = "item " .. id
+            end
             rows[#rows + 1] = { item = name, zone = zone, count = count, perHour = hours > 0.01 and math.floor(count / hours) or 0, escaped = db.escaped[zone] or 0 }
         end
     end
@@ -471,6 +483,8 @@ function Q:ToggleCatchLog()
         log.empty = W.Text(log, "GameFontHighlight", "No catches yet. Fish with one-button fishing on and they show up here.", W.DIM)
         log.empty:SetPoint("TOP", 0, -110)
         log:SetScript("OnShow", drawLog)
+        log:RegisterEvent("GET_ITEM_INFO_RECEIVED")
+        log:SetScript("OnEvent", function() if log:IsShown() then drawLog() end end)
         log:Hide()
     end
     log:SetShown(not log:IsShown())
