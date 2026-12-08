@@ -62,24 +62,17 @@ end
 local window
 local function build()
     local UI = Encore.UI
-    window = UI.Window({ name = "EncoreEssentialsWhatsNew", width = 420, height = 200 })
-    window.lines = {}
+    window = UI.Window({ name = "EncoreEssentialsWhatsNew", width = 460, height = 380 })
+    -- the notes scroll inside the pane, above the checkbox hint and Got it button (kit scroll text)
+    window.text = UI.ScrollText(window.content)
+    window.text:SetPoint("TOPLEFT", 0, 0)
+    window.text:SetPoint("BOTTOMRIGHT", -24, 40)
+    window.text.box:SetFontObject(GameFontHighlight)
+    window.text.box:SetSpacing(3)
     window.ok = UI.Button(window.well, L.WHATSNEW_OK, function() window:Hide() end, 100)
     window.ok:SetPoint("BOTTOMRIGHT", window, "BOTTOMRIGHT", -14, 14)
     window.hint = UI.Text(window.well, "GameFontDisableSmall", L.WHATSNEW_AGAIN)
     window.hint:SetPoint("BOTTOMLEFT", window, "BOTTOMLEFT", 16, 19)
-end
-
-local function line(i)
-    local fs = window.lines[i]
-    if not fs then
-        fs = Encore.UI.Text(window.content, "GameFontHighlight")
-        fs:SetWidth(392)
-        fs:SetSpacing(2)
-        window.lines[i] = fs
-    end
-    fs:Show()
-    return fs
 end
 
 -- The latest notes (the setup window's Ready step shows the newest entry)
@@ -90,37 +83,14 @@ end
 function Encore:ShowWhatsNew(entries)
     entries = entries or entriesBetween(nil, self.version == "dev" and NOTES[1] and NOTES[1].version or self.version)
     if not window then build() end
-    for _, fs in ipairs(window.lines) do fs:Hide() end
     window.title:SetText(L.WHATSNEW_TITLE:format(self.version))
-    local UI, n, y = Encore.UI, 0, 0
-    if #entries == 0 then
-        n = n + 1
-        local fs = line(n)
-        fs:SetText(L.WHATSNEW_NONE)
-        UI.Color(fs, UI.DIM)
-        fs:SetPoint("TOPLEFT", 0, 0)
-        y = fs:GetStringHeight()
-    end
+    local out = {}
+    if #entries == 0 then out[1] = "|cff9e9690" .. L.WHATSNEW_NONE .. "|r" end
     for _, e in ipairs(entries) do
-        if #entries > 1 then
-            n = n + 1
-            local head = line(n)
-            head:SetText(e.version)
-            UI.Color(head, UI.COPPER)
-            head:SetPoint("TOPLEFT", 0, -y)
-            y = y + head:GetStringHeight() + 4
-        end
-        for _, text in ipairs(e.lines) do
-            n = n + 1
-            local fs = line(n)
-            fs:SetText("|cffeb9339•|r " .. text)
-            UI.Color(fs, UI.INK)
-            fs:SetPoint("TOPLEFT", 0, -y)
-            y = y + fs:GetStringHeight() + 6
-        end
-        y = y + 6
+        if #entries > 1 then out[#out + 1] = "|cffd9b078" .. e.version .. "|r" end
+        for _, text in ipairs(e.lines) do out[#out + 1] = "|cffeb9339•|r " .. text .. "\n" end
     end
-    window:SetHeight(math.min(580, y + 60 + 46))
+    window.text:SetText(table.concat(out, "\n"))
     window:Show()
 end
 

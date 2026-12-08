@@ -163,16 +163,19 @@ Encore.MODULE_LIST = {
     },
 }
 
--- The module tiles in a row, each led by its icon at full size with big buttons under it; Encore Essentials itself
+-- The module tiles in rows of three, each led by its icon at full size with big buttons under it; Encore Essentials itself
 -- is the bar under them. The window is at least 822 wide (it carries the Encore mark): the tiles share that width,
 -- 150 each with five modules; with more it grows so a tile stays 140 wide (922 with six).
 local TILE_H, GAP, SIDE, FOOT, BASE_H = 270, 10, 16, 34, 66
 local TILES = math.max(1, #Encore.MODULE_LIST)
-local WIDTH = math.max(822, TILES * 140 + (TILES - 1) * GAP + 2 * SIDE)
-local TILE_W = math.floor((WIDTH - 2 * SIDE - (TILES - 1) * GAP) / TILES)
+local COLS = math.min(3, TILES) -- rows of three tiles (Det 2026-12-08)
+local ROWS = math.ceil(TILES / COLS)
+local WIDTH = math.max(822, COLS * 140 + (COLS - 1) * GAP + 2 * SIDE)
+local TILE_W = math.floor((WIDTH - 2 * SIDE - (COLS - 1) * GAP) / COLS)
+local TILES_H = ROWS * (TILE_H + GAP) - GAP
 local ICON = 96
 local function topY() return -Encore.UI.PaneTop(-66) end -- the Encore frame has the portrait, Soft the medallion
-local function height() return topY() + TILE_H + GAP + BASE_H + FOOT end
+local function height() return topY() + TILES_H + GAP + BASE_H + FOOT end
 local BIG = 30 -- button height
 local LOOKS = { { "modern", L.LOOK_MODERN }, { "encore", L.LOOK_ENCORE } }
 
@@ -232,7 +235,8 @@ local function createCard(module, index)
     -- module's own buttons on it still do their own thing
     local c = CreateFrame("Button", nil, frame)
     c:SetSize(TILE_W, TILE_H)
-    c:SetPoint("TOPLEFT", SIDE + (index - 1) * (TILE_W + GAP), -topY())
+    local col, row = (index - 1) % COLS, math.floor((index - 1) / COLS)
+    c:SetPoint("TOPLEFT", SIDE + col * (TILE_W + GAP), -(topY() + row * (TILE_H + GAP)))
     UI.Card(c)
     c:RegisterForClicks("LeftButtonUp")
     c:SetScript("OnClick", function()
@@ -324,7 +328,7 @@ local function createBaseCard()
     local UI = Encore.UI
     local c = CreateFrame("Frame", nil, frame)
     c:SetSize(WIDTH - 2 * SIDE, BASE_H)
-    c:SetPoint("TOPLEFT", SIDE, -(topY() + TILE_H + GAP))
+    c:SetPoint("TOPLEFT", SIDE, -(topY() + TILES_H + GAP))
     UI.Card(c, true)
     local icon = c:CreateTexture(nil, "ARTWORK")
     icon:SetSize(52, 52)
