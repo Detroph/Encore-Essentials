@@ -383,6 +383,10 @@ local function build()
     panel.well:SetPoint("BOTTOMRIGHT", -EDGE, EDGE)
     -- Closing the guide turns it off, as the round Encore button does.
     if panel.CloseButton then panel.CloseButton:SetScript("OnClick", function() P:SetOn(false) end) end
+    -- Det 2026-12-08: a cogwheel in the title bar while Fishing is open, for the fishing settings and tools
+    -- (one-button fishing, key, lures, fishing bar, catch log). The shared kit cog with the core Media cogwheel.
+    panel.cog = UI().Cog(panel, "Fishing settings and tools", function() P.OpenFishing() end, UI().MEDIA .. "cogwheel")
+    panel.cog:Hide()
     panel.modes = {}
     local prev
     for _, m in ipairs({ "fast", "cheap" }) do
@@ -842,6 +846,7 @@ function P:Refresh()
     panel:Show()
     local o = self:Open()
     view.empty:Hide(); view.craft:Hide(); view.gather:Hide(); view.sell:Hide()
+    panel.cog:SetShown(o and o.name == "Fishing" and self:DB().tab ~= "sell" and P.HasFishing() or false)
     for _, b in pairs(panel.modes) do b:Hide() end
     local selling = self:DB().tab == "sell"
     panel.tabs:Select(selling and 2 or 1)
