@@ -152,7 +152,7 @@ function Encore:ResetDB()
     if self.RefreshMinimapButton then self:RefreshMinimapButton() end
 end
 
--- Forgets the quest rewards Encore noted at quest givers and in the quest log (Encore-DB falls back to its data).
+-- Forgets the quest rewards Encore noted at quest givers and in the quest log (Encore-Loot falls back to its data).
 function Encore:ForgetQuestRewards()
     if type(EncoreEssentialsDB) == "table" then EncoreEssentialsDB.questRewards = {} end
     if self.QuestRewards then self.QuestRewards.version = self.QuestRewards.version + 1 end

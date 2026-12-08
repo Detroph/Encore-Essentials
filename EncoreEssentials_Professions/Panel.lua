@@ -87,22 +87,35 @@ local function trip(prof, st)
                 place = q and q.map and q or nil,
             }
         end
-    elseif st.kind == "craft" and (st.learn or 0) > 0 and not P.Knows(st.spell) then
-        if type(st.how) == "number" then
-            local v = P.Nearest(ns.RecipeVendors[st.how])
-            return {
-                text = ("At |cffffffff%d|r: buy |cffffffff%s|r"):format(st.learnAt or st.from, itemName(st.how)),
-                sub = v and (v.name .. ", " .. P.PlaceText(v) .. " · " .. P.Coins(v.price or st.learn)) or P.Coins(st.learn),
-                place = v,
-            }
+    elseif st.kind == "craft" then
+        -- The step's own recipe first, then those of the reagents it crafts (the powder for dynamite).
+        local at = st.learnAt or st.from
+        for _, l in ipairs(P.StepLearns(st)) do
+            if not P.Knows(l.spell) then
+                if type(l.how) == "number" then
+                    local v = P.Nearest(ns.RecipeVendors[l.how])
+                    return {
+                        text = ("At |cffffffff%d|r: buy |cffffffff%s|r"):format(at, itemName(l.how)),
+                        sub = v and (v.name .. ", " .. P.PlaceText(v) .. " · " .. P.Coins(v.price or l.learn)) or P.Coins(l.learn),
+                        place = v,
+                    }
+                end
+                local t = P:Trainer(prof, rankCapFor(prof, at))
+                return {
+                    text = ("At |cffffffff%d|r: learn |cffffffff%s|r"):format(at, l.name),
+                    sub = t and (t.name .. ", " .. P.PlaceText(t) .. " · " .. P.Coins(l.learn)) or ("Any " .. prof .. " trainer · " .. P.Coins(l.learn)),
+                    place = t,
+                }
+            end
         end
-        local t = P:Trainer(prof, rankCapFor(prof, st.learnAt or st.from))
-        return {
-            text = ("At |cffffffff%d|r: learn |cffffffff%s|r"):format(st.learnAt or st.from, st.name),
-            sub = t and (t.name .. ", " .. P.PlaceText(t) .. " · " .. P.Coins(st.learn)) or ("Any " .. prof .. " trainer · " .. P.Coins(st.learn)),
-            place = t,
-        }
     end
+end
+
+-- Recipes still to learn for a step (its own and its crafted reagents'), in copper.
+local function stepLearn(st)
+    local n = 0
+    for _, l in ipairs(P.StepLearns(st)) do if not P.Knows(l.spell) then n = n + l.learn end end
+    return n
 end
 
 ---------------------------------------------------------------------------
@@ -131,6 +144,7 @@ local function buildCraft(p)
     v:SetPoint("TOPLEFT", PAD, -PAD)
     v:SetPoint("BOTTOMRIGHT", -PAD, PAD)
     view.craft = v
+    P.routeView = v
 
     -- Design B: the skill bar across the top, the route on the left, what to do now on the right.
     local x0 = LEFTW + 8
@@ -194,7 +208,7 @@ local function buildCraft(p)
     now.hit:SetPoint("BOTTOMRIGHT", now.sub, "BOTTOMRIGHT")
     tip(now.hit, function(_, tt) return v.nowStep and P.StepTooltip(tt, v.nowStep) end)
     now.reag = {}
-    for i = 1, 6 do
+    for i = 1, 9 do
         local r = CreateFrame("Frame", nil, now)
         r:SetSize(RIGHT - 16, 14)
         r:SetPoint("TOPLEFT", 8, -56 - (i - 1) * 14)
@@ -208,7 +222,10 @@ local function buildCraft(p)
         r.right = UI().Text(r, "GameFontHighlightSmall", "")
         r.right:SetPoint("RIGHT")
         r.right:SetJustifyH("RIGHT")
-        tip(r, function(self, tt) return self.item and P.ReagentTooltip(tt, self.item) end)
+        tip(r, function(self, tt)
+            if self.sub then return P.SubCraftTooltip(tt, self.sub, self.subCrafts) end
+            return self.item and P.ReagentTooltip(tt, self.item)
+        end)
         now.reag[i] = r
     end
     -- What to do with the crafted items: vendor them, or sell them on the auction house
@@ -226,6 +243,13 @@ local function buildCraft(p)
         if st and box then box:SetText(st.name) end
     end)
     now.select:SetPoint("BOTTOMLEFT", 8, 6)
+    -- A step clicked in the list shows here instead of the one to do now; this goes back.
+    now.back2 = smallButton(now, "Back to now", 92, function() v.sel = nil; P:Refresh() end, "dark")
+    now.back2:SetPoint("BOTTOMRIGHT", -8, 6)
+    tip(now.back2, function(_, tt)
+        tt:SetText("Back to now", 1, 0.82, 0)
+        tt:AddLine("Shows the step to do now again. Click a step in the list to look at it here.", 1, 1, 1, true)
+    end)
     tip(now.select, function(_, tt)
         tt:SetText("Select recipe", 1, 0.82, 0)
         tt:AddLine("Finds the recipe in the list on the left. Click it there to craft.", 1, 1, 1, true)
@@ -247,6 +271,8 @@ local function buildCraft(p)
         if pl then P.Waypoint(pl.map, pl.x, pl.y, pl.name or pl.by) end
     end)
     t.go:SetPoint("BOTTOMLEFT", 8, 6)
+    t.back2 = smallButton(t, "Back to now", 92, function() v.sel = nil; P:Refresh() end, "dark")
+    t.back2:SetPoint("BOTTOMRIGHT", -8, 6)
 
     -- Every step, sortable
     v.table = UI().Table(v, {
@@ -259,7 +285,20 @@ local function buildCraft(p)
         { key = "net", head = "Net", w = 66, right = true },
     }, {
         sort = { key = "skill", desc = false },
-        tooltip = function(st, tt) return P.StepTooltip(tt, st) end,
+        tooltip = function(st, tt)
+            P.StepTooltip(tt, st)
+            if v.sel == st then
+                tt:AddLine("Click again to go back to the step to do now.", 0.64, 0.57, 0.47, true)
+            else
+                tt:AddLine("Click to show this step on the right, with where to learn it.", 0.64, 0.57, 0.47, true)
+            end
+        end,
+        -- Clicking a step shows it on the right (reagents, and the trainer or vendor to learn it from).
+        onRowClick = function(st)
+            if v.sel == st then v.sel = nil else v.sel = st end
+            P:Refresh()
+        end,
+        selected = function(st) return v.sel == st end,
     })
 
     v.shop = CreateFrame("CheckButton", nil, v, "UICheckButtonTemplate")
@@ -383,6 +422,10 @@ local function build()
     panel.well:SetPoint("BOTTOMRIGHT", -EDGE, EDGE)
     -- Closing the guide turns it off, as the round Encore button does.
     if panel.CloseButton then panel.CloseButton:SetScript("OnClick", function() P:SetOn(false) end) end
+    -- Det 2026-12-08: a cogwheel in the title bar while Fishing is open, for the fishing settings and tools
+    -- (one-button fishing, key, lures, fishing bar, catch log). The shared kit cog with the core Media cogwheel.
+    panel.cog = UI().Cog(panel, "Fishing settings and tools", function() P.OpenFishing() end, UI().MEDIA .. "cogwheel")
+    panel.cog:Hide()
     panel.modes = {}
     local prev
     for _, m in ipairs({ "fast", "cheap" }) do
@@ -442,6 +485,17 @@ function P.ReagentTooltip(tt, item)
     end
 end
 
+-- A reagent the step crafts itself, for its row on the Now card.
+function P.SubCraftTooltip(tt, m, crafts)
+    if tt.SetSpellByID then tt:SetSpellByID(m.spell) else tt:SetText(m.name) end
+    tt:AddLine(" ")
+    tt:AddDoubleLine("Craft first", ("%d × %s"):format(crafts or 0, m.name), 0.64, 0.57, 0.47, 1, 1, 1)
+    tt:AddLine("You make this reagent yourself on this step: it levels cheaper than buying it, because it costs less or its crafts give skill-ups too. What your bags already hold is used first.", 1, 1, 1, true)
+    local p = P.Price(m.item)
+    if p then tt:AddDoubleLine("Buying one would cost", P.Coins(p), 0.64, 0.57, 0.47, 1, 1, 1) end
+    tt:AddDoubleLine("Learned", P.LearnedWhere(m), 0.64, 0.57, 0.47, 1, 1, 1)
+end
+
 -- Where a route recipe is learned, for its tooltip in the guide: the nearest trainer or recipe vendor for your side.
 function P.LearnedWhere(st)
     if st.spell and P.Knows(st.spell) then return "Already known" end
@@ -460,6 +514,17 @@ end
 -- What to do with a step's crafted items, for the Then column and the Now card.
 local THEN = { vendor = "Vendor", ah = "AH" }
 function P.ThenTooltip(tt, st)
+    if st.keep then
+        local made = st.crafts * math.max(1, st.count or 1)
+        tt:SetText("Keep them", 1, 0.82, 0)
+        tt:AddLine(("Keep %d of the %d for %s at %d: that step uses them instead of buying or crafting more."):format(
+            math.min(st.keep, made), made, st.keepFor or "a later step", st.keepAt or 0), 1, 1, 1, true)
+        if st.backTotal then
+            tt:AddDoubleLine(st.sellTo == "ah" and "Sell the rest on the AH" or "Vendor the rest", "+" .. P.Coins(st.backTotal), 0.64, 0.57, 0.47, 0.5, 0.88, 0.42)
+        end
+        tt:AddLine("Levelling guides do the same: make these while they still give skill-ups, and save them.", 0.64, 0.57, 0.47, true)
+        return
+    end
     if not st.sellTo then
         tt:SetText("Nothing to sell back", 1, 0.82, 0)
         tt:AddLine("No vendor price is known for this item, and players don't buy it for Waylaid Crates. Reagents only.", 1, 1, 1, true)
@@ -467,7 +532,7 @@ function P.ThenTooltip(tt, st)
     end
     if st.sellTo == "ah" then
         tt:SetText("Sell on the auction house", 1, 0.82, 0)
-        tt:AddLine("Players buy this to fill Waylaid Crates and it shows up in your recent scans, so it should sell. Counted at its auction price after the 5% cut, which beats a vendor.", 1, 1, 1, true)
+        tt:AddLine("Players buy this to fill Waylaid Crates and it shows up in your recent scans, so it should sell. Counted at the lower of its last scan and 7-day average, after the 5% cut, which beats a vendor. If they don't sell, vendor them.", 1, 1, 1, true)
     else
         tt:SetText("Vendor it", 1, 0.82, 0)
         tt:AddLine("A vendor pays the most you can count on. Auction prices of items nobody needs for Waylaid Crates are not counted, because they might not sell.", 1, 1, 1, true)
@@ -479,7 +544,7 @@ end
 
 local NEG, POS = { 1, 0.38, 0.38 }, { 0.5, 0.88, 0.42 }
 local function stepNet(st)
-    return (st.total or 0) + (st.learn or 0) - (st.backTotal or 0)
+    return (st.total or 0) + (st.learn or 0) + (st.subLearn or 0) - (st.backTotal or 0)
 end
 
 function P.StepTooltip(tt, st)
@@ -489,12 +554,27 @@ function P.StepTooltip(tt, st)
         tt:AddDoubleLine("Skill", st.from .. " to " .. st.to, 0.64, 0.57, 0.47, 1, 1, 1)
         tt:AddDoubleLine("Colour at the start", COLOUR_NAME[st.colour] or "?", 0.64, 0.57, 0.47, unpack(COLOUR[st.colour] or COLOUR.x))
         tt:AddDoubleLine("About", st.crafts .. " crafts", 0.64, 0.57, 0.47, 1, 1, 1)
+        if st.made then
+            local _, _, subs, order = P.StepNeeds(st, st.crafts)
+            for _, m in ipairs(order) do
+                tt:AddDoubleLine("Craft first", ("%d × %s"):format(subs[m.spell], m.name), 0.64, 0.57, 0.47, 0.07, 0.78, 0.78)
+            end
+            tt:AddLine("Crafting these reagents levels cheaper than buying them: they cost less, or their crafts give skill-ups too.", 0.64, 0.57, 0.47, true)
+        end
+        for item, n in pairs(st.uses or {}) do
+            tt:AddDoubleLine("Kept from " .. ((st.usesFrom or {})[item] or "?"), ("%d × %s"):format(n, itemName(item)), 0.64, 0.57, 0.47, 0.5, 0.88, 0.42)
+        end
         tt:AddDoubleLine("Reagents", P.Coins(st.total), 0.64, 0.57, 0.47, 1, 1, 1)
+        if st.keep then
+            tt:AddDoubleLine("Keep for " .. (st.keepFor or "later"), tostring(st.keep), 0.64, 0.57, 0.47, 0.5, 0.88, 0.42)
+        end
         if st.backTotal then
             tt:AddDoubleLine(st.sellTo == "ah" and "Sell on the auction house" or "Vendor the items", "+" .. P.Coins(st.backTotal), 0.64, 0.57, 0.47, 0.5, 0.88, 0.42)
         end
-        if (st.learn or 0) > 0 then
-            tt:AddDoubleLine(type(st.how) == "number" and "Recipe from a vendor" or "Learn at a trainer", P.Coins(st.learn), 0.64, 0.57, 0.47, 1, 1, 1)
+        for _, l in ipairs(P.StepLearns(st)) do
+            local label = type(l.how) == "number" and "Recipe from a vendor" or "Learn at a trainer"
+            if l ~= st then label = label .. ": " .. l.name end
+            tt:AddDoubleLine(label, P.Coins(l.learn), 0.64, 0.57, 0.47, 1, 1, 1)
         end
         local where = P.LearnedWhere(st)
         if where then tt:AddDoubleLine("Learned", where, 0.64, 0.57, 0.47, 1, 1, 1) end
@@ -527,17 +607,22 @@ local function stepText(st, key)
         return st.name, COLOUR[st.colour], st.makes and itemIcon(st.makes) or nil
     elseif key == "reag" then
         if st.kind ~= "craft" then return "" end
-        local parts = {}
-        for k = 1, #st.reag, 2 do parts[#parts + 1] = st.reag[k + 1] .. " " .. itemName(st.reag[k]) end
+        local parts, made = {}, {}
+        for _, m in ipairs(st.made or {}) do made[m.item] = true end
+        for k = 1, #st.reag, 2 do
+            parts[#parts + 1] = st.reag[k + 1] .. " " .. itemName(st.reag[k]) .. (made[st.reag[k]] and " (craft)" or "")
+        end
         return table.concat(parts, ", "), U.DIM
     elseif key == "crafts" then
         return st.kind == "craft" and tostring(st.crafts) or ""
     elseif key == "cost" then
         if st.kind == "gap" then return "" end
         if st.kind == "rank" then return P.Coins(st.cost or 0) end
-        return P.Coins(st.total + (st.learn or 0)), st.unknown and { 1, 0.5, 0.25 } or nil
+        return P.Coins(st.total + (st.learn or 0) + (st.subLearn or 0)), st.unknown and { 1, 0.5, 0.25 } or nil
     elseif key == "then" then
-        if st.kind ~= "craft" or not st.sellTo then return "" end
+        if st.kind ~= "craft" then return "" end
+        if st.keep then return "Keep", { 0.5, 0.88, 0.42 } end
+        if not st.sellTo then return "" end
         return THEN[st.sellTo], st.sellTo == "ah" and { 1, 0.82, 0 } or { 0.07, 0.78, 0.78 }
     elseif key == "net" then
         if st.kind == "gap" then return "" end
@@ -555,8 +640,8 @@ local function stepValue(st, key)
     if key == "name" then return st.name or "" end
     if key == "crafts" then return st.crafts or 0 end
     if key == "reag" then return st.reag and st.reag[1] and itemName(st.reag[1]) or "" end
-    if key == "cost" then return st.kind == "rank" and (st.cost or 0) or ((st.total or 0) + (st.learn or 0)) end
-    if key == "then" then return st.sellTo or "" end
+    if key == "cost" then return st.kind == "rank" and (st.cost or 0) or ((st.total or 0) + (st.learn or 0) + (st.subLearn or 0)) end
+    if key == "then" then return st.keep and "keep" or st.sellTo or "" end
     if key == "net" then return -(st.kind == "rank" and (st.cost or 0) or stepNet(st)) end
 end
 
@@ -580,36 +665,77 @@ local function showCraft(o)
     v.bar:SetValue(o.base)
     v.bar.text:SetText(("%s %d / %d"):format(o.shown, o.base, o.max))
 
-    -- Now
-    local now, st = v.now, route.steps[idx]
-    local y = -76 - 156 - 6
+    -- Now, or the step clicked in the list
+    local sel = v.sel
+    if sel then
+        local found
+        for i = idx + 1, #route.steps do if route.steps[i] == sel then found = true break end end
+        if not found then sel, v.sel = nil, nil end
+    end
+    local now, st = v.now, sel or route.steps[idx]
+    local y = -76
+    now.back2:SetShown(sel ~= nil)
     if st and st.kind == "craft" then
         v.nowStep = st
         now:Show()
         local left = P.CraftsLeft(st, o.base)
-        now.head:SetText(("NOW · %d TO %d"):format(st.from, st.to))
+        now.head:SetText((sel and "STEP · %d TO %d" or "NOW · %d TO %d"):format(st.from, st.to))
         now.icon:SetTexture(st.makes and itemIcon(st.makes) or "Interface\\Icons\\INV_Misc_QuestionMark")
         now.title:SetText(hex(COLOUR[st.colour]) .. ("Make %d × %s|r"):format(left, st.name))
         now.sub:SetText(("%s · about %d crafts · %s"):format(COLOUR_NAME[st.colour], st.crafts, P.Coins(st.total)))
+        -- Reagents the step crafts itself first (what the bags hold of them is used first), then what to buy.
+        -- The step to do now counts what the bags hold; a step further on counts what earlier steps keep for it.
+        local buy, buyOrder, subs, subOrder = P.StepNeeds(st, left, (not sel) and P.BagPool() or nil)
         local n = 0
-        for k = 1, #st.reag, 2 do
-            n = n + 1
-            local r = now.reag[n]
+        if sel and st.uses then
+            local f = left / math.max(1, st.crafts)
+            for item, k in pairs(st.uses) do
+                local r = now.reag[n + 1]
+                if not r then break end
+                n = n + 1
+                r.item, r.sub, r.subCrafts = item, nil, nil
+                r.icon:SetTexture(itemIcon(item))
+                r.left:SetText("|cff80e06bKept|r " .. itemName(item))
+                r.right:SetText(("%d · from %s"):format(math.ceil(k * f - 1e-9), tostring((st.usesFrom or {})[item] or "?")))
+                r:Show()
+            end
+        end
+        for _, m in ipairs(subOrder) do
+            local r = now.reag[n + 1]
             if not r then break end
-            local item, need = st.reag[k], st.reag[k + 1] * left
+            n = n + 1
+            r.item, r.sub, r.subCrafts = nil, m, subs[m.spell]
+            r.icon:SetTexture(itemIcon(m.item))
+            r.left:SetText("|cff12c7c7Craft|r " .. m.name)
+            r.right:SetText(("%d × · |cff12c7c7skill-ups|r"):format(subs[m.spell]))
+            r:Show()
+        end
+        for _, item in ipairs(buyOrder) do
+            local r = now.reag[n + 1]
+            if not r then break end
+            n = n + 1
+            local need = math.ceil(buy[item] - 1e-9)
             local have = math.min(P.Have(item), need)
             local p, source = P.Price(item)
-            r.item = item
+            r.item, r.sub, r.subCrafts = item, nil, nil
             r.icon:SetTexture(itemIcon(item))
             r.left:SetText(itemName(item))
             local col = have >= need and "|cff12c7c7" or "|cffa39178"
             r.right:SetText(("%s%d/%d|r · %s"):format(col, have, need, p and (P.Coins((need - have) * p) .. (source == "vendor" and " vendor" or "")) or "|cffff8040no price|r"))
             r:Show()
         end
-        for k = n + 1, #now.reag do now.reag[k]:Hide(); now.reag[k].item = nil end
+        for k = n + 1, #now.reag do now.reag[k]:Hide(); now.reag[k].item = nil; now.reag[k].sub = nil end
+        local h = math.max(156, 104 + n * 14)
+        now:SetSize(RIGHT, h)
+        y = -76 - h - 6
         now.back:ClearAllPoints()
         now.back:SetPoint("TOPLEFT", 8, -60 - n * 14)
-        if st.sellTo and st.back then
+        if st.keep then
+            local made = left * math.max(1, st.count or 1)
+            local keep = math.min(made, math.ceil(st.keep * left / math.max(1, st.crafts) - 1e-9))
+            now.back:SetText((keep >= made and "|cff80e06bThen keep all %d for %s|r" or "|cff80e06bThen keep %d for %s|r, sell the rest"):format(
+                keep, st.keepFor or "a later step"))
+        elseif st.sellTo and st.back then
             local back = st.back * left
             local cost = st.mat * left
             now.back:SetText(("Then %s the %d: +%s back, so %s"):format(st.sellTo == "ah" and "sell on the AH" or "vendor",
@@ -621,16 +747,26 @@ local function showCraft(o)
     else
         v.nowStep = nil
         now:Hide()
-        y = -76
     end
 
-    -- Next trip: the first rank or recipe to learn from here on
+    -- Next trip: the first rank or recipe to learn from here on; for a clicked step, that step's own.
     local t
-    for i = idx, #route.steps do
-        t = trip(o.name, route.steps[i])
-        if t then break end
-        if route.steps[i].kind == "gap" then break end
+    if sel then
+        t = trip(o.name, sel)
+        if not t and sel.kind == "craft" then
+            t = { text = ("|cffffffff%s|r: %s"):format(sel.name, P.LearnedWhere(sel)) }
+        elseif not t and sel.kind == "gap" then
+            t = { text = ("At |cffffffff%d|r: no trainer or vendor recipe gives skill-ups"):format(sel.from),
+                sub = "Recipes from drops, quests and reputation could." }
+        end
+    else
+        for i = idx, #route.steps do
+            t = trip(o.name, route.steps[i])
+            if t then break end
+            if route.steps[i].kind == "gap" then break end
+        end
     end
+    v.trip.back2:SetShown(sel ~= nil and sel.kind ~= "craft")
     if t then
         v.trip.text:SetText(t.text)
         v.trip.sub:SetText(t.sub or "")
@@ -669,8 +805,12 @@ local function showCraft(o)
         if s.kind == "craft" then
             local left = P.CraftsLeft(s, o.base)
             crafts = crafts + left
+            if s.made then
+                local _, _, subs, order = P.StepNeeds(s, left)
+                for _, m in ipairs(order) do crafts = crafts + subs[m.spell] end
+            end
             back = back + (s.back or 0) * left
-            cost = cost + s.mat * left + ((s.learn or 0) > 0 and not P.Knows(s.spell) and s.learn or 0)
+            cost = cost + s.mat * left + stepLearn(s)
         elseif s.kind == "rank" then
             cost = cost + (s.cost or 0)
         end
@@ -797,7 +937,7 @@ local replanned = {}
 function P:Route(o)
     local routes = self:Char().routes
     local r = routes[o.name]
-    if not r or r.version ~= 2 then
+    if not r or r.version ~= 4 then
         r = self:MakeRoute(o)
     end
     -- Vendor prices of items the client hasn't loaded yet are missing from a fresh route: the client loads them
@@ -814,7 +954,8 @@ end
 
 function P:MakeRoute(o)
     local r = P.Plan(o.name, o.base, { mode = self:DB().mode, bonus = self:Bonus(), cap = o.max })
-    r.version = 2 -- 2: steps carry what their items sell back for
+    r.version = 4 -- 2: steps carry what their items sell back for; 3: the reagents they craft (st.made); 4: what
+    -- they keep for later steps (st.keep, st.uses)
     self:Char().routes[o.name] = r
     return r
 end
@@ -842,6 +983,7 @@ function P:Refresh()
     panel:Show()
     local o = self:Open()
     view.empty:Hide(); view.craft:Hide(); view.gather:Hide(); view.sell:Hide()
+    panel.cog:SetShown(o and o.name == "Fishing" and self:DB().tab ~= "sell" and P.HasFishing() or false)
     for _, b in pairs(panel.modes) do b:Hide() end
     local selling = self:DB().tab == "sell"
     panel.tabs:Select(selling and 2 or 1)

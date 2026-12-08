@@ -1,7 +1,8 @@
 -- Encore-Reskin: gives other popular addons Encore's look, in whichever look Encore uses (Encore or Soft).
 --
 -- Every skin is OFF until the player turns it on (Det, 2026-12-07), one switch per addon, in Options > AddOns >
--- Encore Essentials > Encore-Reskin. A switch takes effect after a reload: a skin only ever adds Encore's art to the
+-- Encore Essentials > Encore-Reskin. Its own window (Window.lua, /ereskin, a tile in the Encore window) holds the same
+-- switches. A switch takes effect after a reload: a skin only ever adds Encore's art to the
 -- other addon's frames at runtime, it never changes that addon's files or saved settings, and it is easier to put
 -- frames back by reloading than by undoing every change.
 --
@@ -45,9 +46,33 @@ StaticPopupDialogs["ENCORE_RESKIN_RELOAD"] = {
     hideOnEscape = true,
 }
 
-function R.SetOn(key, on)
+-- quiet: no reload question (the Encore-Reskin window has its own Reload UI button).
+function R.SetOn(key, on, quiet)
     R.DB().skins[key] = on and true or nil
-    StaticPopup_Show("ENCORE_RESKIN_RELOAD")
+    if R.Changed then R.Changed() end
+    if not quiet then StaticPopup_Show("ENCORE_RESKIN_RELOAD") end
+end
+
+-- Whether any switch (or PallyPower's style) differs from what this session loaded: a reload is waiting.
+function R.NeedsReload()
+    for _, key in ipairs(R.order) do
+        local def = R.skins[key]
+        if R.Installed(def) and R.IsOn(key) ~= R.IsActive(key) then return true end
+    end
+    if R.PallyStyleLoaded and R.IsActive("pallypower") and R.PallyStyleLoaded() ~= R.PallyStyle() then return true end
+    return false
+end
+
+-- Counts for the Encore window's tile: skins on (saved), and skins for installed addons.
+function R.Counts()
+    local on, installed = 0, 0
+    for _, key in ipairs(R.order) do
+        if R.Installed(R.skins[key]) then
+            installed = installed + 1
+            if R.IsOn(key) then on = on + 1 end
+        end
+    end
+    return on, installed
 end
 
 ---------------------------------------------------------------------------

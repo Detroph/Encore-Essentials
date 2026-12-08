@@ -254,6 +254,81 @@ function Loot.QuestState(id)
     return nil
 end
 
+-- A quest's rewards: the database's, filled in with what the game showed you at the quest giver or in your quest
+-- log (the core addon notes it, EncoreEssentials/QuestRewards.lua). { xp, money, rewards = { itemID, ... }, choice }
+function Loot.QuestRewards(id)
+    local q = ns.Quests[id] or {}
+    local QR = Encore.QuestRewards
+    local seen = QR and QR.All and QR:All()[id]
+    if type(seen) ~= "table" then seen = nil end
+    local out = { xp = q.xp, rewards = q.rewards, choice = q.choice }
+    if seen then
+        out.xp = out.xp or seen.xp
+        -- Money: the database writes it into rewardText ("55s"); otherwise the amount the game showed.
+        if seen.money and not (q.rewardText and q.rewardText:find("%d[gsc]")) then out.money = seen.money end
+        if not out.rewards and (seen.rewards or seen.choice) then
+            local list = {}
+            for _, part in ipairs({ seen.rewards or {}, seen.choice or {} }) do
+                for _, r in ipairs(part) do list[#list + 1] = type(r) == "table" and r[1] or r end
+            end
+            out.rewards, out.choice = list, seen.choice ~= nil
+        end
+    end
+    return out
+end
+
+-- Group members' quests come from Questie, when it is installed: Questie players in your group send each other
+-- their quest logs with each objective's progress (addon messages, prefix "questie"), and Questie keeps what it
+-- received in QuestieComms.remoteQuestLogs[questID][player] = { { fulfilled, required, finished }, ... }.
+-- Encore only reads that table; it sends nothing itself.
+local function questieComms()
+    local QL = _G.QuestieLoader
+    local mods = type(QL) == "table" and rawget(QL, "_modules")
+    local comms = type(mods) == "table" and mods.QuestieComms
+    return type(comms) == "table" and type(comms.remoteQuestLogs) == "table" and comms or nil
+end
+
+local function shortName(name)
+    return (Ambiguate and Ambiguate(name, "short")) or (name:gsub("%-.*$", ""))
+end
+
+-- Group members with Questie who have this quest: { { name, have, need, done }, ... } sorted by name, where have
+-- and need add up every objective (Questie sends counts per objective).
+function Loot.GroupHolders(id)
+    local out = {}
+    local comms = questieComms()
+    local logs = comms and comms.remoteQuestLogs[id]
+    if type(logs) ~= "table" then return out end
+    for name, objectives in pairs(logs) do
+        if type(name) == "string" then
+            local have, need, done = 0, 0, true
+            for _, o in pairs(type(objectives) == "table" and objectives or {}) do
+                if type(o) == "table" then
+                    local f, r = tonumber(o.fulfilled) or 0, tonumber(o.required) or 0
+                    have, need = have + math.min(f, r), need + r
+                    if not (o.finished or (r > 0 and f >= r)) then done = false end
+                end
+            end
+            out[#out + 1] = { name = shortName(name), have = have, need = need, done = done }
+        end
+    end
+    table.sort(out, function(a, b) return a.name < b.name end)
+    return out
+end
+
+-- Draw the quest cards again when Questie takes in a group member's progress (it schedules its party map update).
+local hookedQuestie = false
+function Loot.HookQuestie()
+    if hookedQuestie then return end
+    local QL = _G.QuestieLoader
+    local mods = type(QL) == "table" and rawget(QL, "_modules")
+    local party = type(mods) == "table" and mods.QuestiePartyObjectives
+    if type(party) == "table" and type(party.ScheduleUpdate) == "function" then
+        hookedQuestie = true
+        hooksecurefunc(party, "ScheduleUpdate", function() if Loot.Redraw then Loot:Redraw() end end)
+    end
+end
+
 function Loot.PlayerSide()
     local f = UnitFactionGroup("player")
     return f == "Alliance" and "A" or f == "Horde" and "H" or nil
@@ -446,6 +521,8 @@ end
 ---------------------------------------------------------------------------
 -- Events
 ---------------------------------------------------------------------------
+pcall(Loot.HookQuestie)
+
 local events = CreateFrame("Frame")
 events:SetScript("OnEvent", function(_, event, id)
     if event == "GET_ITEM_INFO_RECEIVED" then
