@@ -1,5 +1,5 @@
 -- Encore Essentials: dungeon prep. Group members with Encore tell each other which quests are in their quest log
--- (quest IDs only, in party, raid or instance chat), so Encore-DB's dungeon quest lists can show who in the group
+-- (quest IDs only, in party, raid or instance chat), so Encore-Loot's dungeon quests can show who in the group
 -- has each quest. Sent when you join a group and when your quest log changes, at most every 5 seconds.
 local _, ns = ...
 local Encore = ns.Encore

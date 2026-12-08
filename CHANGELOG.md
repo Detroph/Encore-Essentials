@@ -1,5 +1,9 @@
 # Encore Essentials
 
+## Unreleased
+
+- Encore-Loot dungeon quests show which group members with Encore have each quest in their quest log ("Group: Name, Name" on the card, and a count in the status line), and fill in XP, money and reward items the game showed you at the quest giver or in your quest log when its database has none.
+
 ## 1.0.0
 
 The first 1.0 release. In short: Encore-Loot replaces Encore-DB and the wishlist, Encore-QoL is removed (fishing and Train all live on in Encore-Professions), and two new modules arrive, Encore-Farm and Encore-Reskin. Encore-Stonks Deals is rebuilt with a watchlist. From now on a patch number (1.0.x) is a beta and a minor number (1.x.0) a main release.

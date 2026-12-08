@@ -254,6 +254,36 @@ function Loot.QuestState(id)
     return nil
 end
 
+-- A quest's rewards: the database's, filled in with what the game showed you at the quest giver or in your quest
+-- log (the core addon notes it, EncoreEssentials/QuestRewards.lua). { xp, money, rewards = { itemID, ... }, choice }
+function Loot.QuestRewards(id)
+    local q = ns.Quests[id] or {}
+    local QR = Encore.QuestRewards
+    local seen = QR and QR.All and QR:All()[id]
+    if type(seen) ~= "table" then seen = nil end
+    local out = { xp = q.xp, rewards = q.rewards, choice = q.choice }
+    if seen then
+        out.xp = out.xp or seen.xp
+        -- Money: the database writes it into rewardText ("55s"); otherwise the amount the game showed.
+        if seen.money and not (q.rewardText and q.rewardText:find("%d[gsc]")) then out.money = seen.money end
+        if not out.rewards and (seen.rewards or seen.choice) then
+            local list = {}
+            for _, part in ipairs({ seen.rewards or {}, seen.choice or {} }) do
+                for _, r in ipairs(part) do list[#list + 1] = type(r) == "table" and r[1] or r end
+            end
+            out.rewards, out.choice = list, seen.choice ~= nil
+        end
+    end
+    return out
+end
+
+-- Group members with Encore (short names) who have this quest in their quest log (EncoreEssentials/GroupQuests.lua).
+function Loot.GroupHolders(id)
+    if not Encore.GroupQuestHolders then return {} end
+    local ok, list = pcall(Encore.GroupQuestHolders, Encore, id)
+    return ok and list or {}
+end
+
 function Loot.PlayerSide()
     local f = UnitFactionGroup("player")
     return f == "Alliance" and "A" or f == "Horde" and "H" or nil
@@ -446,6 +476,13 @@ end
 ---------------------------------------------------------------------------
 -- Events
 ---------------------------------------------------------------------------
+-- A group member's quest list arrived: draw the quest cards again.
+local previousGroupHook = Encore.OnGroupQuests
+function Encore:OnGroupQuests(who)
+    if previousGroupHook then pcall(previousGroupHook, self, who) end
+    if Loot.Redraw then Loot:Redraw() end
+end
+
 local events = CreateFrame("Frame")
 events:SetScript("OnEvent", function(_, event, id)
     if event == "GET_ITEM_INFO_RECEIVED" then
