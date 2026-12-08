@@ -30,12 +30,16 @@ function R.PallyStyle()
     local s = R.DB().pallyStyle
     return STYLE[s] and s or "bar"
 end
-function R.SetPallyStyle(s)
+function R.SetPallyStyle(s, quiet)
     if not STYLE[s] then return end
     R.DB().pallyStyle = s ~= "bar" and s or nil
-    if R.IsOn("pallypower") then StaticPopup_Show("ENCORE_RESKIN_RELOAD") end
+    if R.Changed then R.Changed() end
+    if R.IsOn("pallypower") and not quiet then StaticPopup_Show("ENCORE_RESKIN_RELOAD") end
 end
 local style, S = "bar", STYLE.bar -- fixed for the session (a change asks for a reload); set when the skin applies
+-- the style the bar was drawn in this session (nil before the skin applied)
+local applied
+function R.PallyStyleLoaded() return applied or R.PallyStyle() end
 
 local FLAT_BACKDROP = { bgFile = FLAT, edgeFile = FLAT, tile = false, tileSize = 8, edgeSize = 1,
     insets = { left = 1, right = 1, top = 1, bottom = 1 } }
@@ -483,7 +487,7 @@ R.Register("pallypower", {
     apply = function()
         local pp = _G.PallyPower
         if type(pp) ~= "table" then return end
-        style = R.PallyStyle(); S = STYLE[style]
+        style = R.PallyStyle(); S = STYLE[style]; applied = style
         -- medallions take PallyPower's state colour on their ring, class buttons keep it as their fill
         if type(pp.ApplyBackdrop) == "function" then
             local own = pp.ApplyBackdrop
