@@ -54,7 +54,7 @@ function G.Settings()
     if g.cut == nil then g.cut = true end
     if g.minDays == nil then g.minDays = true end
     if g.quest == nil then g.quest = true end
-    if g.autoStart == nil then g.autoStart = true end
+    g.autoStart = nil -- removed: the clock only starts on Start (Det 2026-12-09)
     if g.afkPause == nil then g.afkPause = true end
     if g.side == nil then g.side = "bottom" end
     if g.listMode == nil then g.listMode = "history" end
@@ -117,11 +117,10 @@ local function syncClock()
     elseif not want and startedAt then stopClock() end
 end
 
+-- The clock only ever starts when the player presses Start (Det 2026-12-09: "it should only start when I start it
+-- manually"). Nothing starts or resumes it by itself, not loot and not logging in.
 function G.Start() local s = G.Session(); s.running = true; s.held = nil; syncClock(); listeners() end
 function G.Pause() local s = G.Session(); s.running = false; s.held = nil; syncClock(); listeners() end
--- A session left running at logout comes back held: its clock waits for your next loot (Det 2026-12-09: the clock
--- started by itself). Pause or Start clears the hold.
-function G.Held() return G.Session().held == true end
 function G.StartPause() if G.Running() then G.Pause() else G.Start() end end
 ---------------------------------------------------------------------------
 -- Farm history (Det, 2026-12-07): sessions the player saved (Save and stop), shown in the Farm history window.
@@ -420,22 +419,8 @@ local function useMaterials(id, qty)
     return used
 end
 
--- Real looting: a loot window is open, or closed a moment ago (auto-loot closes it before the bags update).
--- Only this starts the clock by itself; quest rewards, conjured items, login bag updates and the like never do.
-local lootOpen, lootUntil = false, 0
-local function looting() return lootOpen or GetTime() < lootUntil end
-
-local function counting()
-    local s = G.Session()
-    if s.running then return true end
-    if not looting() then return false end
-    -- Resume a session held since login, or start on the first loot after a reset (option)
-    if s.held or (G.Settings().autoStart and G.Empty()) then
-        G.Start()
-        return true
-    end
-    return false
-end
+-- Gains count only while the clock runs; while stopped, bags and money just become the new starting point.
+local function counting() return G.Session().running == true end
 
 local crafting = {} -- open profession windows
 local craftUntil = 0 -- a moment after one closes, for the last bag update
@@ -536,11 +521,6 @@ local events = CreateFrame("Frame")
 events:SetScript("OnEvent", function(_, event, ...)
     if event == "BAG_UPDATE_DELAYED" or event == "BAG_UPDATE" or event == "UNIT_INVENTORY_CHANGED" then
         bagsChanged()
-    elseif event == "LOOT_READY" or event == "LOOT_OPENED" then
-        lootOpen = true
-    elseif event == "LOOT_CLOSED" then
-        lootOpen = false
-        lootUntil = GetTime() + 2
     elseif event == "PLAYER_MONEY" then
         moneyChanged()
     elseif event == "QUEST_TURNED_IN" then
@@ -564,7 +544,9 @@ events:SetScript("OnEvent", function(_, event, ...)
     elseif event == "PLAYER_LOGIN" then
         local s = G.Session()
         G.Settings()
-        if s.running then s.running = false; s.held = true end
+        -- A session left running at logout comes back paused: press Resume to go on.
+        s.held = nil
+        if s.running then s.running = false end
         PI = interactionTypes()
         counts, links = snapshot()
         lastMoney = GetMoney()
@@ -577,8 +559,7 @@ events:SetScript("OnEvent", function(_, event, ...)
         stopClock()
     end
 end)
-for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_LOGOUT", "PLAYER_ENTERING_WORLD", "LOOT_READY", "LOOT_OPENED", "LOOT_CLOSED",
-    "BAG_UPDATE_DELAYED", "PLAYER_MONEY", "QUEST_TURNED_IN",
+for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_LOGOUT", "PLAYER_ENTERING_WORLD", "BAG_UPDATE_DELAYED", "PLAYER_MONEY", "QUEST_TURNED_IN",
     "PLAYER_FLAGS_CHANGED", "UNIT_INVENTORY_CHANGED", "PLAYER_INTERACTION_MANAGER_FRAME_SHOW",
     "PLAYER_INTERACTION_MANAGER_FRAME_HIDE" }) do
     pcall(events.RegisterEvent, events, e)
