@@ -1,5 +1,11 @@
 # Encore Essentials
 
+## 1.1.1
+
+Hotfix:
+
+- Encore-Farm: the gold-per-hour clock no longer starts by itself; it only starts when you press Start. A running clock comes back paused after a logout or reload.
+
 ## 1.1.0
 
 Main release with everything from 1.0.1-beta, plus:

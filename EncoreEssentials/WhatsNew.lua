@@ -7,6 +7,9 @@ local L = ns.L
 -- Newest first. A version here is the tag without the leading v ("0.2.6.1-beta" is written "0.2.6.1").
 -- A full release (three numbers) sums up its betas: players updating to it see only that entry.
 local NOTES = {
+    { version = "1.1.1", lines = {
+        "Encore-Farm: the clock only starts when you press Start, and a running clock comes back paused after a logout or reload.",
+    } },
     { version = "1.1.0", lines = {
         "Main release with everything from the 1.0.1 beta below.",
         "Encore-Alts is removed; Syndicator and Journalator cover alts. Delete the old EncoreEssentials_Alts folder if it is still there.",
