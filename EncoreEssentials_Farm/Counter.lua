@@ -117,8 +117,11 @@ local function syncClock()
     elseif not want and startedAt then stopClock() end
 end
 
-function G.Start() G.Session().running = true; syncClock(); listeners() end
-function G.Pause() G.Session().running = false; syncClock(); listeners() end
+function G.Start() local s = G.Session(); s.running = true; s.held = nil; syncClock(); listeners() end
+function G.Pause() local s = G.Session(); s.running = false; s.held = nil; syncClock(); listeners() end
+-- A session left running at logout comes back held: its clock waits for your next loot (Det 2026-12-09: the clock
+-- started by itself). Pause or Start clears the hold.
+function G.Held() return G.Session().held == true end
 function G.StartPause() if G.Running() then G.Pause() else G.Start() end end
 ---------------------------------------------------------------------------
 -- Farm history (Det, 2026-12-07): sessions the player saved (Save and stop), shown in the Farm history window.
@@ -417,11 +420,17 @@ local function useMaterials(id, qty)
     return used
 end
 
+-- Real looting: a loot window is open, or closed a moment ago (auto-loot closes it before the bags update).
+-- Only this starts the clock by itself; quest rewards, conjured items, login bag updates and the like never do.
+local lootOpen, lootUntil = false, 0
+local function looting() return lootOpen or GetTime() < lootUntil end
+
 local function counting()
     local s = G.Session()
     if s.running then return true end
-    -- Start on the first loot after a reset (option)
-    if G.Settings().autoStart and G.Empty() then
+    if not looting() then return false end
+    -- Resume a session held since login, or start on the first loot after a reset (option)
+    if s.held or (G.Settings().autoStart and G.Empty()) then
         G.Start()
         return true
     end
@@ -527,6 +536,11 @@ local events = CreateFrame("Frame")
 events:SetScript("OnEvent", function(_, event, ...)
     if event == "BAG_UPDATE_DELAYED" or event == "BAG_UPDATE" or event == "UNIT_INVENTORY_CHANGED" then
         bagsChanged()
+    elseif event == "LOOT_READY" or event == "LOOT_OPENED" then
+        lootOpen = true
+    elseif event == "LOOT_CLOSED" then
+        lootOpen = false
+        lootUntil = GetTime() + 2
     elseif event == "PLAYER_MONEY" then
         moneyChanged()
     elseif event == "QUEST_TURNED_IN" then
@@ -548,18 +562,23 @@ events:SetScript("OnEvent", function(_, event, ...)
     elseif PAUSE_EVENTS[event] then
         if OPENS[event] then openPause(PAUSE_EVENTS[event]) else closePause(PAUSE_EVENTS[event]) end
     elseif event == "PLAYER_LOGIN" then
-        G.Session()
+        local s = G.Session()
         G.Settings()
+        if s.running then s.running = false; s.held = true end
         PI = interactionTypes()
         counts, links = snapshot()
         lastMoney = GetMoney()
         afk = readAfk()
         syncClock()
+    elseif event == "PLAYER_ENTERING_WORLD" then
+        -- After a loading screen the bags are read afresh, so items the game fills in late never look like loot.
+        C_Timer.After(1, function() counts, links = snapshot() end)
     elseif event == "PLAYER_LOGOUT" then
         stopClock()
     end
 end)
-for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_LOGOUT", "BAG_UPDATE_DELAYED", "PLAYER_MONEY", "QUEST_TURNED_IN",
+for _, e in ipairs({ "PLAYER_LOGIN", "PLAYER_LOGOUT", "PLAYER_ENTERING_WORLD", "LOOT_READY", "LOOT_OPENED", "LOOT_CLOSED",
+    "BAG_UPDATE_DELAYED", "PLAYER_MONEY", "QUEST_TURNED_IN",
     "PLAYER_FLAGS_CHANGED", "UNIT_INVENTORY_CHANGED", "PLAYER_INTERACTION_MANAGER_FRAME_SHOW",
     "PLAYER_INTERACTION_MANAGER_FRAME_HIDE" }) do
     pcall(events.RegisterEvent, events, e)
