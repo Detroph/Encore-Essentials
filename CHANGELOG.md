@@ -1,5 +1,10 @@
 # Encore Essentials
 
+## Unreleased
+
+- Encore-Loot is removed, with `/encore loot`, its key binding, its Encore window tile and Setup entry. Delete the old EncoreEssentials_Loot folder if it is still there.
+- The quest rewards Encore noted for Encore-Loot are no longer recorded, and `/encore forgetquests` is gone.
+
 ## 1.1.1
 
 Hotfix:

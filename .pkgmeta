@@ -4,7 +4,6 @@ package-as: EncoreEssentials
 
 move-folders:
   EncoreEssentials/EncoreEssentials: EncoreEssentials
-  EncoreEssentials/EncoreEssentials_Loot: EncoreEssentials_Loot
   EncoreEssentials/EncoreEssentials_Stonks: EncoreEssentials_Stonks
   EncoreEssentials/EncoreEssentials_PvP: EncoreEssentials_PvP
   EncoreEssentials/EncoreEssentials_Professions: EncoreEssentials_Professions
@@ -17,7 +16,7 @@ required-dependencies:
   - questiedb
 
 ignore:
-  # Encore-DB's old data: not released. Encore-Loot has its own database (built by tools/loot-db/build.py).
+  # Encore-DB's old data: not released (Encore-Professions' recipe build reads it).
   - EncoreEssentials_DB
   - tools
   - docs

@@ -19,21 +19,10 @@ local function loadProfessions()
     return Encore:LoadModule("Professions", "EncoreEssentials_Professions", L.PROFESSIONS_MISSING)
 end
 
--- The modules shown in the window, in order. New modules are added here (Encore-Loot's tile goes first, where
--- Encore-DB's was).
+-- The modules shown in the window, in order. New modules are added here.
 -- short: one line on what it does; slash: its command; buttons: { label, onClick, tooltip } (label may be a
 -- function for a switch); options: returns its options page; needs: the module it can't load without.
 Encore.MODULE_LIST = {
-    {
-        name = "Encore-Loot",
-        folder = "EncoreEssentials_Loot",
-        icon = MEDIA .. "encore-db-icon",
-        desc = L.MODULE_LOOT_DESC,
-        short = L.SETUP_LOOT_SHORT,
-        slash = "/encore loot",
-        missing = L.LOOT_MISSING,
-        buttons = { { L.HUB_OPEN, function() Encore:ToggleLoot() end } },
-    },
     {
         name = "Encore-Stonks",
         folder = "EncoreEssentials_Stonks",
