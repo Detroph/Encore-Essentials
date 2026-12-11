@@ -7,6 +7,9 @@ local L = ns.L
 -- Newest first. A version here is the tag without the leading v ("0.2.6.1-beta" is written "0.2.6.1").
 -- A full release (three numbers) sums up its betas: players updating to it see only that entry.
 local NOTES = {
+    { version = "1.1.2", lines = {
+        "Encore-Loot is removed. Delete the old EncoreEssentials_Loot folder if it is still there.",
+    } },
     { version = "1.1.1", lines = {
         "Encore-Farm: the clock only starts when you press Start, and a running clock comes back paused after a logout or reload.",
     } },

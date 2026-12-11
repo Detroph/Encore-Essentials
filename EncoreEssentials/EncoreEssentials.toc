@@ -24,5 +24,4 @@ Share.lua
 Questie.lua
 Hub.lua
 Minimap.lua
-QuestRewards.lua
 Options.lua

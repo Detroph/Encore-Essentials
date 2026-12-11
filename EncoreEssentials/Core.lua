@@ -18,7 +18,6 @@ local CHAT_PREFIX = "|cffeb9339Encore|r: "
 -- Key binding names (Bindings.xml)
 _G.BINDING_HEADER_ENCORE = L.BIND_HEADER
 _G.BINDING_NAME_ENCORE_TOGGLE_HUB = L.BIND_HUB
-_G.BINDING_NAME_ENCORE_TOGGLE_LOOT = L.BIND_LOOT
 _G.BINDING_NAME_ENCORE_TOGGLE_STONKS = L.BIND_STONKS
 _G.BINDING_NAME_ENCORE_TOGGLE_PVP = L.BIND_PVP
 _G.BINDING_NAME_ENCORE_PVP_HISTORY = L.BIND_PVP_HISTORY
@@ -98,8 +97,11 @@ local function migrate(db)
         if s.widgetLook == "blizz" then s.widgetLook = "encore" end
         -- The wishlist was removed (Dec 2026): its list and settings go with it.
         s.wishAlerts, s.wishAlertOff = nil, nil
+        -- Encore-Loot was removed (Dec 2026): its window settings go with it.
+        s.lootWindow = nil
     end
     db.wishlist = nil
+    db.questRewards = nil -- noted quest rewards only fed Encore-Loot
     -- Future schema upgrades go here, one step per version:
     -- if db.schema < 2 then ... db.schema = 2 end
 end
@@ -136,7 +138,7 @@ function Encore:SetLook(key)
     StaticPopup_Show("ENCORE_RELOAD_LOOK")
 end
 
--- Settings only. What Encore has learned is kept: quest rewards seen at quest givers (questRewards), login count
+-- Settings only. What Encore has learned is kept: login count
 -- and Encore-DB's boss portrait cache.
 function Encore:ResetDB()
     local db = EncoreEssentialsDB
@@ -150,12 +152,6 @@ function Encore:ResetDB()
     EncoreEssentialsDB = db
     self:InitDB()
     if self.RefreshMinimapButton then self:RefreshMinimapButton() end
-end
-
--- Forgets the quest rewards Encore noted at quest givers and in the quest log (Encore-Loot falls back to its data).
-function Encore:ForgetQuestRewards()
-    if type(EncoreEssentialsDB) == "table" then EncoreEssentialsDB.questRewards = {} end
-    if self.QuestRewards then self.QuestRewards.version = self.QuestRewards.version + 1 end
 end
 
 -- A unit's whole name. On WoW Forever UnitName gives the first name and the surname apart, while chat and addon
@@ -196,12 +192,6 @@ function Encore:LoadModule(name, folder, missingMessage)
     return self.modules[name]
 end
 
--- Opens or closes Encore-Loot (the dungeon journal). It loads the first time it is opened.
-function Encore:ToggleLoot()
-    local loot = self:LoadModule("Loot", "EncoreEssentials_Loot", L.LOOT_MISSING)
-    if loot then loot:Toggle() end
-end
-
 -- Opens or closes Encore-Stonks (auction price graphs). It loads with the game so it can record every scan.
 function Encore:ToggleStonks()
     local stonks = self:LoadModule("Stonks", "EncoreEssentials_Stonks", L.STONKS_MISSING)
@@ -221,14 +211,12 @@ end
 ---------------------------------------------------------------------------
 local function showHelp()
     Encore:Print(L.HELP_HEADER)
-    DEFAULT_CHAT_FRAME:AddMessage(L.HELP_LOOT)
     DEFAULT_CHAT_FRAME:AddMessage(L.HELP_STONKS)
     DEFAULT_CHAT_FRAME:AddMessage(L.HELP_MINIMAP)
     DEFAULT_CHAT_FRAME:AddMessage(L.HELP_OPTIONS)
     DEFAULT_CHAT_FRAME:AddMessage(L.HELP_LOOK)
     DEFAULT_CHAT_FRAME:AddMessage(L.HELP_INFO)
     DEFAULT_CHAT_FRAME:AddMessage(L.HELP_RESET)
-    DEFAULT_CHAT_FRAME:AddMessage(L.HELP_FORGET_QUESTS)
     DEFAULT_CHAT_FRAME:AddMessage(L.HELP_WHATSNEW)
     DEFAULT_CHAT_FRAME:AddMessage(L.HELP_SETUP)
     DEFAULT_CHAT_FRAME:AddMessage(L.HELP_SELFTEST)
@@ -244,15 +232,10 @@ local COMMANDS = {
         Encore:ResetDB()
         Encore:Print(L.RESET_DONE)
     end,
-    forgetquests = function()
-        Encore:ForgetQuestRewards()
-        Encore:Print(L.FORGET_QUESTS_DONE)
-    end,
     whatsnew = function() Encore:ShowWhatsNew() end,
     setup = function() Encore:ShowSetup() end,
     export = function() Encore:ShowExport() end,
     import = function() Encore:ShowImport() end,
-    loot = function() Encore:ToggleLoot() end,
     stonks = function() Encore:ToggleStonks() end,
     selftest = function()
         local T = _G.EncoreQoL and _G.EncoreQoL.SelfTest
