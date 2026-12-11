@@ -1,6 +1,9 @@
 # Encore Essentials
 
-## 1.1.2-beta
+## 1.2.0
+
+Main release with everything from 1.1.2-beta:
+
 
 - Encore-Loot is removed, with `/encore loot`, its key binding, its Encore window tile and Setup entry. Delete the old EncoreEssentials_Loot folder if it is still there.
 - The quest rewards Encore noted for Encore-Loot are no longer recorded, and `/encore forgetquests` is gone.
