@@ -228,7 +228,7 @@ local function showStrip(list, entries)
     strip:SetWidth(width)
     -- every entry gets the same slot (boss strips); profession strips give the player's own professions a wide
     -- slot with name and skill under the icon, and the rest a narrow icon-only slot (e.small)
-    local wide, narrow, nWide, nNarrow = 76, 76, 0, 0
+    local wide, narrow, nWide, nNarrow = nil, 76, 0, 0
     for _, e in ipairs(entries) do if e.small then nNarrow = nNarrow + 1 else nWide = nWide + 1 end end
     if nNarrow > 0 then
         -- the named ones come first: the small icons shrink (down to 30) before the named slots do
