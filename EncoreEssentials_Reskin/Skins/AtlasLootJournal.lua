@@ -1,0 +1,410 @@
+-- Encore-Reskin: AtlasLoot, the Journal strip (Det's picks, 2026-12-12: the "Journal strip" look for dungeons and the
+-- "Profession strip" for crafting). Only while AtlasLoot draws the Encore Soft theme (Skins/AtlasLoot.lua).
+--
+-- A strip above AtlasLoot's loot list:
+--   Dungeons and Raids  a round portrait for every boss of the open dungeon (the game draws it from the creature's
+--                       display ID); the open boss is ringed in Encore red and gold, rare bosses in silver. A click
+--                       opens that boss.
+--   Crafting            a round icon for every profession, the player's skill under the ones they have; a click
+--                       opens that profession. Each recipe row then gets a bar on its left in the colour the
+--                       recipe has for the player's skill (orange, yellow, green, grey; red = skill too low).
+-- Everything goes through what AtlasLoot's window offers: its selection widgets (GUI.frame.boss, .subCatSelect),
+-- its loot data (AtlasLoot.ItemDB), its recipe data (AtlasLoot.Data.Profession) and its window's own refresh
+-- (GUI.Nav.Refresh / LayoutItems, hooked after they run). AtlasLoot is GPL v2 only: none of its code is copied.
+local _, ns = ...
+local R, UI = ns.R, ns.UI
+
+local J = {}
+R.AtlasLootJournal = J
+
+local KEY = "encoresoft"
+local STRIP_H = 92
+local MEDIA = "Interface\\AddOns\\EncoreEssentials\\Media\\"
+local RING = MEDIA .. "soft-ring"
+local DISC = MEDIA .. "soft-corner"
+local MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+local UNKNOWN = "Interface\\Icons\\INV_Misc_QuestionMark"
+local NO_PORTRAIT = "Interface\\Icons\\INV_Box_01" -- a strip entry that is no single creature (trash, a chest)
+
+-- recipe colours for the player's skill: can't learn yet, orange, yellow, green, grey
+local SKILL_COLOURS = {
+    low = { 0.80, 0.25, 0.25 }, orange = { 1.0, 0.50, 0.25 }, yellow = { 1.0, 1.0, 0.0 },
+    green = { 0.25, 0.75, 0.25 }, grey = { 0.50, 0.50, 0.50 },
+}
+
+local function AL() return _G.AtlasLoot end
+local function nav() return AL().GUI.Nav end
+local function frame() return AL().GUI.frame end
+
+-- Only in the Encore Soft theme, and only while AtlasLoot's Atlas Nav window is the one in use.
+local function active()
+    local theme = AL().GUI.NavTheme
+    local n = nav()
+    return theme and theme.active and theme.active.key == KEY and n and n.active and n.list ~= nil
+end
+
+local function selectedId(widget)
+    local s = widget and widget.selected
+    if type(s) == "table" then return s[2] end
+    return s
+end
+
+local function moduleKind()
+    local f = frame()
+    local module = f and f.moduleSelect and f.moduleSelect.selectedId
+    if type(module) ~= "string" then return nil end
+    if module:find("DungeonsAndRaids", 1, true) then return "dungeons", module end
+    if module:find("Crafting", 1, true) then return "crafting", module end
+    return nil, module
+end
+
+-- the data AtlasLoot holds for the open instance (a dungeon, or a profession)
+local function instanceData(module)
+    local db = AL().ItemDB
+    local data = db and db.Get and db:Get(module)
+    local id = frame().subCatSelect.selectedId
+    return data and id and data[id], id
+end
+
+---------------------------------------------------------------------------
+-- The player's profession skills, by the (localised) profession name the game gives
+---------------------------------------------------------------------------
+local function playerSkills()
+    local skills = {}
+    if GetProfessions and GetProfessionInfo then
+        for _, index in pairs({ GetProfessions() }) do
+            local name, _, rank, max = GetProfessionInfo(index)
+            if name then skills[name] = { rank = rank, max = max } end
+        end
+    end
+    if GetNumSkillLines and GetSkillLineInfo then
+        for i = 1, GetNumSkillLines() do
+            local name, header, _, rank, _, _, max = GetSkillLineInfo(i)
+            if name and not header and not skills[name] then skills[name] = { rank = rank, max = max } end
+        end
+    end
+    return skills
+end
+
+local function plain(text)
+    if type(text) ~= "string" then return "" end
+    return (text:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
+end
+
+---------------------------------------------------------------------------
+-- The strip and its round buttons
+---------------------------------------------------------------------------
+local strip
+
+local function ring(b, size, layer, sub)
+    local t = b:CreateTexture(nil, layer, nil, sub)
+    t:SetTexture(RING)
+    t:SetSize(size, size)
+    t:SetPoint("TOP", b, "TOP", 0, -(b.ringTop - (size - b.size) / 2))
+    return t
+end
+
+local function newButton(parent)
+    local P = UI.SoftPalette()
+    local b = CreateFrame("Button", nil, parent)
+    b.size = 44
+    b.ringTop = 6
+    b:SetSize(70, STRIP_H)
+    b.shadow = b:CreateTexture(nil, "BACKGROUND")
+    b.shadow:SetTexture(DISC)
+    b.shadow:SetVertexColor(0, 0, 0, 0.45)
+    b.pic = b:CreateTexture(nil, "ARTWORK")
+    b.pic:SetSize(b.size, b.size)
+    b.pic:SetPoint("TOP", b, "TOP", 0, -b.ringTop)
+    b.shadow:SetSize(b.size + 6, b.size + 6)
+    b.shadow:SetPoint("CENTER", b.pic, "CENTER", 0, -2)
+    b.mask = b:CreateMaskTexture()
+    b.mask:SetTexture(MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    b.mask:SetAllPoints(b.pic)
+    b.outer = ring(b, b.size + 8, "OVERLAY", 1) -- gold, only on the open one
+    b.inner = ring(b, b.size + 4, "OVERLAY", 2)
+    b.label = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    b.label:SetPoint("TOP", b.pic, "BOTTOM", 0, -6)
+    b.label:SetWidth(68)
+    b.label:SetMaxLines(2)
+    b.label:SetJustifyV("TOP")
+    b.sub = b:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    b.sub:SetPoint("TOP", b.label, "BOTTOM", 0, -1)
+    b.hl = b:CreateTexture(nil, "HIGHLIGHT")
+    b.hl:SetTexture(DISC)
+    b.hl:SetAllPoints(b.pic)
+    b.hl:SetVertexColor(1, 0.95, 0.85, 0.12)
+    b.palette = P
+    b:SetScript("OnEnter", function(self)
+        if not self.tip then return end
+        GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+        GameTooltip:SetText(self.tip, P.GOLD[1], P.GOLD[2], P.GOLD[3])
+        if self.tip2 then GameTooltip:AddLine(self.tip2, P.INK[1], P.INK[2], P.INK[3], true) end
+        GameTooltip:Show()
+    end)
+    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    b:SetScript("OnClick", function(self) if self.onClick then self.onClick() end end)
+    return b
+end
+
+-- look: "open" (red and gold), "rare" (silver), "have" (sand), "off" (dim)
+local function paint(b, look)
+    local P = b.palette
+    b.pic:SetDesaturated(look == "off")
+    b.pic:SetAlpha(look == "off" and 0.45 or 1)
+    if look == "open" then
+        b.outer:SetVertexColor(P.GOLD[1], P.GOLD[2], P.GOLD[3], 1); b.outer:Show()
+        b.inner:SetVertexColor(P.PICKED[1] * 1.3, P.PICKED[2] * 1.3, P.PICKED[3] * 1.3, 1)
+        b.label:SetTextColor(P.GOLD[1], P.GOLD[2], P.GOLD[3])
+    else
+        b.outer:Hide()
+        local c = look == "rare" and { 0.79, 0.80, 0.82 } or P.COPPER
+        b.inner:SetVertexColor(c[1], c[2], c[3], look == "off" and 0.3 or 0.9)
+        local t = look == "rare" and c or (look == "off" and P.DIM or P.INK)
+        b.label:SetTextColor(t[1], t[2], t[3])
+    end
+end
+
+local function setPicture(b, displayId, icon)
+    b.pic:RemoveMaskTexture(b.mask)
+    if displayId and SetPortraitTextureFromCreatureDisplayID then
+        SetPortraitTextureFromCreatureDisplayID(b.pic, displayId)
+        b.pic:SetTexCoord(0, 1, 0, 1)
+    else
+        b.pic:SetTexture(icon or UNKNOWN)
+        b.pic:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+        b.pic:AddMaskTexture(b.mask)
+    end
+end
+
+local function buildStrip(list)
+    local P = UI.SoftPalette()
+    strip = CreateFrame("Frame", nil, list.parent)
+    strip:SetSize(list.scroll:GetWidth(), STRIP_H)
+    local band = strip:CreateTexture(nil, "BACKGROUND")
+    band:SetAllPoints()
+    band:SetColorTexture(0, 0, 0, 0.18)
+    local line = strip:CreateTexture(nil, "BORDER")
+    line:SetPoint("BOTTOMLEFT"); line:SetPoint("BOTTOMRIGHT")
+    line:SetHeight(1)
+    line:SetColorTexture(P.EDGE[1], P.EDGE[2], P.EDGE[3], 0.10)
+    strip.buttons = {}
+    strip:Hide()
+
+    -- the list moves down under the strip while it shows: AtlasLoot lays its list out in Fit, so the skin adjusts
+    -- the list after each Fit (the list's own height and scroll range follow viewH)
+    local fit = list.Fit
+    list.Fit = function(self, ...)
+        fit(self, ...)
+        if strip:IsShown() then
+            self.viewH = self.viewH - STRIP_H
+            local w, x = self.scroll:GetWidth(), 0
+            self.scroll:ClearAllPoints()
+            self.scroll:SetPoint("TOPLEFT", self.parent, "TOPLEFT", x, self.lift - STRIP_H)
+            self.scroll:SetSize(w, self.viewH)
+        end
+        strip:ClearAllPoints()
+        strip:SetPoint("TOPLEFT", self.parent, "TOPLEFT", 0, self.lift)
+    end
+end
+
+local function showStrip(list, entries)
+    local wasShown = strip:IsShown()
+    if #entries == 0 then
+        strip:Hide()
+        if wasShown then list:Fit(); nav():LayoutItems() end
+        return
+    end
+    strip:Show()
+    if not wasShown then
+        list:Fit()
+        nav():LayoutItems() -- its scroll range was worked out for the taller list
+    end
+    local width = list.scroll:GetWidth()
+    strip:SetWidth(width)
+    local step = math.min(76, width / #entries)
+    local x = (width - step * #entries) / 2
+    for i, e in ipairs(entries) do
+        local b = strip.buttons[i]
+        if not b then
+            b = newButton(strip)
+            strip.buttons[i] = b
+        end
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", strip, "TOPLEFT", x + (i - 1) * step + (step - 70) / 2, 0)
+        setPicture(b, e.displayId, e.icon)
+        b.label:SetText(e.name or "")
+        -- crowded strips keep only the open one's name; the rest show it on hover
+        b.label:SetShown(e.showName ~= false and (step >= 60 or e.look == "open"))
+        b.sub:SetText(e.sub or "")
+        b.tip, b.tip2, b.onClick = e.name, e.tip2, e.onClick
+        paint(b, e.look)
+        b:Show()
+    end
+    for i = #entries + 1, #strip.buttons do strip.buttons[i]:Hide() end
+end
+
+---------------------------------------------------------------------------
+-- What the strip shows
+---------------------------------------------------------------------------
+local function bossEntries(module)
+    local f = frame()
+    local inst = instanceData(module)
+    local widget = f.boss
+    local open = selectedId(widget)
+    local out = {}
+    for _, e in ipairs(widget.data or {}) do
+        local item = inst and inst.items and inst.items[e.id]
+        local display = item and type(item.DisplayIDs) == "table" and type(item.DisplayIDs[1]) == "table" and item.DisplayIDs[1][1]
+        local rare = item and item.specialType == "rare"
+        local level = item and item.Level
+        local id = e.id
+        out[#out + 1] = {
+            name = plain(e.name_org or e.name),
+            displayId = display,
+            icon = NO_PORTRAIT,
+            look = id == open and "open" or (rare and "rare" or "have"),
+            tip2 = (level and ("Level " .. level) or nil),
+            onClick = function() if selectedId(widget) ~= id then widget:SetSelected(id) end end,
+        }
+    end
+    return out
+end
+
+-- a profession's icon: the icon AtlasLoot gives its first recipe
+local iconCache = {}
+local function professionIcon(module, id)
+    if iconCache[id] then return iconCache[id] end
+    local db = AL().ItemDB
+    local data = db and db.Get and db:Get(module)
+    local inst = data and data[id]
+    local Prof = AL().Data and AL().Data.Profession
+    local icon
+    if inst and inst.items and Prof and Prof.GetIcon then
+        for _, group in ipairs(inst.items) do
+            for _, rows in pairs(group) do
+                if type(rows) == "table" and type(rows[1]) == "table" and type(rows[1][2]) == "number" then
+                    if Prof.IsProfessionSpell(rows[1][2]) then icon = Prof.GetIcon(rows[1][2]) end
+                    break
+                end
+            end
+            if icon then break end
+        end
+    end
+    iconCache[id] = icon or UNKNOWN
+    return iconCache[id]
+end
+
+local function professionEntries(module)
+    local f = frame()
+    local widget = f.subCatSelect
+    local open = widget.selectedId
+    local skills = playerSkills()
+    local out, have, other = {}, {}, {}
+    for _, cat in ipairs(widget.data or {}) do
+        for _, e in ipairs(cat) do
+            local name = plain(e.name_org or e.name)
+            local skill = skills[name]
+            local id = e.id
+            local entry = {
+                name = name,
+                icon = professionIcon(module, id),
+                showName = skill ~= nil or id == open,
+                sub = skill and (skill.rank .. " / " .. skill.max) or nil,
+                look = id == open and "open" or (skill and "have" or "off"),
+                tip2 = skill and ("Your skill: " .. skill.rank .. " / " .. skill.max) or "Not learned",
+                onClick = function() if widget.selectedId ~= id then widget:SetSelected(id, true) end end,
+            }
+            local list = skill and have or other
+            list[#list + 1] = entry
+        end
+    end
+    -- the player's professions first, the rest in AtlasLoot's order
+    for _, e in ipairs(have) do out[#out + 1] = e end
+    for _, e in ipairs(other) do out[#out + 1] = e end
+    return out
+end
+
+---------------------------------------------------------------------------
+-- Recipe rows: a bar in the recipe's colour for the player's skill
+---------------------------------------------------------------------------
+local function skillColour(spell, rank)
+    local Prof = AL().Data and AL().Data.Profession
+    local d = Prof and Prof.GetProfessionData and Prof.GetProfessionData(spell)
+    if not d or not rank then return nil end
+    local learn, yellow, grey = d[3] or 0, d[4] or 0, d[5] or 0
+    if yellow <= 0 and grey <= 0 then return nil end
+    local green = yellow + (grey - yellow) / 2
+    if rank < learn then return SKILL_COLOURS.low end
+    if rank < yellow then return SKILL_COLOURS.orange end
+    if rank < green then return SKILL_COLOURS.yellow end
+    if rank < grey then return SKILL_COLOURS.green end
+    return SKILL_COLOURS.grey
+end
+
+local function colourRows(kind, module)
+    local itemFrame = AL().GUI.ItemFrame and AL().GUI.ItemFrame.frame
+    local buttons = itemFrame and itemFrame.ItemButtons
+    if not buttons then return end
+    local rank
+    if kind == "crafting" then
+        local inst = instanceData(module)
+        local skill = inst and playerSkills()[plain(inst.name)]
+        rank = skill and skill.rank
+    end
+    for _, b in ipairs(buttons) do
+        local c = rank and b:IsShown() and b.SpellID and skillColour(b.SpellID, rank)
+        if c then
+            if not b.encoreSkill then
+                b.encoreSkill = b:CreateTexture(nil, "OVERLAY")
+                b.encoreSkill:SetWidth(3)
+                b.encoreSkill:SetPoint("TOPLEFT", 0, -3)
+                b.encoreSkill:SetPoint("BOTTOMLEFT", 0, 3)
+            end
+            b.encoreSkill:SetColorTexture(c[1], c[2], c[3], 1)
+            b.encoreSkill:Show()
+        elseif b.encoreSkill then
+            b.encoreSkill:Hide()
+        end
+    end
+end
+
+---------------------------------------------------------------------------
+-- After AtlasLoot refreshes its window
+---------------------------------------------------------------------------
+local function update()
+    if not active() then
+        if strip and strip:IsShown() then strip:Hide(); nav().list:Fit(); nav():LayoutItems() end
+        return
+    end
+    local list = nav().list
+    if not strip then buildStrip(list) end
+    local kind, module = moduleKind()
+    local entries = {}
+    if kind == "dungeons" then
+        entries = bossEntries(module)
+    elseif kind == "crafting" then
+        entries = professionEntries(module)
+    end
+    showStrip(list, entries)
+end
+
+local function safe(fn)
+    return function()
+        local ok, err = pcall(fn)
+        if not ok then geterrorhandler()("Encore-Reskin (AtlasLoot strip): " .. tostring(err)) end
+    end
+end
+
+-- Called once the Encore Soft theme is registered (Skins/AtlasLoot.lua).
+function J.Hook()
+    local n = nav()
+    if not n or J.hooked then return end
+    J.hooked = true
+    hooksecurefunc(n, "Refresh", safe(update))
+    hooksecurefunc(n, "LayoutItems", safe(function()
+        if not active() then return end
+        local kind, module = moduleKind()
+        colourRows(kind, module)
+    end))
+end

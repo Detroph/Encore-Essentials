@@ -104,6 +104,7 @@ local function register()
     registered = true
     Theme.Register(KEY, definition())
     hookChoice()
+    if R.AtlasLootJournal then R.AtlasLootJournal.Hook() end
     -- AtlasLoot drew its window before the theme existed (Encore-Reskin loaded after it): say why the pick shows
     -- AtlasLoot's default look this session
     local db = _G.AtlasLoot.db and _G.AtlasLoot.db.GUI

@@ -48,7 +48,7 @@ Open everything from the Encore crest on the minimap, the game's addon list butt
 - **Train all** (starts off): a button on trainers that learns everything available, with the total cost.
 
 ### Encore-Reskin
-- **Encore's look for other addons:** Baganator (with Syndicator), RestedXP Guides (an Encore theme to pick in RestedXP > Themes), Layer-Swap, LFG Forever, Journalator and PallyPower (three layouts). They follow your Encore look (Encore or Soft). AtlasLoot gets an Encore Soft theme to pick in its own theme list (`/al themes`).
+- **Encore's look for other addons:** Baganator (with Syndicator), RestedXP Guides (an Encore theme to pick in RestedXP > Themes), Layer-Swap, LFG Forever, Journalator and PallyPower (three layouts). They follow your Encore look (Encore or Soft). AtlasLoot gets an Encore Soft theme to pick in its own theme list (`/al themes`), with a strip of boss portraits for dungeons and of professions (with your skill) for crafting.
 - **Every skin starts off.** One switch per addon in the Encore-Reskin window (`/ereskin`, or its tile in the Encore window; the same switches are in Options > AddOns > Encore Essentials > Encore-Reskin); a change takes effect after a reload, and the window's Reload UI button lights up when one is waiting. Encore never changes the other addons' own settings.
 
 ### Minimap button
