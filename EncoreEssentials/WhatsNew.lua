@@ -7,6 +7,10 @@ local L = ns.L
 -- Newest first. A version here is the tag without the leading v ("0.2.6.1-beta" is written "0.2.6.1").
 -- A full release (three numbers) sums up its betas: players updating to it see only that entry.
 local NOTES = {
+    { version = "1.3.0", lines = {
+        "Encore-Stonks: fixed \"constant table overflow\" on big realms; the price history is now saved packed.",
+        "Encore-Stonks: a saved file that fails to load is no longer overwritten. Follow the chat warning to restore the .bak copy.",
+    } },
     { version = "1.2.0", lines = {
         "Main release with the 1.1.2 beta.",
         "Encore-Loot is removed. Delete the old EncoreEssentials_Loot folder if it is still there.",
