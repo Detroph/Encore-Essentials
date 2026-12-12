@@ -5,14 +5,18 @@
 --   Dungeons and Raids  a round portrait for every boss of the open dungeon (the game draws it from the creature's
 --                       display ID); the open boss is ringed in Encore red and gold, rare bosses in silver. A click
 --                       opens that boss.
---   Crafting            a round icon for every profession, the player's skill under the ones they have; a click
---                       opens that profession. Each recipe row then gets a bar on its left in the colour the
---                       recipe has for the player's skill (orange, yellow, green, grey; red = skill too low).
+--   Crafting            the player's professions as large round icons with name and skill, the others as small
+--                       dimmed icons; a click opens that profession. Each recipe row then shows its name and a bar
+--                       in the colour the recipe has for the player's skill (orange, yellow, green, grey; red =
+--                       skill too low), the crafted item's kind under the name, and at the right the four
+--                       skill-up points with where it is learned (from Encore-Professions, when that is on).
 -- Everything goes through what AtlasLoot's window offers: its selection widgets (GUI.frame.boss, .subCatSelect),
 -- its loot data (AtlasLoot.ItemDB), its recipe data (AtlasLoot.Data.Profession) and its window's own refresh
 -- (GUI.Nav.Refresh / LayoutItems, hooked after they run). AtlasLoot is GPL v2 only: none of its code is copied.
 local _, ns = ...
 local R, UI = ns.R, ns.UI
+
+local format = string.format
 
 local J = {}
 R.AtlasLootJournal = J
@@ -222,21 +226,50 @@ local function showStrip(list, entries)
     end
     local width = list.scroll:GetWidth()
     strip:SetWidth(width)
-    local step = math.min(76, width / #entries)
-    local x = (width - step * #entries) / 2
+    -- every entry gets the same slot (boss strips); profession strips give the player's own professions a wide
+    -- slot with name and skill under the icon, and the rest a narrow icon-only slot (e.small)
+    local wide, narrow, nWide, nNarrow = 76, 76, 0, 0
+    for _, e in ipairs(entries) do if e.small then nNarrow = nNarrow + 1 else nWide = nWide + 1 end end
+    if nNarrow > 0 then
+        -- the named ones come first: the small icons shrink (down to 30) before the named slots do
+        narrow = math.max(30, math.min(46, (width - 8 - nWide * 90) / nNarrow))
+        wide = nWide > 0 and math.min(96, (width - 8 - narrow * nNarrow) / nWide) or 0
+    else
+        wide = math.min(76, width / #entries)
+    end
+    local used = wide * nWide + narrow * nNarrow
+    local gap = nNarrow > 0 and nWide > 0 and math.max(0, math.min(18, width - used - 8)) or 0
+    local x = (width - used - gap) / 2
     for i, e in ipairs(entries) do
         local b = strip.buttons[i]
         if not b then
             b = newButton(strip)
             strip.buttons[i] = b
         end
+        local slot = e.small and narrow or wide
+        local size = e.small and math.min(32, slot - 6) or 44
+        b.size = size
+        b.pic:SetSize(size, size)
+        b.shadow:SetSize(size + 6, size + 6)
+        b.outer:SetSize(size + 8, size + 8)
+        b.inner:SetSize(size + 4, size + 4)
+        local top = b.ringTop + (e.small and (44 - size) / 2 or 0)
+        b.pic:ClearAllPoints(); b.pic:SetPoint("TOP", b, "TOP", 0, -top)
+        b.outer:ClearAllPoints(); b.outer:SetPoint("CENTER", b.pic, "CENTER")
+        b.inner:ClearAllPoints(); b.inner:SetPoint("CENTER", b.pic, "CENTER")
+        b:SetWidth(math.max(slot, size + 8))
         b:ClearAllPoints()
-        b:SetPoint("TOPLEFT", strip, "TOPLEFT", x + (i - 1) * step + (step - 70) / 2, 0)
+        b:SetPoint("TOP", strip, "TOPLEFT", x + slot / 2, 0)
+        x = x + slot
+        if e.small == false and entries[i + 1] and entries[i + 1].small then x = x + gap end
         setPicture(b, e.displayId, e.icon)
+        b.label:SetWidth(math.max(slot - 4, 40))
         b.label:SetText(e.name or "")
         -- crowded strips keep only the open one's name; the rest show it on hover
-        b.label:SetShown(e.showName ~= false and (step >= 60 or e.look == "open"))
+        local showName = e.showName ~= false and not e.small and (wide >= 56 or e.look == "open")
+        b.label:SetShown(showName)
         b.sub:SetText(e.sub or "")
+        b.sub:SetShown(showName)
         b.tip, b.tip2, b.onClick = e.name, e.tip2, e.onClick
         paint(b, e.look)
         b:Show()
@@ -271,16 +304,31 @@ local function bossEntries(module)
     return out
 end
 
--- a profession's icon: the icon AtlasLoot gives its first recipe
+-- A profession's icon: the game's own icon for the profession spell (by AtlasLoot's instance key, so it works in
+-- every language); else the icon AtlasLoot gives the profession's first recipe.
+local PROFESSION_SPELLS = {
+    Alchemy = 2259, Blacksmithing = 2018, Enchanting = 7411, Engineering = 4036, Tailoring = 3908,
+    Leatherworking = 2108, Mining = 2575, Herbalism = 2366, Skinning = 8613, Cooking = 2550, FirstAid = 3273,
+    Fishing = 7620, RoguePoisons = 2842,
+}
+-- class professions show only for that class
+local CLASS_ONLY = { RoguePoisons = "ROGUE", MageScrolls = "MAGE" }
+
+local function spellIcon(spell)
+    if C_Spell and C_Spell.GetSpellTexture then return C_Spell.GetSpellTexture(spell) end
+    return _G.GetSpellTexture and _G.GetSpellTexture(spell)
+end
+
 local iconCache = {}
 local function professionIcon(module, id)
     if iconCache[id] then return iconCache[id] end
+    local key = type(id) == "string" and id:gsub("Forever$", "") or ""
+    local icon = PROFESSION_SPELLS[key] and spellIcon(PROFESSION_SPELLS[key])
     local db = AL().ItemDB
     local data = db and db.Get and db:Get(module)
     local inst = data and data[id]
     local Prof = AL().Data and AL().Data.Profession
-    local icon
-    if inst and inst.items and Prof and Prof.GetIcon then
+    if not icon and inst and inst.items and Prof and Prof.GetIcon then
         for _, group in ipairs(inst.items) do
             for _, rows in pairs(group) do
                 if type(rows) == "table" and type(rows[1]) == "table" and type(rows[1][2]) == "number" then
@@ -300,26 +348,30 @@ local function professionEntries(module)
     local widget = f.subCatSelect
     local open = widget.selectedId
     local skills = playerSkills()
+    local _, class = UnitClass("player")
     local out, have, other = {}, {}, {}
     for _, cat in ipairs(widget.data or {}) do
         for _, e in ipairs(cat) do
-            local name = plain(e.name_org or e.name)
-            local skill = skills[name]
             local id = e.id
-            local entry = {
-                name = name,
-                icon = professionIcon(module, id),
-                showName = skill ~= nil or id == open,
-                sub = skill and (skill.rank .. " / " .. skill.max) or nil,
-                look = id == open and "open" or (skill and "have" or "off"),
-                tip2 = skill and ("Your skill: " .. skill.rank .. " / " .. skill.max) or "Not learned",
-                onClick = function() if widget.selectedId ~= id then widget:SetSelected(id, true) end end,
-            }
-            local list = skill and have or other
-            list[#list + 1] = entry
+            local key = type(id) == "string" and id:gsub("Forever$", "") or ""
+            if not CLASS_ONLY[key] or CLASS_ONLY[key] == class then
+                local name = plain(e.name_org or e.name)
+                local skill = skills[name]
+                local entry = {
+                    name = name,
+                    icon = professionIcon(module, id),
+                    small = skill == nil,
+                    sub = skill and (skill.rank .. " / " .. skill.max) or nil,
+                    look = id == open and "open" or (skill and "have" or "off"),
+                    tip2 = skill and ("Your skill: " .. skill.rank .. " / " .. skill.max) or "Not learned",
+                    onClick = function() if widget.selectedId ~= id then widget:SetSelected(id, true) end end,
+                }
+                local list = skill and have or other
+                list[#list + 1] = entry
+            end
         end
     end
-    -- the player's professions first, the rest in AtlasLoot's order
+    -- the player's professions first (wide, named), then the rest as small dimmed icons, in AtlasLoot's order
     for _, e in ipairs(have) do out[#out + 1] = e end
     for _, e in ipairs(other) do out[#out + 1] = e end
     return out
@@ -342,31 +394,104 @@ local function skillColour(spell, rank)
     return SKILL_COLOURS.grey
 end
 
+local function hex(c) return format("|cff%02x%02x%02x", c[1] * 255, c[2] * 255, c[3] * 255) end
+
+-- the four skill-up points, in their colours: orange from, yellow from, green from, grey from
+local function pips(spell)
+    local Prof = AL().Data and AL().Data.Profession
+    local d = Prof and Prof.GetProfessionData and Prof.GetProfessionData(spell)
+    if not d then return nil end
+    local learn, yellow, grey = d[3] or 0, d[4] or 0, d[5] or 0
+    if yellow <= 0 and grey <= 0 then return learn > 0 and (hex(SKILL_COLOURS.orange) .. learn .. "|r") or nil end
+    local green = math.floor(yellow + (grey - yellow) / 2)
+    return format("%s%d|r  %s%d|r  %s%d|r  %s%d|r", hex(SKILL_COLOURS.orange), learn, hex(SKILL_COLOURS.yellow), yellow,
+        hex(SKILL_COLOURS.green), green, hex(SKILL_COLOURS.grey), grey)
+end
+
+-- where a recipe is learned, from Encore-Professions' trainer and vendor list when that module is on
+local function learnFrom(profName, spell)
+    local P = _G.EncoreProfessions
+    if not (P and P.RecipeSource) then return nil end
+    local how, cost = P.RecipeSource(profName, spell)
+    if how == nil then return "Drop, quest or reputation" end
+    if how == "a" then return "Known from the start" end
+    local money = cost and cost > 0 and UI.Coins and ("  " .. UI.Coins(cost, true)) or ""
+    if how == "t" then return "Trainer" .. money end
+    return "Vendor pattern" .. money
+end
+
+-- the crafted item's kind, as the game names it (Flask, Chest, Two-Hand ...)
+local function itemKind(itemID)
+    if not (itemID and C_Item.GetItemInfoInstant) then return nil end
+    local _, _, subType, equipLoc = C_Item.GetItemInfoInstant(itemID)
+    local slot = equipLoc and equipLoc ~= "" and _G[equipLoc]
+    if slot and subType and subType ~= "" and subType ~= slot then return subType .. ", " .. slot end
+    return slot or subType
+end
+
+-- A recipe row as in the picked draft: the name in the recipe's colour for the player's skill, the item's kind under
+-- it, and at the right the four skill-up points with where to learn it below. AtlasLoot sets the row's texts again
+-- on every refresh, so the original look comes back by itself when the theme is changed.
+local function decorate(b, rank, profName)
+    local on = b:IsShown() and b.SpellID and b.type ~= "secButton"
+    local c = on and rank and skillColour(b.SpellID, rank)
+    if c then
+        if not b.encoreSkill then
+            b.encoreSkill = b:CreateTexture(nil, "OVERLAY")
+            b.encoreSkill:SetWidth(3)
+            b.encoreSkill:SetPoint("TOPLEFT", 0, -3)
+            b.encoreSkill:SetPoint("BOTTOMLEFT", 0, 3)
+        end
+        b.encoreSkill:SetColorTexture(c[1], c[2], c[3], 1)
+        b.encoreSkill:Show()
+        local name = plain(b.name:GetText())
+        if name ~= "" then b.name:SetText(hex(c) .. name) end
+    elseif b.encoreSkill then
+        b.encoreSkill:Hide()
+    end
+    local points = on and pips(b.SpellID)
+    if not points then
+        if b.encorePips then b.encorePips:Hide(); b.encoreFrom:Hide() end
+        return
+    end
+    if not b.encorePips then
+        b.encorePips = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        b.encorePips:SetPoint("TOPRIGHT", b, "TOPRIGHT", -10, -6)
+        b.encorePips:SetJustifyH("RIGHT")
+        b.encoreFrom = b:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+        b.encoreFrom:SetPoint("TOPRIGHT", b.encorePips, "BOTTOMRIGHT", 0, -3)
+        b.encoreFrom:SetJustifyH("RIGHT")
+        local P = UI.SoftPalette()
+        b.encoreFrom:SetTextColor(P.DIM[1], P.DIM[2], P.DIM[3])
+    end
+    b.encorePips:SetText(points)
+    b.encoreFrom:SetText(learnFrom(profName, b.SpellID) or "")
+    b.encorePips:Show(); b.encoreFrom:Show()
+    b.extra:SetText(itemKind(b.ItemID) or "")
+end
+
+local function undecorate(b)
+    if b.encoreSkill then b.encoreSkill:Hide() end
+    if b.encorePips then b.encorePips:Hide(); b.encoreFrom:Hide() end
+end
+
+local function craftingInfo(module)
+    local inst = instanceData(module)
+    local profName = inst and plain(inst.name)
+    local skill = profName and playerSkills()[profName]
+    return skill and skill.rank, profName
+end
+
 local function colourRows(kind, module)
     local itemFrame = AL().GUI.ItemFrame and AL().GUI.ItemFrame.frame
     local buttons = itemFrame and itemFrame.ItemButtons
     if not buttons then return end
-    local rank
-    if kind == "crafting" then
-        local inst = instanceData(module)
-        local skill = inst and playerSkills()[plain(inst.name)]
-        rank = skill and skill.rank
+    if kind ~= "crafting" then
+        for _, b in ipairs(buttons) do undecorate(b) end
+        return
     end
-    for _, b in ipairs(buttons) do
-        local c = rank and b:IsShown() and b.SpellID and skillColour(b.SpellID, rank)
-        if c then
-            if not b.encoreSkill then
-                b.encoreSkill = b:CreateTexture(nil, "OVERLAY")
-                b.encoreSkill:SetWidth(3)
-                b.encoreSkill:SetPoint("TOPLEFT", 0, -3)
-                b.encoreSkill:SetPoint("BOTTOMLEFT", 0, 3)
-            end
-            b.encoreSkill:SetColorTexture(c[1], c[2], c[3], 1)
-            b.encoreSkill:Show()
-        elseif b.encoreSkill then
-            b.encoreSkill:Hide()
-        end
-    end
+    local rank, profName = craftingInfo(module)
+    for _, b in ipairs(buttons) do decorate(b, rank, profName) end
 end
 
 ---------------------------------------------------------------------------
@@ -433,7 +558,21 @@ local function hookRecipes()
     local Button = AL().Button
     local prof = Button and Button.GetType and Button:GetType("Profession")
     if not prof or not prof.OnEnter or not prof.OnMouseAction then return end
-    local onEnter, onAction = prof.OnEnter, prof.OnMouseAction
+    local onEnter, onAction, refresh = prof.OnEnter, prof.OnMouseAction, prof.Refresh
+    if refresh then
+        -- a row whose item was still loading is refreshed again later: dress it again then
+        prof.Refresh = function(button, ...)
+            local r = refresh(button, ...)
+            if active() and button.type ~= "secButton" then
+                local kind, module = moduleKind()
+                if kind == "crafting" then
+                    local rank, profName = craftingInfo(module)
+                    decorate(button, rank, profName)
+                end
+            end
+            return r
+        end
+    end
     prof.OnEnter = function(button, ...)
         if button.type == "secButton" or not button.ItemID then return onEnter(button, ...) end
         local tip = AL().Tooltip.GetTooltip()
