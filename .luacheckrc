@@ -25,7 +25,7 @@ read_globals = {
     StaticPopupDialogs = { other_fields = true, read_only = false },
     SlashCmdList = { other_fields = true, read_only = false },
     ColorPickerFrame = { other_fields = true, read_only = false },
-    "Baganator", "IsLoggedIn", "PanelTemplates_DeselectTab", "PanelTemplates_SelectTab",
+    "Baganator", "AuctionHouseFrame", "IsLoggedIn", "PanelTemplates_DeselectTab", "PanelTemplates_SelectTab",
     "ATTACHMENTS_MAX_RECEIVE", "AcceptGroup", "AcceptQuest", "AcceptResurrect", "AcknowledgeAutoAcceptQuest",
     "Ambiguate", "Auctionator", "AuraUtil", "BANK_CONTAINER", "BossBanner", "BreakUpLargeNumbers",
     "BuyMerchantItem", "BuyTrainerService", "CANCEL", "CHAT_FRAMES", "CLASS_ICON_TCOORDS", "CUSTOM_CLASS_COLORS",

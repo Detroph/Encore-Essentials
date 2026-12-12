@@ -396,11 +396,72 @@ local function safe(fn)
     end
 end
 
+---------------------------------------------------------------------------
+-- Recipe rows (Det, 2026-12-12): hovering shows the item the recipe makes, as the game's item tooltip, with the
+-- recipe's skill ranks under it; Shift-click searches the auction house for that item when it is open, and links the
+-- item in chat otherwise. Other clicks keep AtlasLoot's own actions. Wraps AtlasLoot's "Profession" button type
+-- (AtlasLoot.Button:GetType), only for the main row, not the small second button.
+---------------------------------------------------------------------------
+local CALLER = "Encore-Reskin"
+
+local function itemLink(id)
+    local _, link = C_Item.GetItemInfo(id)
+    return link, C_Item.GetItemNameByID and C_Item.GetItemNameByID(id)
+end
+
+local function searchAuctionHouse(name)
+    local api = Auctionator and Auctionator.API and Auctionator.API.v1
+    if api and api.MultiSearchExact and pcall(api.MultiSearchExact, CALLER, { name }) then return end
+    local bar = AuctionHouseFrame and AuctionHouseFrame.SearchBar
+    if not bar then return end
+    if bar.SetSearchText then bar:SetSearchText(name) elseif bar.SearchBox then bar.SearchBox:SetText(name) end
+    if bar.StartSearch then bar:StartSearch() end
+end
+
+local function linkOrSearch(id)
+    local link, name = itemLink(id)
+    if AuctionHouseFrame and AuctionHouseFrame:IsShown() then
+        if name or link then searchAuctionHouse(name or link:match("%[(.-)%]")) end
+        return
+    end
+    if not link then return end
+    local insert = (ChatFrameUtil and ChatFrameUtil.InsertLink) or ChatEdit_InsertLink
+    if not (insert and insert(link)) and ChatFrame_OpenChat then ChatFrame_OpenChat(link) end
+end
+
+local function hookRecipes()
+    local Button = AL().Button
+    local prof = Button and Button.GetType and Button:GetType("Profession")
+    if not prof or not prof.OnEnter or not prof.OnMouseAction then return end
+    local onEnter, onAction = prof.OnEnter, prof.OnMouseAction
+    prof.OnEnter = function(button, ...)
+        if button.type == "secButton" or not button.ItemID then return onEnter(button, ...) end
+        local tip = AL().Tooltip.GetTooltip()
+        tip:ClearLines()
+        tip:SetOwner(button, "ANCHOR_RIGHT", -(button:GetWidth() * 0.5), 5)
+        tip:SetHyperlink("item:" .. button.ItemID)
+        local P = AL().Data and AL().Data.Profession
+        local ranks = P and P.GetColorSkillRank and P.GetColorSkillRank(button.SpellID)
+        if ranks then tip:AddLine(" "); tip:AddLine(ranks) end
+        tip:AddLine("Shift-click: link in chat, or search the auction house", 0.62, 0.58, 0.56)
+        tip:Show()
+    end
+    prof.OnMouseAction = function(button, mouseButton, ...)
+        if mouseButton == "LeftButton" and IsShiftKeyDown() and button.type ~= "secButton" and button.ItemID then
+            linkOrSearch(button.ItemID)
+            return
+        end
+        return onAction(button, mouseButton, ...)
+    end
+end
+
 -- Called once the Encore Soft theme is registered (Skins/AtlasLoot.lua).
 function J.Hook()
     local n = nav()
     if not n or J.hooked then return end
     J.hooked = true
+    local ok, err = pcall(hookRecipes)
+    if not ok then geterrorhandler()("Encore-Reskin (AtlasLoot recipes): " .. tostring(err)) end
     hooksecurefunc(n, "Refresh", safe(update))
     hooksecurefunc(n, "LayoutItems", safe(function()
         if not active() then return end
