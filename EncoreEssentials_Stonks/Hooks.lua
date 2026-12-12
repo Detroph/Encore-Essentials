@@ -308,6 +308,9 @@ SlashCmdList.ENCORESTONKS = function(input)
         report()
     elseif cmd == "debug" then
         report()
+    elseif cmd == "startfresh" then
+        Stonks:StartFresh()
+        print("|cffd9a066Encore-Stonks|r starts a new price history; it is saved from the next logout.")
     elseif cmd == "watch" or cmd == "watchlist" then
         if Stonks.ShowWatchlist then Stonks:ShowWatchlist() end
     else

@@ -142,7 +142,24 @@ function Stonks:PackSavedData(d)
     end
 end
 
+-- A file the game refused to load (too big for an older Stonks, damaged) arrives as nil, just like a first install.
+-- The core addon's saved data remembers that Stonks saved realm data before, so the two can be told apart. After a
+-- failed load Stonks still runs this session, but saves nothing over the file and warns, so the player can put
+-- back the .bak copy (WoW keeps the previous save as EncoreEssentials_Stonks.lua.bak) before it is overwritten.
+local function coreDB() return type(EncoreEssentialsDB) == "table" and EncoreEssentialsDB or nil end
+
+function Stonks:StartFresh()
+    self.loadFailed = nil
+    local core = coreDB()
+    if core then core.stonksSaved = false end
+end
+
 local function initDB()
+    local core = coreDB()
+    -- Before this marker existed (it is set from the first logout with this version), any earlier Encore session
+    -- (seenVersion) stands in for it: Stonks is on by default, so a missing file there most likely failed to load.
+    local savedBefore = core and (core.stonksSaved or (core.stonksSaved == nil and core.seenVersion ~= nil))
+    if type(EncoreStonksDB) ~= "table" and savedBefore then Stonks.loadFailed = true end
     if type(EncoreStonksDB) ~= "table" then EncoreStonksDB = {} end
     db = EncoreStonksDB
     Stonks:UnpackSavedData(db)
@@ -467,10 +484,25 @@ events:SetScript("OnEvent", function(self, event, arg1)
         end
         C_Timer.After(3, function() hookGaveUp = true end)
         Stonks:MigrateSavedData()
+        if Stonks.loadFailed then
+            C_Timer.After(8, function()
+                if not Stonks.loadFailed then return end
+                Encore:Print("|cffff5555Encore-Stonks could not load its saved price history.|r Nothing new is saved "
+                    .. "until this is sorted. Log out, then in WTF\\Account\\<account>\\SavedVariables replace "
+                    .. "EncoreEssentials_Stonks.lua with EncoreEssentials_Stonks.lua.bak. If you deleted the file on "
+                    .. "purpose, type /stonks startfresh.")
+            end)
+        end
         C_Timer.After(10, function() Stonks:Prune() end)
     elseif event == "PLAYER_LOGOUT" then
         Stonks:FlushPending()
-        pcall(Stonks.PackSavedData, Stonks, db) -- on an error the data is saved unpacked, as before
+        if Stonks.loadFailed then
+            EncoreStonksDB = nil -- don't save this session's near-empty data over a file that may still be restored
+        else
+            pcall(Stonks.PackSavedData, Stonks, db) -- on an error the data is saved unpacked, as before
+            local core = coreDB()
+            if core and type(db.realms) == "table" and next(db.realms) then core.stonksSaved = true end
+        end
     end
 end)
 events:RegisterEvent("ADDON_LOADED")
