@@ -1,5 +1,12 @@
 # Encore Essentials
 
+## 1.2.1
+
+Hotfix:
+
+- Encore-Stonks: fixed "constant table overflow" when the game loads Stonks' saved data. Realms with very many items (around 68,000, mostly from guild sync) made the file too big for the game to read. Stonks now saves its price history in a packed form, so the file stays well under that limit.
+- Encore-Stonks: if its saved file ever fails to load, Stonks no longer saves an empty history over it. It warns in chat to replace `EncoreEssentials_Stonks.lua` with `EncoreEssentials_Stonks.lua.bak` in your SavedVariables folder (with the game closed); `/stonks startfresh` starts a new history if you deleted the file on purpose.
+
 ## 1.2.0
 
 Main release with everything from 1.1.2-beta:
