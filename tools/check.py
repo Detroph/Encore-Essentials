@@ -21,7 +21,7 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ADDONS = sorted(d for d in os.listdir(ROOT) if d.startswith("EncoreEssentials") and os.path.isdir(os.path.join(ROOT, d)))
+ADDONS = sorted(d for d in os.listdir(ROOT) if d.lstrip("!").startswith("EncoreEssentials") and os.path.isdir(os.path.join(ROOT, d)))
 SHIP_TYPES = {".lua", ".toc", ".xml", ".tga", ".blp", ".ttf", ".otf", ".txt", ".md", ".png", ".jpg", ".ogg", ".mp3"}
 MAX_FILE = 4 * 1024 * 1024
 problems = []

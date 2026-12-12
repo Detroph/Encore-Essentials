@@ -11,7 +11,7 @@ for _, key in ipairs(R.order) do
     local def = R.skins[key]
     if R.Installed(def) then
         list[#list + 1] = { kind = "checkbox", key = "Reskin_" .. key, name = def.name, default = false,
-            tooltip = def.about .. "\n\nIt follows the look picked for Encore (Encore or Soft).",
+            tooltip = def.about .. "\n\n" .. (def.lookNote or "It follows the look picked for Encore (Encore or Soft)") .. ".",
             get = function() return R.IsOn(key) end,
             set = function(v) R.SetOn(key, v) end }
         if key == "pallypower" and R.PALLY_STYLES then

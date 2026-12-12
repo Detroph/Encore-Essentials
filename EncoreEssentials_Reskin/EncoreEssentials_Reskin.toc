@@ -17,5 +17,6 @@ Skins\LayerSwap.lua
 Skins\LFGForever.lua
 Skins\Journalator.lua
 Skins\PallyPower.lua
+Skins\AtlasLoot.lua
 Window.lua
 Options.lua

@@ -73,7 +73,7 @@ local function buildCard(parent, key, y)
     c:EnableMouse(true)
     UI.Tooltip(c, def.name, function()
         if not installed then return (def.about or "") .. "\n\n" .. ("Install %s to use this skin."):format(def.name) end
-        return (def.about or "") .. "\n\nIt follows the look picked for Encore (Encore or Soft) and takes effect after a reload."
+        return (def.about or "") .. "\n\n" .. (def.lookNote or "It follows the look picked for Encore (Encore or Soft)") .. " and takes effect after a reload."
     end)
 
     c.switch = UI.Switch(c, function(self)

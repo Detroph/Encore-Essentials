@@ -44,6 +44,18 @@ local LOOK_COLOURS = {
 local MODERN_EDGE = { 0.88, 0.79, 0.66 }
 local SOFT_EDGE_A = 0.14
 function UI.IsSoft() return UI.look == "modern" end
+-- The Soft look's colours whatever look is in use, for other addons' theme systems that take a palette (Encore-Reskin's
+-- AtlasLoot theme): the look colours above plus the window pane, its title-bar tint and the hairline. Fresh tables.
+function UI.SoftPalette()
+    local p = {}
+    for k, c in pairs(LOOK_COLOURS.modern) do p[k] = { c[1], c[2], c[3] } end
+    p.PANE = { 0.125, 0.10, 0.084 }
+    p.BAR = { 0.88, 0.79, 0.66, 0.05 }
+    p.EDGE = { MODERN_EDGE[1], MODERN_EDGE[2], MODERN_EDGE[3], SOFT_EDGE_A }
+    p.PICKED = { 0.52, 0.19, 0.26 }
+    p.WIDGET_EDGE = { 0.23, 0.19, 0.16 }
+    return p
+end
 -- Where a window's own content starts. The Encore frame has the portrait in the top-left corner; Soft has the round
 -- medallion there (UI.SOFT_LEFT / UI.SOFT_TOP, set with it below). TitleInset: left edge of a strip beside the
 -- portrait (tabs, header text); PaneTop: the top of a full-width pane under the title.

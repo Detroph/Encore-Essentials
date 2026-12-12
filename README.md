@@ -11,7 +11,7 @@ Encore Essentials is the addon suite of **Encore**, a Horde guild on the EU PvP 
 | `EncoreEssentials_Farm/` | Encore-Farm | Gold per hour while you farm (Raw profit and Potential profit at auction prices from Auctionator or Encore-Stonks), crafting included, and a Farm history of the sessions you keep. `/efarm`. |
 | `EncoreEssentials_PvP/` | Encore-PvP | Battleground timers for Alterac Valley and Arathi Basin, a resurrection timer, enemy bars and battleground history. `/epvp` opens its settings. |
 | `EncoreEssentials_Professions/` | Encore-Professions | A levelling guide beside the profession window: the cheapest or fastest route of trainer and vendor recipes with where to learn them, an Auctionator shopping list, where to farm for Mining, Herbalism, Skinning and Fishing (`/eprof`), plus one-button fishing and Train all (`/eprof fishing`). |
-| `EncoreEssentials_Reskin/` | Encore-Reskin | Gives other popular addons (Baganator, RestedXP Guides, Layer-Swap, LFG Forever, Journalator, PallyPower) Encore's look. Every skin is off until you turn it on (`/ereskin`). |
+| `EncoreEssentials_Reskin/` | Encore-Reskin | Gives other popular addons (Baganator, RestedXP Guides, Layer-Swap, LFG Forever, Journalator, PallyPower, AtlasLoot) Encore's look. Every skin is off until you turn it on (`/ereskin`). `!EncoreEssentials_Early` only makes it load before AtlasLoot. |
 
 Open everything from the Encore crest on the minimap, the game's addon list button, or `/encore`.
 
@@ -48,7 +48,7 @@ Open everything from the Encore crest on the minimap, the game's addon list butt
 - **Train all** (starts off): a button on trainers that learns everything available, with the total cost.
 
 ### Encore-Reskin
-- **Encore's look for other addons:** Baganator (with Syndicator), RestedXP Guides (an Encore theme to pick in RestedXP > Themes), Layer-Swap, LFG Forever, Journalator and PallyPower (three layouts). They follow your Encore look (Encore or Soft).
+- **Encore's look for other addons:** Baganator (with Syndicator), RestedXP Guides (an Encore theme to pick in RestedXP > Themes), Layer-Swap, LFG Forever, Journalator and PallyPower (three layouts). They follow your Encore look (Encore or Soft). AtlasLoot gets an Encore Soft theme to pick in its own theme list (`/al themes`).
 - **Every skin starts off.** One switch per addon in the Encore-Reskin window (`/ereskin`, or its tile in the Encore window; the same switches are in Options > AddOns > Encore Essentials > Encore-Reskin); a change takes effect after a reload, and the window's Reload UI button lights up when one is waiting. Encore never changes the other addons' own settings.
 
 ### Minimap button

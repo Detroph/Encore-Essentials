@@ -1,0 +1,5 @@
+-- Encore-Reskin (early load): this addon holds no code. The game loads addons in folder-name order, so AtlasLoot (A)
+-- would load before Encore-Reskin (E), and AtlasLoot builds its window and fixes its theme while it loads, before
+-- Encore-Reskin could add the Encore Soft theme. The "!" at the start of this folder's name puts it first in that
+-- order, and its dependency on Encore-Reskin makes the game load Encore-Reskin (and Encore Essentials) before it,
+-- so before AtlasLoot. The theme itself is EncoreEssentials_Reskin\Skins\AtlasLoot.lua.

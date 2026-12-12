@@ -1,0 +1,10 @@
+## Interface: 16001
+## Title: |cffeb9339Encore|r-Reskin (early load)
+## Notes: Loads Encore-Reskin before AtlasLoot, so Encore-Reskin's Encore Soft theme is in AtlasLoot's theme list. Has no settings of its own.
+## Author: Encore
+## X-License: GPL-3.0
+## Version: @project-version@
+## IconTexture: Interface\AddOns\EncoreEssentials\Media\encore-reskin-icon
+## Dependencies: EncoreEssentials_Reskin
+
+Early.lua
