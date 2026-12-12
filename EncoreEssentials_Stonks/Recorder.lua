@@ -71,9 +71,81 @@ local function realmKey()
     return (GetRealmName() or "?") .. " " .. (UnitFactionGroup("player") or "")
 end
 
+-- Packed storage. Lua 5.1 loads a saved-variables file as one chunk, and a chunk can hold at most 262,143 distinct
+-- constants (every distinct key and value string). With one saved string per item in each of these sections, a
+-- realm with ~68k items went over that limit and the game refused the whole file ("constant table overflow").
+-- So at logout each section is saved as a few long strings ("key^value~key^value~...", PACK_CHUNK entries each) in
+-- realm.packed[section], and at load they are unpacked back into the plain tables the rest of the addon uses.
+-- Entries that don't fit the format (a non-string, or one holding ^ or ~) stay in the plain table.
+local PACKED_SECTIONS = { "items", "agg", "stat", "sum", "guild", "baseline" }
+local PACK_CHUNK = 500
+
+local function unpackRealm(r)
+    local packed = r.packed
+    r.packed = nil
+    if type(packed) ~= "table" then return end
+    for section, chunks in pairs(packed) do
+        local t = r[section]
+        if type(t) ~= "table" then t = {}; r[section] = t end
+        if type(chunks) == "table" then
+            for _, chunk in ipairs(chunks) do
+                if type(chunk) == "string" then
+                    for k, v in chunk:gmatch("([^~^]+)%^([^~^]*)~") do
+                        if t[k] == nil then t[k] = v end -- an entry left in the plain table is newer
+                    end
+                end
+            end
+        end
+    end
+end
+
+-- Builds everything first and only then swaps it in, so an error part way leaves the realm as it was.
+local function packRealm(r)
+    local packed, rests = {}, {}
+    for _, section in ipairs(PACKED_SECTIONS) do
+        local t = r[section]
+        if type(t) == "table" then
+            local chunks, buf, n, count, rest = {}, {}, 0, 0, {}
+            for k, v in pairs(t) do
+                if type(k) == "string" and type(v) == "string" and k ~= "" and not k:find("[~^]") and not v:find("[~^]") then
+                    buf[n + 1], buf[n + 2], buf[n + 3], buf[n + 4] = k, "^", v, "~"
+                    n, count = n + 4, count + 1
+                    if count >= PACK_CHUNK then
+                        chunks[#chunks + 1] = table.concat(buf, "", 1, n)
+                        n, count = 0, 0
+                    end
+                else
+                    rest[k] = v
+                end
+            end
+            if count > 0 then chunks[#chunks + 1] = table.concat(buf, "", 1, n) end
+            if #chunks > 0 then packed[section] = chunks end
+            rests[section] = rest
+        end
+    end
+    for section, rest in pairs(rests) do r[section] = rest end
+    if next(packed) then r.packed = packed end
+end
+
+function Stonks:UnpackSavedData(d)
+    if type(d) ~= "table" or type(d.realms) ~= "table" then return end
+    for _, r in pairs(d.realms) do
+        if type(r) == "table" then unpackRealm(r) end
+    end
+end
+
+-- Only at PLAYER_LOGOUT: the plain tables are emptied, so nothing may read them afterwards.
+function Stonks:PackSavedData(d)
+    if type(d) ~= "table" or type(d.realms) ~= "table" then return end
+    for _, r in pairs(d.realms) do
+        if type(r) == "table" then packRealm(r) end
+    end
+end
+
 local function initDB()
     if type(EncoreStonksDB) ~= "table" then EncoreStonksDB = {} end
     db = EncoreStonksDB
+    Stonks:UnpackSavedData(db)
     db.schema = db.schema or Stonks.SCHEMA
     if type(db.settings) ~= "table" then db.settings = {} end
     local keep = db.settings.keepDays
@@ -398,6 +470,7 @@ events:SetScript("OnEvent", function(self, event, arg1)
         C_Timer.After(10, function() Stonks:Prune() end)
     elseif event == "PLAYER_LOGOUT" then
         Stonks:FlushPending()
+        pcall(Stonks.PackSavedData, Stonks, db) -- on an error the data is saved unpacked, as before
     end
 end)
 events:RegisterEvent("ADDON_LOADED")
