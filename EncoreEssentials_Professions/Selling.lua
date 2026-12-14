@@ -773,6 +773,16 @@ function P.BuildSellingView(parent, inner, pad, right)
     pane.sub:SetPoint("TOPLEFT", pane.title, "BOTTOMLEFT", 0, -2)
     pane.sub:SetWidth(right - 16 - 34)
     pane.sub:SetWordWrap(false)
+    -- Hovering the header (icon + name) shows the item tooltip, like the list rows.
+    pane.headHit = CreateFrame("Frame", nil, pane)
+    pane.headHit:SetPoint("TOPLEFT", pane.icon, "TOPLEFT")
+    pane.headHit:SetPoint("BOTTOMRIGHT", pane.sub, "BOTTOMRIGHT")
+    pane.headHit:EnableMouse(true)
+    tip(pane.headHit, function(_, tt)
+        local d = pane.data
+        if not d or not d.item then return false end
+        tt:SetItemByID(d.item)
+    end)
     pane.empty = UI().Text(pane, "GameFontHighlightSmall", "Click a row to see where the money goes.", UI().DIM)
     pane.empty:SetPoint("TOPLEFT", 8, -10)
     pane.empty:SetWidth(right - 16)
