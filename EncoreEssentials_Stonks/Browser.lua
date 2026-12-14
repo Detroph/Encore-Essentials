@@ -643,6 +643,7 @@ end
 
 -- Shift-click an item (bags, chat, Auctionator) while the search box has focus: show that item.
 local function onInsertLink(link)
+    if _G.issecretvalue and _G.issecretvalue(link) then return end -- secret values can't be read on Forever
     if not (searchBox and searchBox:HasFocus() and type(link) == "string") then return end
     local key = link:match("|Hitem:(%d+)")
     if not key then return end

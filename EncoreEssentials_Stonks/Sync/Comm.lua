@@ -177,6 +177,8 @@ function Comm.On(kind, fn) handlers[kind] = fn end
 Comm.accept = function() return true end
 
 function Comm.Receive(prefix, msg, channel, sender)
+    local secret = _G.issecretvalue
+    if secret and (secret(prefix) or secret(msg) or secret(channel) or secret(sender)) then return end
     if prefix ~= Comm.PREFIX or type(msg) ~= "string" then return end
     sender = Comm.Ambiguate(sender)
     if not sender or Comm.IsMe(sender) then return end

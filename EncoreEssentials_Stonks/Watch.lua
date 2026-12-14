@@ -536,6 +536,7 @@ end
 -- Shift-click on an item while the name box has the focus puts the item in (like the auction house search box).
 if ChatEdit_InsertLink then
     hooksecurefunc("ChatEdit_InsertLink", function(link)
+        if _G.issecretvalue and _G.issecretvalue(link) then return end -- secret values can't be read on Forever
         if pop and pop:IsShown() and pop.picker:IsShown() and pop.picker:HasFocus() and type(link) == "string" then
             local id = tonumber(link:match("|Hitem:(%d+)"))
             if id then pop.picker:ClearFocus(); popItem(id); popUpdate() end
