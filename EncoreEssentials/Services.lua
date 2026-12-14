@@ -33,6 +33,8 @@ local function valid(v) return type(v) == "string" and v:match("^%d+%.%d+%.%d+[%
 local lastAnswer = 0
 local told = false
 local function onMessage(_, prefix, msg, channel, sender)
+    local secret = _G.issecretvalue -- WoW Forever can pass secret event values; they can't be tested
+    if secret and (secret(prefix) or secret(msg) or secret(channel) or secret(sender)) then return end
     if prefix ~= PREFIX or channel ~= "GUILD" then return end
     local mine = Encore.version
     if mine == "dev" or type(msg) ~= "string" then return end

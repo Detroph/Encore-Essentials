@@ -28,12 +28,32 @@ local PUBLIC = { SAY = true, YELL = true, EMOTE = true }
 local lastChat
 local restoring = false
 
+-- WoW Forever can hand addon code "secret" values from the chat boxes (focus state, attributes), for example
+-- while Blizzard's own chat code runs during an encounter. Testing or indexing one is a Lua error, so every value
+-- read from a chat box goes through these helpers, and a secret one counts as "not known".
+local issecret = _G.issecretvalue or function() return false end
+local function plain(v)
+    if v == nil or issecret(v) then return nil end
+    return v
+end
+local function focused(box)
+    if not (box and box.HasFocus) then return false end
+    local ok, has = pcall(box.HasFocus, box)
+    return ok and plain(has) == true
+end
+local function attr(box, key)
+    local ok, v = pcall(box.GetAttribute, box, key)
+    v = ok and plain(v) or nil
+    if type(v) ~= "string" then return nil end
+    return v
+end
+
 local function remember(box)
-    if restoring or not box or not box.GetAttribute or not (box.HasFocus and box:HasFocus()) then return end
-    local chatType = box:GetAttribute("chatType")
+    if restoring or type(box) ~= "table" or not box.GetAttribute or not focused(box) then return end
+    local chatType = attr(box, "chatType")
     if not chatType then return end
-    lastChat = { box = box, chatType = chatType, tellTarget = box:GetAttribute("tellTarget"),
-        channelTarget = box:GetAttribute("channelTarget") }
+    lastChat = { box = box, chatType = chatType, tellTarget = attr(box, "tellTarget"),
+        channelTarget = attr(box, "channelTarget") }
 end
 
 -- Every chat edit box: the numbered chat frames and any whisper windows (CHAT_FRAMES lists them all).
@@ -92,7 +112,7 @@ end
 local function insertChat(text)
     hookBoxes()
     for _, box in ipairs(chatBoxes()) do
-        if box:HasFocus() then box:Insert(text); return end
+        if focused(box) then box:Insert(text); return end
     end
     local saved = lastChat
     if saved and saved.box then
@@ -104,7 +124,8 @@ local function insertChat(text)
         box:Insert(text)
         if C_Timer then
             C_Timer.After(0.05, function()
-                if not (box:GetText() or ""):find(text, 1, true) then box:Insert(text) end
+                local current = plain(box:GetText())
+                if type(current) ~= "string" or not current:find(text, 1, true) then box:Insert(text) end
             end)
         end
         return
@@ -116,8 +137,8 @@ local function insertChat(text)
     -- The box shows its default chat; move it to guild when that is say, yell or emote.
     local function fixType()
         for _, box in ipairs(chatBoxes()) do
-            if box:HasFocus() then
-                local chatType = box:GetAttribute("chatType")
+            if focused(box) then
+                local chatType = attr(box, "chatType")
                 if (not chatType or PUBLIC[chatType]) and IsInGuild() then setChat(box, "GUILD") end
                 return
             end
@@ -173,8 +194,7 @@ end
 local PATTERN = "%[Stonks: ([^%]#|]-) #([is])([0-9A-Za-z*=]+)%]"
 
 -- WoW Forever hides some event values as "secret" (chat text during encounters, for example): addon code may not
--- read them, and indexing one is a Lua error. Such events are skipped.
-local issecret = _G.issecretvalue or function() return false end
+-- read them, and indexing one is a Lua error. Such events are skipped (issecret is defined at the top).
 local function filter(_, _, msg, author, ...)
     if issecret(msg) or issecret(author) then return false end
     if type(msg) ~= "string" or not msg:find("[Stonks: ", 1, true) then return false end
