@@ -680,6 +680,54 @@ function UI.SideTab(parent, icon, title, onClick, side)
     return b
 end
 
+---------------------------------------------------------------------------
+-- Module toggle: a module's painted round medallion as an on/off button on a game window (the Encore-Professions
+-- guide on the profession window, the Stonks graph on the auction house). Off: grey and dim. On: full colour with a
+-- gold ring and a soft halo round it (Soft: a paler, quieter sand ring). Hover brightens the medallion.
+-- UI.ModuleToggle(parent, icon, size) -> button with :SetOn(on); the caller sets OnClick and the tooltip.
+---------------------------------------------------------------------------
+UI.GLOW = UI.MEDIA .. "soft-glow"
+local TOGGLE_HALO = {
+    encore = { ring = 0.95, glow = 0.55 },
+    modern = { ring = 0.70, glow = 0.35 },
+}
+function UI.ModuleToggle(parent, icon, size)
+    size = size or 36
+    local look = TOGGLE_HALO[UI.look] or TOGGLE_HALO.encore
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(size, size)
+    -- the halo: a soft glow behind, a thin ring just outside the medallion's edge (soft-ring's line is 1/16 of its size)
+    b.glow = b:CreateTexture(nil, "BACKGROUND")
+    b.glow:SetTexture(UI.GLOW)
+    b.glow:SetSize(size * 1.6, size * 1.6)
+    b.glow:SetPoint("CENTER")
+    b.glow:SetBlendMode("ADD")
+    b.ring = b:CreateTexture(nil, "BORDER")
+    b.ring:SetTexture(UI.MEDIA .. "soft-ring")
+    b.ring:SetSize(size + 6, size + 6)
+    b.ring:SetPoint("CENTER")
+    b.icon = b:CreateTexture(nil, "ARTWORK")
+    b.icon:SetAllPoints()
+    b.icon:SetTexture(icon)
+    local hl = b:CreateTexture(nil, "HIGHLIGHT")
+    hl:SetAllPoints()
+    hl:SetTexture(icon)
+    hl:SetBlendMode("ADD")
+    hl:SetAlpha(0.3)
+    function b:SetOn(on)
+        self.on = on and true or false
+        -- UI.GOLD is the look's own gold (sand in Soft): SetLook changes it in place
+        self.ring:SetVertexColor(UI.GOLD[1], UI.GOLD[2], UI.GOLD[3], look.ring)
+        self.glow:SetVertexColor(UI.GOLD[1], UI.GOLD[2], UI.GOLD[3], look.glow)
+        self.ring:SetShown(self.on)
+        self.glow:SetShown(self.on)
+        self.icon:SetDesaturated(not self.on)
+        if self.on then self.icon:SetVertexColor(1, 1, 1, 1) else self.icon:SetVertexColor(0.6, 0.6, 0.6, 0.85) end
+    end
+    b:SetOn(false)
+    return b
+end
+
 -- The Encore frame on a PortraitFrameTemplate frame: the module's icon in the portrait (the Encore crest unless
 -- given), the frame tinted copper, the gem in the bottom corner.
 -- Soft hides the frame art and draws a rounded warm panel with a slim title bar and the module icon in a round

@@ -20,7 +20,7 @@ Open everything from the Encore crest on the minimap, the game's addon list butt
 ### Encore-Stonks
 - **Hourly price history.** Auctionator keeps one price per item per day; Stonks records every scan by the hour.
 - **Trend, By weekday, By hour and Whole market** charts, with 3, 7 and 14-day moving averages and bars labelled with their % above or below normal.
-- **Docks beside the auction house** and follows your selection in the Browse, Bids and Auctions tabs, the sell slot and Auctionator's Shopping and Selling tabs.
+- **Docks beside the auction house** when you turn it on with the round Stonks button in the auction house title bar (closed by default), and follows your selection in the Browse, Bids and Auctions tabs, the sell slot and Auctionator's Shopping and Selling tabs.
 - **Auction-house-style browser** with categories and your Auctionator shopping lists.
 - **Item tooltips** with the 3, 7 and 14-day averages.
 - **Deals tab in the auction house:** listings under vendor price, or a chosen percentage under the market average, from an Auctionator full scan under 15 minutes old. Click one to buy it right there, one purchase per click, never above the limit.
