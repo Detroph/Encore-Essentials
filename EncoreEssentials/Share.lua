@@ -245,7 +245,7 @@ end
 
 local STONKS_FIELDS = {
     keepDays = { N, enum = { [7] = true, [14] = true, [30] = true } },
-    useAuctionator = B, dockAH = B, dealsTab = B, tooltip = B,
+    useAuctionator = B, ahGraph = B, dealsTab = B, tooltip = B,
     sync = { T, fields = { mode = { S, enum = enumOf({ "share", "receive", "off" }) }, v = { N, min = 0, max = 100 }, muted = { T, each = B } } },
     deals = { T, fields = {
         mode = { S, enum = enumOf({ "vendor", "market" }) }, pct = { N, min = 0, max = 100 },

@@ -779,7 +779,7 @@ local function initRow(btn)
         end
         if mouse == "RightButton" and rowMenu(self, row) then return end
         local first = row.isGroup and row.children[1] or row
-        if Stonks.ShowItem and (Stonks:Settings().dockAH ~= false or (Stonks.PanelShown and Stonks:PanelShown())) then
+        if Stonks.ShowItem and ((Stonks.AHGraphOn and Stonks:AHGraphOn()) or (Stonks.PanelShown and Stonks:PanelShown())) then
             Stonks:ShowItem(first.key or tostring(row.itemID), { follow = true })
         end
         if row.isWatch then

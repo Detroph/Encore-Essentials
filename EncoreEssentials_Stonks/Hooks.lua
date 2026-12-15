@@ -18,12 +18,44 @@ local function safe(fn)
     end
 end
 
-local function docking() return Stonks:Settings().dockAH ~= false end
-local function active() return docking() or Stonks:PanelShown() end
-
 local function ahShown()
     local f = _G.AuctionFrame or _G.AuctionHouseFrame
     return f and f:IsShown()
+end
+
+-- Whether the graph opens with the auction house. Off until the player turns it on, with the Stonks button at the
+-- top of the auction house or in Options; Encore remembers the last choice. (Before 1.3 this was dockAH, on unless
+-- turned off; that old key is left alone, so everyone starts with the graph closed.)
+function Stonks:AHGraphOn() return Stonks:Settings().ahGraph == true end
+local function docking() return Stonks:AHGraphOn() end
+local function active() return docking() or Stonks:PanelShown() end
+
+-- The button on the auction house (made in HookAuctionHouse): lit while the graph is open beside it.
+local ahButton
+local function refreshButton()
+    if ahButton then ahButton:SetOn(ahShown() and Stonks:PanelShown() and true or false) end
+end
+
+function Stonks:SetAHGraph(on)
+    Stonks:Settings().ahGraph = on and true or false
+    if ahShown() then
+        if on then
+            Stonks:ShowPanel()
+            Stonks:DockPanel()
+        elseif Stonks:PanelShown() then
+            -- the Stonks browser keeps its own graph; only a graph opened for the auction house closes
+            local browser = _G.EncoreStonksFrame
+            if browser and browser:IsShown() then Stonks:DockPanel() else Stonks:HidePanel() end
+        end
+    end
+    refreshButton()
+end
+
+-- The graph opened or closed (Panel.lua). Closed with its own close button while the auction house is open: it
+-- stays closed on the next visit too.
+function Stonks:OnPanelToggled(shown)
+    if not shown and ahShown() then Stonks:Settings().ahGraph = false end
+    refreshButton()
 end
 
 -- Several sources can fire for one click; show each item only once per change.
