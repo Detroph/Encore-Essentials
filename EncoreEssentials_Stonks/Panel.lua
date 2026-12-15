@@ -739,8 +739,8 @@ local function openOptions(owner)
             Stonks:InvalidateMarket()
             render()
         end)
-        root:CreateCheckbox("Open beside the auction house", function() return Stonks:Settings().dockAH ~= false end, function()
-            Stonks:Settings().dockAH = Stonks:Settings().dockAH == false
+        root:CreateCheckbox("Open with the auction house", function() return Stonks:AHGraphOn() end, function()
+            Stonks:SetAHGraph(not Stonks:AHGraphOn())
         end)
         root:CreateCheckbox("Show averages in item tooltips", function() return Stonks:Settings().tooltip ~= false end, function()
             Stonks:Settings().tooltip = Stonks:Settings().tooltip == false
@@ -1078,10 +1078,12 @@ local function createPanel()
     frame:HookScript("OnShow", function()
         Stonks:DockPanel()
         render()
+        if Stonks.OnPanelToggled then Stonks:OnPanelToggled(true) end
     end)
     frame:HookScript("OnHide", function()
         GameTooltip:Hide()
         applyPage("graphs") -- the panel always opens on its graphs
+        if Stonks.OnPanelToggled then Stonks:OnPanelToggled(false) end
     end)
 end
 

@@ -18,12 +18,44 @@ local function safe(fn)
     end
 end
 
-local function docking() return Stonks:Settings().dockAH ~= false end
-local function active() return docking() or Stonks:PanelShown() end
-
 local function ahShown()
     local f = _G.AuctionFrame or _G.AuctionHouseFrame
     return f and f:IsShown()
+end
+
+-- Whether the graph opens with the auction house. Off until the player turns it on, with the Stonks button at the
+-- top of the auction house or in Options; Encore remembers the last choice. (Before 1.3 this was dockAH, on unless
+-- turned off; that old key is left alone, so everyone starts with the graph closed.)
+function Stonks:AHGraphOn() return Stonks:Settings().ahGraph == true end
+local function docking() return Stonks:AHGraphOn() end
+local function active() return docking() or Stonks:PanelShown() end
+
+-- The button on the auction house (made in HookAuctionHouse): lit while the graph is open beside it.
+local ahButton
+local function refreshButton()
+    if ahButton then ahButton:SetOn(ahShown() and Stonks:PanelShown() and true or false) end
+end
+
+function Stonks:SetAHGraph(on)
+    Stonks:Settings().ahGraph = on and true or false
+    if ahShown() then
+        if on then
+            Stonks:ShowPanel()
+            Stonks:DockPanel()
+        elseif Stonks:PanelShown() then
+            -- the Stonks browser keeps its own graph; only a graph opened for the auction house closes
+            local browser = _G.EncoreStonksFrame
+            if browser and browser:IsShown() then Stonks:DockPanel() else Stonks:HidePanel() end
+        end
+    end
+    refreshButton()
+end
+
+-- The graph opened or closed (Panel.lua). Closed with its own close button while the auction house is open: it
+-- stays closed on the next visit too.
+function Stonks:OnPanelToggled(shown)
+    if not shown and ahShown() then Stonks:Settings().ahGraph = false end
+    refreshButton()
 end
 
 -- Several sources can fire for one click; show each item only once per change.
@@ -54,12 +86,14 @@ end
 events:SetScript("OnEvent", safe(function(_, event, arg1)
     if event ~= "ADDON_LOADED" then note(event) end
     if event == "AUCTION_HOUSE_SHOW" then
+        Stonks:HookAuctionHouse() -- the Stonks button, the first time
+        C_Timer.After(0, refreshButton)
         if not docking() then return end
         -- Wait a frame so the auction house window is shown and can be anchored to
-        Stonks:HookAuctionHouse()
         C_Timer.After(0, safe(function()
             Stonks:ShowPanel()
             Stonks:DockPanel()
+            refreshButton()
         end))
     elseif event == "AUCTION_HOUSE_CLOSED" then
         C_Timer.After(0, safe(function()
@@ -100,11 +134,44 @@ local function itemFromLocation(location)
     return C_Item.GetItemLink and C_Item.GetItemLink(location) or (C_Item.GetItemID and C_Item.GetItemID(location))
 end
 
+-- The round Stonks button in the auction house's title bar, left of the close button (the search bar fills the row
+-- under it): the kit's module toggle, lit while the graph is open beside the auction house.
+local ICON = "Interface\\AddOns\\EncoreEssentials\\Media\\encore-stonks-icon"
+local function buildButton(ah)
+    local UI = _G.EncoreEssentials and _G.EncoreEssentials.UI
+    if ahButton or not (UI and UI.ModuleToggle) then return end
+    ahButton = UI.ModuleToggle(ah, ICON, 28)
+    _G.EncoreStonksAHButton = ahButton
+    local close = ah.CloseButton or _G.AuctionHouseFrameCloseButton
+    if close then
+        ahButton:SetPoint("RIGHT", close, "LEFT", -6, 0)
+    else
+        ahButton:SetPoint("TOPRIGHT", ah, "TOPRIGHT", -30, 2)
+    end
+    local function raise()
+        ahButton:SetFrameStrata(ah:GetFrameStrata())
+        ahButton:SetFrameLevel(math.min(9000, (ah:GetFrameLevel() or 1) + 1000))
+        refreshButton()
+    end
+    raise()
+    ah:HookScript("OnShow", raise)
+    ahButton:SetScript("OnClick", safe(function()
+        Stonks:SetAHGraph(not Stonks:PanelShown())
+    end))
+    U.tooltip(ahButton, function(tt)
+        tt:SetText("Encore-Stonks", 1, 0.82, 0)
+        tt:AddLine("Opens or closes the price graph beside the auction house. Encore remembers the setting.", 1, 1, 1, true)
+        tt:AddLine("While it is on, the graph opens with the auction house and follows the item you pick.", 1, 1, 1, true)
+        tt:AddLine(Stonks:PanelShown() and "Open" or "Closed", 0.07, 0.78, 0.78)
+    end)
+end
+
 local ahHooked
 function Stonks:HookAuctionHouse()
     local ah = _G.AuctionHouseFrame
     if ahHooked or type(ah) ~= "table" then return end
     ahHooked = true
+    safe(buildButton)(ah)
     -- Browse: clicking a result (opens the item or commodity buy screen)
     if ah.SelectBrowseResult then
         hooksecurefunc(ah, "SelectBrowseResult", safe(function(_, result)

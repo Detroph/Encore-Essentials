@@ -17,6 +17,9 @@ local ICON = "Interface\\AddOns\\EncoreEssentials\\Media\\encore-professions-ico
 local COLOUR = { o = { 1, 0.5, 0.25 }, y = { 1, 1, 0 }, g = { 0.25, 0.75, 0.25 }, x = { 0.5, 0.5, 0.5 } }
 local COLOUR_NAME = { o = "Orange", y = "Yellow", g = "Green", x = "Grey" }
 local MODE_NAME = { cheap = "Cheapest", fast = "Fewest crafts" }
+local MAXED_SKILL = 300 -- from this skill on, the Selling guide is the first tab and the one a profession opens on
+local TAB_ORDER = { normal = { "level", "sell" }, maxed = { "sell", "level" } }
+local TAB_NAME = { level = "Levelling guide", sell = "Selling guide" }
 
 local panel, button
 local view = {}
@@ -449,11 +452,19 @@ local function build()
     view.sell = P.BuildSellingView(panel.well, INNER, PAD, RIGHT)
 
     -- Two pages in tabs along the top, as the profession window has them: the levelling guide and the Selling guide.
-    panel.tabs = UI().Tabs(panel, { "Levelling guide", "Selling guide" }, function(i)
-        P:DB().tab = i == 2 and "sell" or "level"
-        P:Refresh()
-    end)
-    panel.tabs:SetPoint("BOTTOMLEFT", panel, "TOPLEFT", UI().TitleInset(64), -1)
+    -- Once a profession reaches MAXED_SKILL the Selling guide comes first (Det 2026-12-15): two tab rows, one per order,
+    -- and Refresh shows the one that fits.
+    panel.tabRows = {}
+    for key, order in pairs(TAB_ORDER) do
+        local row = UI().Tabs(panel, { TAB_NAME[order[1]], TAB_NAME[order[2]] }, function(i)
+            P:DB().tab = order[i]
+            P:Refresh()
+        end)
+        row:SetPoint("BOTTOMLEFT", panel, "TOPLEFT", UI().TitleInset(64), -1)
+        row.order = order
+        row:Hide()
+        panel.tabRows[key] = row
+    end
     panel.basis = UI().Choice(panel, "Prices", { { "last", "Last scan" }, { "avg", "7-day average" } }, function(value)
         P.SellingDB().basis = value
         P:Refresh()
@@ -971,22 +982,30 @@ end
 ---------------------------------------------------------------------------
 -- Refresh
 ---------------------------------------------------------------------------
-local lastKey
+local lastKey, lastName
 function P:Refresh()
     if button then
-        local on = self:IsOn()
-        button.icon:SetDesaturated(not on)
-        button.icon:SetAlpha(on and 1 or 0.6)
+        button:SetOn(self:IsOn())
     end
     if not (panel and ProfessionsFrame) then return end
     if not (self:IsOn() and ProfessionsFrame:IsShown()) then panel:Hide() return end
     panel:Show()
     local o = self:Open()
+    -- The tab order follows the profession's skill. Switching to another profession opens it on its first tab; a
+    -- tab the player clicks stays picked while that profession is open.
+    local maxed = o and (o.base or 0) >= MAXED_SKILL or false
+    local tabs = panel.tabRows[maxed and "maxed" or "normal"]
+    panel.tabRows.normal:SetShown(not maxed)
+    panel.tabRows.maxed:SetShown(maxed)
+    if o and o.name ~= lastName then
+        self:DB().tab = tabs.order[1]
+    end
+    lastName = o and o.name or lastName
     view.empty:Hide(); view.craft:Hide(); view.gather:Hide(); view.sell:Hide()
     panel.cog:SetShown(o and o.name == "Fishing" and self:DB().tab ~= "sell" and P.HasFishing() or false)
     for _, b in pairs(panel.modes) do b:Hide() end
     local selling = self:DB().tab == "sell"
-    panel.tabs:Select(selling and 2 or 1)
+    tabs:Select(tabs.order[1] == (selling and "sell" or "level") and 1 or 2)
     panel.basis:SetShown(selling)
     if not o then
         panel.title:SetText(selling and "Selling guide" or "Levelling guide")
@@ -1029,10 +1048,12 @@ end
 -- The round Encore button at the top right
 ---------------------------------------------------------------------------
 local function buildButton()
-    button = CreateFrame("Button", "EncoreProfessionsButton", ProfessionsFrame)
+    -- The kit's module toggle: the painted Encore-Professions medallion, grey and dim while the guide is off, in
+    -- colour with a gold halo while it is on.
+    button = UI().ModuleToggle(ProfessionsFrame, ICON, 36)
+    _G.EncoreProfessionsButton = button
     -- Top right, just under the close button, so it shows on every tab of the window (the overview too), and on
     -- a frame level above everything the window's pages draw (their bars and art sit hundreds of levels up).
-    button:SetSize(36, 36)
     local close = ProfessionsFrame.CloseButton or _G.ProfessionsFrameCloseButton
     if close then
         -- Under the title bar, below and just left of the close button.
@@ -1046,16 +1067,7 @@ local function buildButton()
     end
     raise()
     ProfessionsFrame:HookScript("OnShow", raise)
-    -- Just the painted Encore-Professions medallion (it has its own round frame): full colour while the guide is on,
-    -- grey and dimmed while it is off. A brighter copy of the medallion lights it on hover.
-    button.icon = button:CreateTexture(nil, "ARTWORK")
-    button.icon:SetAllPoints()
-    button.icon:SetTexture(ICON)
-    local hl = button:CreateTexture(nil, "HIGHLIGHT")
-    hl:SetAllPoints()
-    hl:SetTexture(ICON)
-    hl:SetBlendMode("ADD")
-    hl:SetAlpha(0.35)
+    button:SetOn(P:IsOn())
     button:SetScript("OnClick", function()
         P:SetOn(not P:IsOn())
     end)

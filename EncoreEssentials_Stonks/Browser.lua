@@ -415,8 +415,8 @@ local function openOptions(owner)
             Stonks:InvalidateMarket()
             renderResults()
         end)
-        root:CreateCheckbox("Open the graph beside the auction house", function() return Stonks:Settings().dockAH ~= false end, function()
-            Stonks:Settings().dockAH = Stonks:Settings().dockAH == false
+        root:CreateCheckbox("Open the graph with the auction house", function() return Stonks:AHGraphOn() end, function()
+            Stonks:SetAHGraph(not Stonks:AHGraphOn())
         end)
         root:CreateCheckbox("Show averages in item tooltips", function() return Stonks:Settings().tooltip ~= false end, function()
             Stonks:Settings().tooltip = Stonks:Settings().tooltip == false
