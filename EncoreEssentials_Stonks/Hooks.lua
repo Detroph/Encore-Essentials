@@ -32,6 +32,7 @@ local function active() return docking() or Stonks:PanelShown() end
 
 -- The button on the auction house (made in HookAuctionHouse): lit while the graph is open beside it.
 local ahButton
+local buildButton -- made with the auction house hooks below; the open event uses it too
 local function refreshButton()
     if ahButton then ahButton:SetOn(ahShown() and Stonks:PanelShown() and true or false) end
 end
@@ -87,7 +88,12 @@ events:SetScript("OnEvent", safe(function(_, event, arg1)
     if event ~= "ADDON_LOADED" then note(event) end
     if event == "AUCTION_HOUSE_SHOW" then
         Stonks:HookAuctionHouse() -- the Stonks button, the first time
-        C_Timer.After(0, refreshButton)
+        -- Made here too, in case the auction house window wasn't ready when the hooks went in
+        if not ahButton then safe(buildButton)(_G.AuctionHouseFrame) end
+        C_Timer.After(0, function()
+            if not ahButton then safe(buildButton)(_G.AuctionHouseFrame) end
+            refreshButton()
+        end)
         if not docking() then return end
         -- Wait a frame so the auction house window is shown and can be anchored to
         C_Timer.After(0, safe(function()
@@ -137,17 +143,28 @@ end
 -- The round Stonks button in the auction house's title bar, left of the close button (the search bar fills the row
 -- under it): the kit's module toggle, lit while the graph is open beside the auction house.
 local ICON = "Interface\\AddOns\\EncoreEssentials\\Media\\encore-stonks-icon"
-local function buildButton(ah)
+local buildProblem -- why the button couldn't be made, for /stonks debug
+function buildButton(ah)
+    if ahButton then return end
+    if type(ah) ~= "table" or not ah.CreateTexture then buildProblem = "no auction house window yet" return end
     local UI = _G.EncoreEssentials and _G.EncoreEssentials.UI
-    if ahButton or not (UI and UI.ModuleToggle) then return end
+    if not (UI and UI.ModuleToggle) then
+        buildProblem = "the Encore UI kit has no ModuleToggle (EncoreEssentials folder older than Encore-Stonks?)"
+        print("|cffd9a066Encore-Stonks|r: the auction house button needs the newest EncoreEssentials folder.")
+        return
+    end
+    buildProblem = nil
     ahButton = UI.ModuleToggle(ah, ICON, 28)
     _G.EncoreStonksAHButton = ahButton
+    -- Left of the close button when it has a place on screen; else the same spot measured from the window's corner
+    -- (close buttons are 24 units, 1 in from the corner).
     local close = ah.CloseButton or _G.AuctionHouseFrameCloseButton
-    if close then
+    if close and close.GetCenter and close:IsShown() then
         ahButton:SetPoint("RIGHT", close, "LEFT", -6, 0)
     else
-        ahButton:SetPoint("TOPRIGHT", ah, "TOPRIGHT", -30, 2)
+        ahButton:SetPoint("TOPRIGHT", ah, "TOPRIGHT", -31, 1)
     end
+    ahButton:Show()
     local function raise()
         ahButton:SetFrameStrata(ah:GetFrameStrata())
         ahButton:SetFrameLevel(math.min(9000, (ah:GetFrameLevel() or 1) + 1000))
@@ -347,6 +364,14 @@ local function report()
     print(P .. "AuctionHouseFrame " .. yes(ah) .. (ah and (", shown " .. yes(ah:IsShown())) or "")
         .. ", AuctionFrame " .. yes(_G.AuctionFrame) .. ", AH hooks " .. yes(ahHooked)
         .. ", Auctionator hooks " .. yes(auctionatorHooked))
+    if ahButton then
+        local l, t = ahButton:GetLeft(), ahButton:GetTop()
+        print(P .. ("AH button shown %s, visible %s, at %s,%s, level %s (AH %s), lit %s"):format(yes(ahButton:IsShown()),
+            yes(ahButton:IsVisible()), tostring(l and math.floor(l)), tostring(t and math.floor(t)), tostring(ahButton:GetFrameLevel()),
+            tostring(ah and ah.GetFrameLevel and ah:GetFrameLevel()), yes(ahButton.on)))
+    else
+        print(P .. "AH button not made: " .. tostring(buildProblem or "the auction house hasn't opened yet"))
+    end
     print(P .. "dock beside AH " .. yes(docking()) .. ", recording " .. yes(Stonks:IsRecording()))
     local panel = _G.EncoreStonksPanel
     if panel then
