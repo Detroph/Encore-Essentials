@@ -19,5 +19,6 @@ Skins\Journalator.lua
 Skins\PallyPower.lua
 Skins\AtlasLoot.lua
 Skins\AtlasLootJournal.lua
+Skins\AtlasLootWindow.lua
 Window.lua
 Options.lua
