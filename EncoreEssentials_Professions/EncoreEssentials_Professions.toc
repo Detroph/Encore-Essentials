@@ -23,3 +23,4 @@ Selling.lua
 Panel.lua
 Fishing.lua
 Trainer.lua
+Options.lua

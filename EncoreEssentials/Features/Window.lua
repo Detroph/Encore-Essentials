@@ -18,12 +18,11 @@ local TREE_ROW = 26         -- one feature row in the tree
 local GROUP_ROW = 22        -- a heading or plain entry in a list
 local CARD_MIN = 380        -- a card column is at least this wide (but there are always two, unless one card)
 local PANE_TOP, PANE_BOTTOM = -62, 34 -- PANE_TOP sits under the medallion in the Soft look, set in create()
-local ICONS = "Interface\\Icons\\"
 
--- Side tabs, top to bottom.
+-- Side tabs, top to bottom, with each module's own Encore icon.
 local SIDE = {
-    { key = "pvp", icon = ICONS .. "INV_BannerPVP_02" },
-    { key = "professions", icon = ICONS .. "Trade_Fishing" },
+    { key = "pvp", icon = Q.MODULES.pvp.icon },
+    { key = "professions", icon = Q.MODULES.professions.icon },
 }
 local TAB_NAME = {}
 for _, t in ipairs(Q.TABS) do TAB_NAME[t.id] = t.name end

@@ -97,10 +97,14 @@ Encore.MODULE_LIST = {
                 if p and p.ShowHistory then p:ShowHistory() end
             end },
         },
+        options = function() return Encore.modules.PvP and Encore.modules.PvP.optionsCategory end,
         status = function()
             local p = Encore.modules.PvP
             local q = _G.EncoreQoL -- the shared feature engine (in the core)
-            if not (p and q and q.features) then return nil end
+            if not (p and q and q.features and q.ready) then return nil end
+            local on = 0
+            for _, f in ipairs(q.order) do if f.tab == "pvp" and f:Saved().on then on = on + 1 end end
+            if on == 0 then return L.STATUS_PVP_NONE, "dim" end
             local h = q.features.bgHistory
             local list = type(EncorePvPDB) == "table" and EncorePvPDB.history
             if h and h.active and type(list) == "table" then return L.STATUS_PVP:format(#list), "good" end
@@ -140,6 +144,7 @@ Encore.MODULE_LIST = {
                 if p and p.OpenFishing then p.OpenFishing() end
             end, L.HUB_FISHING_TIP },
         },
+        options = function() return Encore.modules.Professions and Encore.modules.Professions.optionsCategory end,
         status = function()
             local p = Encore.modules.Professions
             if not (p and p.IsOn) then return nil end

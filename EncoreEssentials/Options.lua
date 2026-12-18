@@ -81,6 +81,25 @@ function Encore:AddOptionsPage(name, list)
     return result
 end
 
+-- Option rows for the feature-window features of one tab ("pvp" or "professions"): a header per section and an on/off
+-- switch per feature. Their settings stay in the feature window; each module's page adds a button that opens it.
+function Encore.FeatureRows(tab)
+    local Q, rows, section = _G.EncoreQoL, {}, nil
+    for _, f in ipairs(Q and Q.order or {}) do
+        if f.tab == tab then
+            if f.section ~= section then
+                section = f.section
+                rows[#rows + 1] = { kind = "header", text = section }
+            end
+            rows[#rows + 1] = { kind = "checkbox", key = "Feature_" .. f.id, name = f.name, default = false,
+                tooltip = (f.desc or "") .. "\n\n" .. L.OPT_FEATURE_TIP,
+                get = function() return Q.ready and f:Saved().on == true end,
+                set = function(v) Q:SetEnabled(f.id, v) end }
+        end
+    end
+    return rows
+end
+
 -- Opens Options > AddOns > Encore Essentials (or a module page from AddOptionsPage).
 function Encore:OpenOptions(category)
     category = category or root

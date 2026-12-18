@@ -242,6 +242,8 @@ function P.RefreshHistory()
 end
 
 function P:ShowHistory()
+    local f = Q.features.bgHistory
+    if f and not f:Saved().on then Q:Print("Battleground history is off, so new games aren't kept. Turn it on in /epvp.") end
     if not win then buildWindow() end
     win:Show()
     P.TrimHistory(Q:Get("bgHistory", "keep"))
