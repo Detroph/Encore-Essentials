@@ -21,7 +21,8 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-ADDONS = sorted(d for d in os.listdir(ROOT) if d.startswith("EncoreEssentials") and os.path.isdir(os.path.join(ROOT, d)))
+# Addon folders are the ones with a .toc (EncoreEssentials_DB only holds Encore-Professions' build input).
+ADDONS = sorted(d for d in os.listdir(ROOT) if d.startswith("EncoreEssentials") and os.path.isfile(os.path.join(ROOT, d, d + ".toc")))
 SHIP_TYPES = {".lua", ".toc", ".xml", ".tga", ".blp", ".ttf", ".otf", ".txt", ".md", ".png", ".jpg", ".ogg", ".mp3"}
 MAX_FILE = 4 * 1024 * 1024
 problems = []
