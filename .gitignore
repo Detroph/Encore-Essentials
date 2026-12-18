@@ -30,3 +30,6 @@ tools/loot/wowhead-*.mjs
 
 # Python wheels (test tooling) never ship
 *.whl
+
+# WoW Forever addon guide: local reference only, master copy in project files
+forever-guide/
