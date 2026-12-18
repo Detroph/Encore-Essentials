@@ -365,8 +365,8 @@ local function windowAverages(days, price, lastDay)
 end
 Stonks.WindowAverages = windowAverages
 
--- beforeDay (a Stonks.DayNumber) leaves out that day and later ones: the Deals tab compares a scan's listings with
--- the averages of the days before it, so the scan's own low prices don't pull the average down.
+-- beforeDay (a Stonks.DayNumber) leaves out that day and later ones, so a scan's own low prices can be compared
+-- with the averages of the days before it.
 function Stonks:ItemStats(key, points, beforeDay)
     key = tostring(key)
     local r = self.realmData

@@ -33,10 +33,6 @@ Encore.MODULE_LIST = {
         missing = L.STONKS_MISSING,
         buttons = {
             { L.HUB_OPEN, function() Encore:ToggleStonks() end },
-            { L.HUB_DEALS, function()
-                local s = stonks()
-                if not (s and s.Deals and s.Deals.Open and s.Deals.Open()) then Encore:Print(L.HUB_DEALS_AH) end
-            end, L.HUB_DEALS_TIP },
         },
         options = function() return stonks() and stonks().optionsCategory end,
         status = function()
@@ -210,7 +206,7 @@ local function bigButton(parent, text, onClick, style)
     return b
 end
 
--- A module button: one that opens a window (Open, Deals, History) closes this window (Det 2026-12-02); a toggle
+-- A module button: one that opens a window (Open, History) closes this window (Det 2026-12-02); a toggle
 -- (a label that changes, like the Professions guide's "Guide: on") keeps it open and refreshes it.
 local function runButton(b)
     b[2]()

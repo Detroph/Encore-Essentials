@@ -245,13 +245,8 @@ end
 
 local STONKS_FIELDS = {
     keepDays = { N, enum = { [7] = true, [14] = true, [30] = true } },
-    useAuctionator = B, ahGraph = B, dealsTab = B, tooltip = B,
+    useAuctionator = B, ahGraph = B, tooltip = B,
     sync = { T, fields = { mode = { S, enum = enumOf({ "share", "receive", "off" }) }, v = { N, min = 0, max = 100 }, muted = { T, each = B } } },
-    deals = { T, fields = {
-        mode = { S, enum = enumOf({ "vendor", "market" }) }, pct = { N, min = 0, max = 100 },
-        avg = { N, enum = { [3] = true, [7] = true, [14] = true } }, minDays = B, greys = B, gear = B,
-        minProfit = { N, min = 0, max = 1e9 },
-    } },
 }
 -- Window places and open tabs stay with each player.
 local SKIP_STONKS = { window = true, tab = true }
