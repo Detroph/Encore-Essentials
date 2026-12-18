@@ -44,9 +44,8 @@ function Q:Print(fmt, ...)
     DEFAULT_CHAT_FRAME:AddMessage("|cffeb9339" .. Q.Name() .. "|r: " .. (select("#", ...) > 0 and fmt:format(...) or fmt))
 end
 
--- Tabs in window order. "overview" is built by the window itself.
+-- Tabs in window order.
 Q.TABS = {
-    { id = "overview", name = "Overview" },
     { id = "pvp", name = "PvP" },
     { id = "professions", name = "Professions" },
 }

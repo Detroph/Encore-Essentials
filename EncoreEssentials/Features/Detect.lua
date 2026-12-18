@@ -71,6 +71,6 @@ function Q:ReportNewOverlaps()
     end
     if #names == 0 then return end
     self.db.seen.overlapDay = today
-    self:Print("Another addon already runs: %s. Turn it off there to use Encore's. %s shows the overview.",
+    self:Print("Another addon already runs: %s. Turn it off there to use Encore's. %s opens the settings.",
         table.concat(names, ", "), Q.Slash())
 end

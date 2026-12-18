@@ -32,7 +32,7 @@ Open everything from the Encore crest on the minimap, the game's addon list butt
 - **Farm history:** Save and stop keeps a session in its own window (`/efarm history`): when, where, how long and both rates, all columns sortable; Clear history asks first.
 
 ### Encore-PvP
-- **Everything starts off.** Turn on only what you want in its settings window (`/epvp`): a tree of sections on the left, a search box and an Overview. When another addon (Capping and others) already does something, its switch is locked and names that addon.
+- **Everything starts off.** Turn on only what you want in its settings window (`/epvp`): a tree of sections on the left with a search box. When another addon (Capping and others) already does something, its switch is locked and names that addon.
 - **Battlegrounds:** Alterac Valley and Arathi Basin frames in four styles each, with win prediction, capture timers, generals' health and officers, and a tooltip on every icon and bar. Right-click to lock or scale, Preview outside a battleground, timers shared with your group and with Capping users. A resurrection timer for every battleground with a "Die now" warning, and enemy bars sorted by kill priority (left-click target, right-click focus, also in combat), each customizable per battleground.
 
 ### Encore-Professions
