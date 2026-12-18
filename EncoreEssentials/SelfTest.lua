@@ -11,9 +11,9 @@ local T = { errors = {}, order = {} }
 Q.SelfTest = T
 
 local ADDONS = { "EncoreEssentials", "EncoreEssentials_PvP", "EncoreEssentials_Professions", "EncoreEssentials_Stonks", "EncoreEssentials_Farm", "EncoreEssentials_Reskin" }
-local OPTION_KINDS = { check = true, slider = true, choice = true, color = true, edit = true, button = true,
+local OPTION_KINDS = { check = true, slider = true, choice = true, button = true,
     note = true, group = true }
-local NEEDS_KEY = { check = true, slider = true, choice = true, color = true, edit = true }
+local NEEDS_KEY = { check = true, slider = true, choice = true }
 
 function T.IsTestBuild()
     local v = tostring(Q.version or ""):lower()

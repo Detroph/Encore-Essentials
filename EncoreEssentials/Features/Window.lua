@@ -62,7 +62,6 @@ local function lower(s) return (type(s) == "string" and s or ""):lower() end
 local function statusWord(f)
     if f.status == "on" then return "On", UI.GREEN end
     if f.status == "locked" then return "In " .. (f.owner or "another addon"), UI.GOLD end
-    if f.status == "replaced" then return "Replaced", UI.GOLD end
     if f.status == "error" then return "Error", { 1, 0.35, 0.30 } end
     return "Off", UI.DIM
 end
@@ -114,7 +113,7 @@ local function noteText(f, o)
 end
 
 -- A setting a player can change (not a heading, note or button)
-local function isSetting(o) return o.kind == "check" or o.kind == "slider" or o.kind == "choice" or o.kind == "color" or o.kind == "edit" end
+local function isSetting(o) return o.kind == "check" or o.kind == "slider" or o.kind == "choice" end
 
 ---------------------------------------------------------------------------
 -- Controls. buildControl(parent, f, o) -> control with :Refresh(), placed by the caller.
@@ -139,16 +138,6 @@ local function buildControl(parent, f, o)
         c.Refresh = function(self) self:SetValue(f:Get(o.key)) end
         c.maxW = 240
         c.Resize = function(self, w) self:SetWidth(w) self.button:SetWidth(w) end
-    elseif o.kind == "color" then
-        c = W.Swatch(parent, "", function(v) f:Set(o.key, v) end)
-        c:SetWidth(40)
-        c.Refresh = function(self) self:SetValue(f:Get(o.key) or { 1, 1, 1 }) end
-        c.fixed = true
-    elseif o.kind == "edit" then
-        c = W.Edit(parent, "", function(v) f:Set(o.key, v) end)
-        c.Refresh = function(self) self:SetValue(f:Get(o.key)) end
-        c.maxW = 240
-        c.Resize = function(self, w) self:SetWidth(w) if self.box then self.box:SetWidth(w - 8) end end
     elseif o.kind == "button" then
         c = W.Button(parent, o.name, function() o.onClick(f) end, 110)
         c:SetWidth(math.max(110, (c:GetFontString() and c:GetFontString():GetStringWidth() or #(o.name or "") * 6) + 26))
@@ -281,10 +270,8 @@ local function buildCard(pane, f, g)
                     row.hover:SetPoint("TOPLEFT", 1, top)
                     row.hover:SetSize(lw - 4, ROW)
                 end
-                if not c.fixed then
-                    local w = math.max(80, math.min(c.maxW or 220, ctrlW))
-                    if c.Resize then c:Resize(w) else c:SetWidth(w) end
-                end
+                local w = math.max(80, math.min(c.maxW or 220, ctrlW))
+                if c.Resize then c:Resize(w) else c:SetWidth(w) end
                 c:SetPoint("LEFT", self, "TOPLEFT", lw, mid)
             end
         end
@@ -923,7 +910,7 @@ local function showDetail(r)
         else
             card.label:SetText(o.name or "")
             local w = DETAIL_W - 24 - 150 - 10
-            if not c.fixed then if c.Resize then c:Resize(w) else c:SetWidth(w) end end
+            if c.Resize then c:Resize(w) else c:SetWidth(w) end
             c:SetPoint("LEFT", card, "TOPLEFT", 150, -(28 + ROW / 2))
         end
         if c.Refresh then c:Refresh() end

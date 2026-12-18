@@ -22,7 +22,6 @@ local WARMUP_DELAY = 20   -- seconds after login (folding old samples starts at 
 local mem = setmetatable({}, { __mode = "v" }) -- [key] = { sig, day, last, avg7, avg14, days }, weak
 local queue, queued = {}, {}
 local worker
-local listeners = {}
 
 local function today() return math.floor(time() / 86400) end
 local b36 = Stonks.b36
@@ -106,9 +105,6 @@ end
 
 local function finish()
     if worker then worker:Cancel(); worker = nil end
-    local cbs = listeners
-    listeners = {}
-    for _, cb in ipairs(cbs) do pcall(cb) end
     if Stonks.OnSummaries then Stonks:OnSummaries() end
 end
 
@@ -155,12 +151,6 @@ end
 
 -- True while summaries are being refreshed in the background.
 function Stonks:SummariesBusy() return worker ~= nil end
-
--- Calls fn once the queued summaries are done (right away when nothing is queued).
-function Stonks:WhenSummariesDone(fn)
-    if not worker and #queue == 0 then return fn() end
-    listeners[#listeners + 1] = fn
-end
 
 -- Warm-up: check every item once (a few milliseconds per frame: checking 30,000+ items in one go ran past the
 -- game's script time limit, Det 2026-11-30), queue the out-of-date ones, then drop saved summaries of items that

@@ -116,11 +116,7 @@ local function copy(t, skip)
     return c
 end
 
--- Places, sizes and learned data stay with each player.
--- dbWindow: the old Encore-DB window's settings (the window was removed in Dec 2026), left in older saved data.
-local SKIP_CORE = { dbWindow = true }
-
--- Encore-Professions' feature settings (one-button fishing, Train all); Encore-QoL's EncoreQoLProfDB before 1.0.0.
+-- Encore-Professions' feature settings (one-button fishing, Train all).
 local function profRoot()
     local db = _G.EncoreProfessionsDB
     return type(db) == "table" and type(db.engine) == "table" and db.engine or nil
@@ -129,7 +125,7 @@ end
 local function collect()
     local s = {}
     local core = EncoreEssentialsDB and EncoreEssentialsDB.settings
-    s.core = copy(core, SKIP_CORE)
+    s.core = copy(core)
     if s.core and s.core.minimap then s.core.minimap.point = nil end
     local prof = profRoot()
     s.prof = prof and copy(prof.features)
@@ -228,9 +224,6 @@ local function cleanSection(src, fields, have)
     return clean(src, { T, fields = fields }, have, 0)
 end
 
-local UNIT = { N, min = 0, max = 1 }
-local COLOR = { T, fields = { UNIT, UNIT, UNIT, UNIT } }
-
 local function coreFields()
     local looks = Encore.UI and Encore.UI.LOOKS or { "encore", "modern" }
     return {
@@ -259,8 +252,7 @@ local function featureFields(f)
                 local set = enumOf(o.choices)
                 local kind = type(o.choices[1]) == "table" and type(o.choices[1][1]) or type(o.choices[1])
                 fields[o.key] = { kind == N and N or S, enum = set }
-            elseif o.kind == "color" then fields[o.key] = COLOR
-            elseif o.kind == "edit" then fields[o.key] = S end
+            end
         end
     end
     for k, v in pairs(f.defaults or {}) do
@@ -274,8 +266,7 @@ local function featureFields(f)
 end
 
 -- The Professions and PvP feature tables in the text, checked. Features of modules that aren't loaded keep the
--- player's own settings (they can't be checked, so they aren't imported). Texts from before 1.0.0 may carry an
--- Encore-QoL part ("qol"); only its PvP features (exported there before 0.2.9.3) are read.
+-- player's own settings (they can't be checked, so they aren't imported).
 local function partOf(f) return f.tab == "professions" and "prof" or f.tab == "pvp" and "pvp" or nil end
 local function cleanFeatures(src, root, part)
     local Q = _G.EncoreQoL
@@ -296,12 +287,10 @@ function Encore:CheckSettings(s)
     local core = EncoreEssentialsDB and EncoreEssentialsDB.settings or {}
     local out = {}
     out.core = cleanSection(s.core, coreFields(), core)
-    if out.core then out.core.dbWindow = nil end
     local stonks = type(s.stonks) == "table" and copy(s.stonks, SKIP_STONKS) or nil
     out.stonks = type(EncoreStonksDB) == "table" and cleanSection(stonks, STONKS_FIELDS, EncoreStonksDB.settings) or nil
     out.prof = cleanFeatures(s.prof, profRoot(), "prof")
-    -- Before 0.2.9.3 the PvP features were exported with Encore-QoL's.
-    out.pvp = cleanFeatures(type(s.pvp) == "table" and s.pvp or s.qol, EncorePvPDB, "pvp")
+    out.pvp = cleanFeatures(s.pvp, EncorePvPDB, "pvp")
 
     local turnsOn = {}
     local Q = _G.EncoreQoL

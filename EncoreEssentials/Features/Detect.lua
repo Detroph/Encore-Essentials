@@ -1,13 +1,10 @@
 -- Encore feature engine: conflict detection. Answers "does another addon already do this, and which one?"
 --
 -- A feature lists checks in f.detect, tried in order; the first that finds an owner wins:
---   { eqol = "autoRepair" }                      Enhance QoL setting on in the character's profile
---   { eqol = function(profile) return bool end }  any test on that profile
---   { leatrix = "AutoRepairGear" }               Leatrix Plus setting set to "On"
+--   { eqol = "autoReleasePvP" }                  Enhance QoL setting on in the character's profile
+--   { leatrix = "AutoReleasePvP" }               Leatrix Plus setting set to "On"
 --   { addon = "BetterFishing", var = "BetterFishingDB", key = "autoLoot" }   another addon's saved value is truthy
---   { addon = "KelaGraphics" }                   the addon being loaded is enough
---   { addon = "Bartender4", replaced = true }    the addon replaces the frame ("Replaced")
---   { fn = function(f) return "Addon name" or nil end }
+--   { addon = "Capping" }                        the addon being loaded is enough
 -- Only saved settings are read; Encore never changes them.
 local Q = _G.EncoreQoL
 
@@ -40,44 +37,17 @@ local function leatrix(key)
     return type(db) == "table" and db[key] == "On"
 end
 
-local function savedValue(var, key)
-    local t = _G[var]
-    if type(t) ~= "table" then return nil end
-    if type(key) == "table" then
-        for _, k in ipairs(key) do
-            if type(t) ~= "table" then return nil end
-            t = t[k]
-        end
-        return t
-    end
-    return t[key]
-end
-
-local function check(f, d)
+local function check(d)
     if d.eqol then
         local profile = Q.EQoLProfile()
-        if not profile then return nil end
-        local on
-        if type(d.eqol) == "function" then on = d.eqol(profile) else on = profile[d.eqol] == true end
-        if on then return "Enhance QoL" end
+        if profile and profile[d.eqol] == true then return "Enhance QoL" end
     elseif d.leatrix then
         if leatrix(d.leatrix) then return "Leatrix Plus" end
-    elseif d.addon then
-        if IsLoaded(d.addon) then
-            if d.var then
-                local v = savedValue(d.var, d.key)
-                if d.test then
-                    if d.test(v) then return Q.AddonTitle(d.addon), d.replaced end
-                elseif v and v ~= 0 and v ~= "Off" then
-                    return Q.AddonTitle(d.addon), d.replaced
-                end
-            else
-                return Q.AddonTitle(d.addon), d.replaced
-            end
-        end
-    elseif d.fn then
-        local ok, owner, replaced = pcall(d.fn, f)
-        if ok and owner then return owner, replaced end
+    elseif d.addon and IsLoaded(d.addon) then
+        if not d.var then return Q.AddonTitle(d.addon) end
+        local t = _G[d.var]
+        local v = type(t) == "table" and t[d.key] or nil
+        if v and v ~= 0 and v ~= "Off" then return Q.AddonTitle(d.addon) end
     end
     return nil
 end
@@ -85,17 +55,9 @@ end
 function Q:DetectOwner(f)
     if type(f.detect) ~= "table" then return nil end
     for _, d in ipairs(f.detect) do
-        local owner, replaced = check(f, d)
-        if owner then return owner, replaced end
+        local owner = check(d)
+        if owner then return owner end
     end
-    return nil
-end
-
--- Names the addon that replaced a global function, for hooks no list knows about (e.g. GetMinimapShape).
-function Q.TaintOwner(name)
-    local secure, owner = issecurevariable(name)
-    if secure then return nil end
-    if owner and owner ~= "" and not owner:find("^EncoreEssentials") then return Q.AddonTitle(owner) end
     return nil
 end
 

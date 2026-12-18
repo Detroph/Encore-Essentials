@@ -21,7 +21,7 @@ end
 
 -- The modules shown in the window, in order. New modules are added here.
 -- short: one line on what it does; slash: its command; buttons: { label, onClick, tooltip } (label may be a
--- function for a switch); options: returns its options page; needs: the module it can't load without.
+-- function for a switch); options: returns its options page.
 Encore.MODULE_LIST = {
     {
         name = "Encore-Stonks",
@@ -186,14 +186,10 @@ StaticPopupDialogs["ENCORE_RELOAD_MODULE"] = {
     hideOnEscape = true,
 }
 
--- Turns a module (and the module it needs) on for all characters; it loads after the reload.
+-- Turns a module on for all characters; it loads after the reload.
 local function turnOn(module)
-    local folders = { module.folder }
-    if module.needs and not Encore:IsModuleEnabled(module.needs) then folders[2] = module.needs end
-    for _, folder in ipairs(folders) do
-        pcall(C_AddOns.EnableAddOn, folder)
-        pending[folder] = true
-    end
+    pcall(C_AddOns.EnableAddOn, module.folder)
+    pending[module.folder] = true
     if C_AddOns.SaveAddOns then pcall(C_AddOns.SaveAddOns) end
     StaticPopup_Show("ENCORE_RELOAD_MODULE")
 end
@@ -353,7 +349,6 @@ local function refreshCard(c)
     local installed = isInstalled(module)
     local waiting = installed and pending[module.folder]
     local on = installed and isOn(module) and not waiting
-        and not (module.needs and not Encore:IsModuleEnabled(module.needs)) -- a module can't load while one it needs is off
     local off = installed and not on
 
     c.icon:SetDesaturated(not on)

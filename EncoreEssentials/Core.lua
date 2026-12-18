@@ -97,8 +97,8 @@ local function migrate(db)
         s.widgetLook = nil -- the Setup "Battleground widgets" look was never read by anything
         -- The wishlist was removed (Dec 2026): its list and settings go with it.
         s.wishAlerts, s.wishAlertOff = nil, nil
-        -- Encore-Loot was removed (Dec 2026): its window settings go with it.
-        s.lootWindow = nil
+        -- Encore-Loot and the Encore-DB window were removed (Dec 2026): their window settings go with them.
+        s.lootWindow, s.dbWindow = nil, nil
     end
     db.wishlist = nil
     db.questRewards = nil -- noted quest rewards only fed Encore-Loot
@@ -138,17 +138,11 @@ function Encore:SetLook(key)
     StaticPopup_Show("ENCORE_RELOAD_LOOK")
 end
 
--- Settings only. What Encore has learned is kept: login count
--- and Encore-DB's boss portrait cache.
+-- Settings only; the login count is kept.
 function Encore:ResetDB()
     local db = EncoreEssentialsDB
     if type(db) ~= "table" then db = {} end
-    local old = type(db.settings) == "table" and db.settings or {}
-    local dbWindow = type(old.dbWindow) == "table" and old.dbWindow or nil
     db.settings = {}
-    if dbWindow and type(dbWindow.displays) == "table" then
-        db.settings.dbWindow = { displays = dbWindow.displays, displaysBuild = dbWindow.displaysBuild }
-    end
     EncoreEssentialsDB = db
     self:InitDB()
     if self.RefreshMinimapButton then self:RefreshMinimapButton() end

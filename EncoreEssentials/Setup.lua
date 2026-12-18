@@ -15,7 +15,6 @@ local Encore = ns.Encore
 local MEDIA = "Interface\\AddOns\\EncoreEssentials\\Media\\"
 
 -- Every module the window can list, in order. A module whose folder isn't installed is left out.
--- needs: the folder this one depends on; while that one is off, this one can't load either.
 -- uses: an addon it works with (label, found/missing tone); auctionator: needs Auctionator.
 local MODULES = {
     { folder = "EncoreEssentials_Stonks", name = "Encore-Stonks", icon = MEDIA .. "encore-stonks-icon",
@@ -46,7 +45,6 @@ local STEPS = { L.SETUP_STEP_LOOK, L.SETUP_STEP_MODULES, L.SETUP_STEP_READY }
 
 local frame
 local list = {}      -- installed modules
-local byFolder = {}
 local state = { step = 1, notes = nil, localOnly = false }
 
 local function playerName() return (UnitName("player")) end
@@ -62,21 +60,13 @@ function Encore:IsModuleEnabled(folder)
     return false
 end
 
--- What the player has picked, after dependencies: a module whose required module is off is off too.
-local function effective(m)
-    if not m.wanted then return false end
-    local need = m.needs and byFolder[m.needs]
-    if need then return effective(need) end
-    return true
-end
+local function effective(m) return m.wanted == true end
 
 local function changes()
     local off, on = {}, {}
     for _, m in ipairs(list) do
         if m.wanted ~= m.was then
             if m.wanted then on[#on + 1] = m.name else off[#off + 1] = m.name end
-        elseif m.needs and byFolder[m.needs] and not effective(m) and m.was then
-            off[#off + 1] = m.name -- stops loading because the module it needs is turned off
         end
     end
     return off, on
@@ -193,13 +183,8 @@ end
 ---------------------------------------------------------------------------
 -- Step 2: Modules
 ---------------------------------------------------------------------------
--- What a module needs or works with, and whether that is there: text, tone
+-- What a module works with, and whether that is there: text, tone
 local function needLine(m)
-    if m.needs and byFolder[m.needs] then
-        local need = byFolder[m.needs]
-        if not effective(need) then return L.SETUP_NEEDS_OFF:format(need.name), "bad" end
-        return L.SETUP_NEEDS:format(need.name), "dim"
-    end
     if m.auctionator then
         if C_AddOns.DoesAddOnExist("Auctionator") then return L.SETUP_AUCTIONATOR_FOUND, "good" end
         return L.SETUP_AUCTIONATOR_MISSING, "bad"
@@ -301,13 +286,11 @@ local function buildModules(v)
         for _, r in ipairs(self.rows) do
             local m = r.module
             local on = effective(m)
-            local need = m.needs and byFolder[m.needs]
             r.icon:SetDesaturated(not on)
             local shade = on and 1 or 0.55
             r.icon:SetVertexColor(shade, shade, shade)
             UI.Color(r.name, on and { 1, 1, 1 } or UI.DIM)
             r.switch:SetOn(on)
-            r.switch:SetLocked(need and not effective(need))
             local text, tone = needLine(m)
             r.dot:SetShown(text ~= nil)
             r.dot:SetTone(tone)
@@ -522,7 +505,6 @@ local function createWindow()
     for _, m in ipairs(MODULES) do
         if C_AddOns.DoesAddOnExist(m.folder) then
             list[#list + 1] = m
-            byFolder[m.folder] = m
         end
     end
     -- the Modules step has room for five rows; each one more makes the window a row taller
