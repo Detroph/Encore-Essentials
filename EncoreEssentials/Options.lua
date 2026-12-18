@@ -22,6 +22,8 @@ local root -- the "Encore Essentials" category
 --     parent = key of a checkbox this one depends on (greyed out while that one is off) }
 --   { kind = "dropdown", key = ..., name = ..., tooltip = ..., get = fn, set = fn(value), default = v,
 --     options = { { value, label }, ... }, varType = "number" | "string" }
+--   { kind = "slider", key = ..., name = ..., tooltip = ..., get = fn, set = fn(value), default = n, min, max, step,
+--     format = fn(value) -> label }
 --   { kind = "button", name = ..., text = ..., tooltip = ..., onClick = fn }
 local function build(category, layout, list)
     local byKey = {}
@@ -48,6 +50,15 @@ local function build(category, layout, list)
                 return container:GetData()
             end
             S.CreateDropdown(category, setting, options, o.tooltip)
+        elseif o.kind == "slider" and S.CreateSlider and S.CreateSliderOptions then
+            local setting = S.RegisterProxySetting(category, "EncoreEssentials_" .. o.key, VAR.Number, o.name, o.default,
+                o.get, o.set)
+            local opts = S.CreateSliderOptions(o.min, o.max, o.step)
+            local mixin = _G.MinimalSliderWithSteppersMixin
+            if o.format and opts.SetLabelFormatter and mixin and mixin.Label then
+                opts:SetLabelFormatter(mixin.Label.Right, o.format)
+            end
+            S.CreateSlider(category, setting, opts, o.tooltip)
         elseif o.kind == "button" and CreateSettingsButtonInitializer then
             layout:AddInitializer(CreateSettingsButtonInitializer(o.name or "", o.text, o.onClick, o.tooltip, true))
         end
@@ -119,6 +130,11 @@ local MAIN = {
     { kind = "checkbox", key = "MinimapShown", name = L.OPT_MINIMAP_SHOWN, tooltip = L.OPT_MINIMAP_SHOWN_TIP, default = true,
         get = function() return not minimap().hide end,
         set = function(v) Encore:SetMinimapButtonShown(v) end },
+    { kind = "slider", key = "MinimapScale", name = L.OPT_MINIMAP_SCALE, tooltip = L.OPT_MINIMAP_SCALE_TIP, default = 100,
+        min = 100, max = 200, step = 10,
+        format = function(v) return ("%d%%"):format(v) end,
+        get = function() return math.floor((tonumber(minimap().scale) or 1) * 100 + 0.5) end,
+        set = function(v) Encore:SetMinimapButtonScale(v / 100) end },
     { kind = "checkbox", key = "MinimapDetached", name = L.OPT_MINIMAP_DETACHED, tooltip = L.OPT_MINIMAP_DETACHED_TIP, default = false,
         parent = "MinimapShown",
         get = function() return minimap().detached end,

@@ -21,6 +21,14 @@ local hovered            -- the medallion under the mouse
 
 local function H() return Encore.Hub end
 
+-- The fan grows with the button: the size slider, and the square button's own size (40 is its normal size).
+local function fanScale()
+    local m = Encore.db.settings.minimap
+    local k = tonumber(m.scale) or 1
+    if m.detached and m.square then k = k * (tonumber(m.size) or 40) / 40 end
+    return math.max(1, math.min(3, k))
+end
+
 -- a frame's centre in UIParent units
 local function centreOf(f)
     local x, y = f:GetCenter()
@@ -163,7 +171,7 @@ local function showCard(item)
     -- beside the medallion, on the side towards the middle of the screen
     c:ClearAllPoints()
     local x, y = item.x, item.y
-    local half = HOVER / 2 + 8
+    local half = HOVER * fan.k / 2 + 8
     local vertical = y > UIParent:GetHeight() / 2 and "TOP" or "BOTTOM"
     local dy = vertical == "TOP" and half or -half
     if x > UIParent:GetWidth() / 2 then
@@ -179,10 +187,14 @@ end
 -- The medallions
 ---------------------------------------------------------------------------
 local function setHover(item, on)
-    local size = item.gear and GEAR or (on and HOVER or SIZE)
+    local size = (item.gear and GEAR or (on and HOVER or SIZE)) * (fan.k or 1)
     item:SetSize(size, size)
     item.glow:SetSize(size * 1.7, size * 1.7)
     item.glow:SetAlpha(on and 0.75 or 0.3)
+    if item.gear then
+        item.icon:SetPoint("TOPLEFT", size * 0.2, -size * 0.2)
+        item.icon:SetPoint("BOTTOMRIGHT", -size * 0.2, size * 0.2)
+    end
 end
 
 local function makeItem(module)
@@ -207,15 +219,15 @@ local function makeItem(module)
         b.gear = true
         local col = UI.GOLD
         b.glow:SetVertexColor(col[1], col[2], col[3], 1)
-        UI.Round(b, GEAR / 2, { 0.08, 0.06, 0.05, 0.95 }, "BORDER", 0)
-        local ring = b:CreateTexture(nil, "BORDER", nil, 1)
-        ring:SetTexture(UI.MEDIA .. "soft-ring")
-        ring:SetPoint("CENTER")
-        ring:SetSize(GEAR + 4, GEAR + 4)
-        ring:SetVertexColor(col[1], col[2], col[3], 0.85)
-        b.icon:ClearAllPoints()
-        b.icon:SetPoint("CENTER")
-        b.icon:SetSize(GEAR * 0.6, GEAR * 0.6)
+        local disc = UI.Dot(b) -- the kit's round disc, stretched to the gear's size
+        disc:SetDrawLayer("BORDER", 0)
+        disc:SetAllPoints()
+        disc:SetVertexColor(0.08, 0.06, 0.05, 0.95)
+        b.ring = b:CreateTexture(nil, "BORDER", nil, 1)
+        b.ring:SetTexture(UI.MEDIA .. "soft-ring")
+        b.ring:SetPoint("TOPLEFT", -2, 2)
+        b.ring:SetPoint("BOTTOMRIGHT", 2, -2)
+        b.ring:SetVertexColor(col[1], col[2], col[3], 0.85)
         b.icon:SetTexture(UI.MEDIA .. "cogwheel")
         UI.Tooltip(b, "Encore Essentials", L.FAN_GEAR_TIP)
     end
@@ -262,13 +274,13 @@ local function place()
     if mx and not settings.detached then
         local mr = Minimap:GetWidth() * Minimap:GetEffectiveScale() / UIParent:GetEffectiveScale() / 2
         local d = math.sqrt((bx - mx) ^ 2 + (by - my) ^ 2)
-        cx, cy, R = mx, my, math.max(d, mr) + OUT
+        cx, cy, R = mx, my, math.max(d, mr) + OUT * fan.k
     else
         local half = (owner:GetWidth() or 32) * owner:GetEffectiveScale() / UIParent:GetEffectiveScale() / 2
-        cx, cy, R = bx, by, half + OUT + 6 -- a big (square) button gets a wider arc
+        cx, cy, R = bx, by, half + (OUT + 6) * fan.k -- a big (square) button gets a wider arc
     end
     local n = #items
-    local step = 2 * math.asin(math.min(1, (SIZE + 14) / (2 * R)))
+    local step = 2 * math.asin(math.min(1, (SIZE + 14) * fan.k / (2 * R)))
     local function arc(a0)
         local fits = true
         for k, item in ipairs(items) do
@@ -363,6 +375,8 @@ function Encore:ToggleFan(from)
         return
     end
     owner = from
+    fan.k = fanScale()
+    for _, item in ipairs(items) do setHover(item, false) end
     if not (owner and place()) then
         self:ToggleHub()
         return

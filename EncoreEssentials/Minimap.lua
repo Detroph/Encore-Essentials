@@ -138,6 +138,11 @@ end
 
 local applyStyle
 
+-- The player's size for the button (Options slider): 1 = as wide as the sun/moon indicator, up to 2.
+local function userScale()
+    return math.max(1, math.min(2, tonumber(Encore.db.settings.minimap.scale) or 1))
+end
+
 -- Detached: a plain UIParent child at UI scale, at its saved spot.
 local function squareSize()
     local size = tonumber(Encore.db.settings.minimap.size) or SQUARE_SIZE
@@ -147,17 +152,19 @@ end
 local function layoutFree()
     local settings = Encore.db.settings.minimap
     local p = settings.point
-    local key = ("free:%s:%s:%s:%s:%s:%s:%s"):format(tostring(settings.square), tostring(settings.locked), squareSize(),
+    local k = userScale()
+    local key = ("free:%s:%s:%s:%s:%s:%s:%s:%s"):format(k, tostring(settings.square), tostring(settings.locked), squareSize(),
         p and p[1] or "", p and p[2] or "", p and p[3] or "", p and p[4] or "")
     if key == lastKey then return end
     lastKey = key
     applyStyle(settings.square)
     if settings.square then button:SetSize(squareSize(), squareSize()) end
     button.grip:SetShown(settings.square and not settings.locked)
-    button:SetScale(1)
+    button:SetScale(k)
     button:ClearAllPoints()
     if type(p) == "table" and p[1] then
-        button:SetPoint(p[1], UIParent, p[2] or p[1], tonumber(p[3]) or 0, tonumber(p[4]) or 0)
+        -- the saved spot is in UI units; offsets are in the button's own (scaled) units
+        button:SetPoint(p[1], UIParent, p[2] or p[1], (tonumber(p[3]) or 0) / k, (tonumber(p[4]) or 0) / k)
     else
         button:SetPoint("CENTER")
     end
@@ -201,10 +208,11 @@ local function layout()
         -- The ring's visual centre is ICON_OFFSET_X/Y units from the frame centre
         x = x / unit - ICON_OFFSET_X
         y = y / unit - ICON_OFFSET_Y
-        setLayout(("gt:%.4f:%.1f:%.1f"):format(scale, x, y), scale, "CENTER", Minimap, "CENTER", x, y)
+        local k = userScale()
+        setLayout(("gt:%.4f:%.1f:%.1f"):format(scale * k, x, y), scale * k, "CENTER", Minimap, "CENTER", x / k, y / k)
     else
         -- No indicator (hidden by the player or another addon): top-right of the minimap, at minimap scale.
-        local scale = Minimap:GetEffectiveScale() / uiScale
+        local scale = Minimap:GetEffectiveScale() / uiScale * userScale()
         setLayout(("mm:%.4f"):format(scale), scale, "CENTER", Minimap, "TOPRIGHT", -8, -8)
     end
 end
@@ -501,6 +509,12 @@ function Encore:ReattachMinimapButton()
     settings.locked = false
     settings.square = false
     self:RefreshMinimapButton()
+end
+
+-- 1 to 2 times the normal size (Options slider)
+function Encore:SetMinimapButtonScale(scale)
+    self.db.settings.minimap.scale = scale ~= 1 and scale or nil
+    relayout()
 end
 
 function Encore:SetMinimapButtonShown(shown)
