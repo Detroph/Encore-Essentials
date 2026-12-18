@@ -94,7 +94,7 @@ local function migrate(db)
     local s = type(db.settings) == "table" and db.settings
     if s then
         if s.look == "blizz" then s.look = "encore" end
-        if s.widgetLook == "blizz" then s.widgetLook = "encore" end
+        s.widgetLook = nil -- the Setup "Battleground widgets" look was never read by anything
         -- The wishlist was removed (Dec 2026): its list and settings go with it.
         s.wishAlerts, s.wishAlertOff = nil, nil
         -- Encore-Loot was removed (Dec 2026): its window settings go with it.

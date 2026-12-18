@@ -233,12 +233,9 @@ local COLOR = { T, fields = { UNIT, UNIT, UNIT, UNIT } }
 
 local function coreFields()
     local looks = Encore.UI and Encore.UI.LOOKS or { "encore", "modern" }
-    local widgets = { "look" }
-    for _, k in ipairs(looks) do widgets[#widgets + 1] = k end
     return {
         showLoginMessage = B,
         look = { S, enum = enumOf(looks) },
-        widgetLook = { S, enum = enumOf(widgets) },
         minimap = { T, fields = { hide = B, detached = B, locked = B, square = B, size = { N, min = 24, max = 72 } } },
     }
 end

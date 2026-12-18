@@ -1,5 +1,5 @@
 -- Encore Essentials: the setup window, in three steps down a rail on the left.
---   Look     pick Soft or Encore (a small drawing of a window in each), and the battleground widgets' look
+--   Look     pick Soft or Encore (a small drawing of a window in each)
 --   Modules  a switch for each module, with what it needs (Auctionator, QuestieDB, ...) and whether that is found
 --   Ready    the choices, what's new and where to find things
 -- Nothing changes until the button at the bottom of the last step: "Done" when everything is as it was, "Reload UI"
@@ -102,7 +102,6 @@ local function apply()
             end
         end
     end
-    settings().widgetLook = state.widgetLook ~= "look" and state.widgetLook or nil
     if lookChanged() then
         settings().look = state.look
         changed = true
@@ -173,18 +172,8 @@ local function buildLook(v)
         page.cards[i] = c
     end
 
-    if byFolder.EncoreEssentials_PvP then
-        local choices = { { "look", L.SETUP_WIDGETS_SAME } }
-        for _, l in ipairs(LOOKS) do choices[#choices + 1] = { l.key, l.name } end
-        page.widgets = UI.Choice(page, L.SETUP_WIDGETS, choices, function(key)
-            state.widgetLook = key
-            frame:Refresh()
-        end, 200)
-        page.widgets:SetWidth(370)
-        page.widgets:SetPoint("TOPLEFT", 4, -375)
-    end
     local note = UI.Text(page, "GameFontHighlightSmall", L.SETUP_LOOK_NOTE, UI.DIM)
-    note:SetPoint("TOPLEFT", 4, -410)
+    note:SetPoint("TOPLEFT", 4, -375)
 
     function page:Refresh()
         for _, c in ipairs(self.cards) do
@@ -197,7 +186,6 @@ local function buildLook(v)
             c.pick:SetText(on and L.SETUP_PICKED or L.SETUP_PICK)
             UI.Color(c.pick, on and UI.GOLD or UI.DIM)
         end
-        if self.widgets then self.widgets:SetValue(state.widgetLook) end
     end
     return page
 end
@@ -357,7 +345,7 @@ local function buildReady(v)
     UI.Card(a)
     UI.Text(a, "GameFontNormal", L.SETUP_CHOICES, UI.GOLD):SetPoint("TOPLEFT", 12, -10)
     page.values = {}
-    for i, key in ipairs({ L.SETUP_STEP_LOOK, L.SETUP_WIDGETS, L.SETUP_MODULES_ON, L.SETUP_TURNED_OFF }) do
+    for i, key in ipairs({ L.SETUP_STEP_LOOK, L.SETUP_MODULES_ON, L.SETUP_TURNED_OFF }) do
         local k = UI.Text(a, "GameFontHighlightSmall", key, UI.DIM)
         k:SetPoint("TOPLEFT", 12, -(40 + (i - 1) * 24))
         local val = UI.Text(a, "GameFontHighlightSmall", "", { 1, 1, 1 })
@@ -407,9 +395,8 @@ local function buildReady(v)
         local offNames = {}
         for _, m in ipairs(list) do if not effective(m) then offNames[#offNames + 1] = m.name end end
         self.values[1]:SetText(lookName(state.look))
-        self.values[2]:SetText(state.widgetLook == "look" and L.SETUP_WIDGETS_SAME or lookName(state.widgetLook))
-        self.values[3]:SetText(L.SETUP_N_OF:format(#list - nOff, #list))
-        self.values[4]:SetText(#offNames > 0 and table.concat(offNames, ", ") or L.SETUP_NONE)
+        self.values[2]:SetText(L.SETUP_N_OF:format(#list - nOff, #list))
+        self.values[3]:SetText(#offNames > 0 and table.concat(offNames, ", ") or L.SETUP_NONE)
 
         -- What's new: the first lines of the newest entry
         local entry = state.notes and state.notes[1]
@@ -622,7 +609,6 @@ function Encore:ShowSetup(notes, update)
     state.step = 1
     state.localOnly = false
     state.look = settings().look == "modern" and "modern" or "encore"
-    state.widgetLook = (settings().widgetLook == "modern" or settings().widgetLook == "encore") and settings().widgetLook or "look"
     frame:Refresh()
     frame:Show()
 end

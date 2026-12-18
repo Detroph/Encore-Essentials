@@ -454,7 +454,9 @@ local function nodeByPoi(poiID)
 end
 
 local function onAddonMessage(_, prefix, msg, _, sender)
-    if not msg then return end
+    local secret = _G.issecretvalue -- WoW Forever can pass secret event values; they can't be read
+    if secret and (secret(prefix) or secret(msg) or secret(sender)) then return end
+    if type(msg) ~= "string" then return end
     if not BG.kind and select(2, IsInInstance()) ~= "pvp" then return end
     if sender and Ambiguate(sender, "none") == Q.FullName("player") then return end
     if prefix == PREFIX then
