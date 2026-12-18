@@ -316,7 +316,12 @@ local function createButton()
             Encore:OpenMenu(self)
         else
             GameTooltip:Hide()
-            Encore:ToggleHub()
+            -- the module fan round the minimap (Det 2026-12-18), or the Encore window if the player picked it
+            if Encore.db.settings.minimapClick == "window" or not Encore.ToggleFan then
+                Encore:ToggleHub()
+            else
+                Encore:ToggleFan(self)
+            end
         end
     end)
     button:SetScript("OnMouseDown", function(self)

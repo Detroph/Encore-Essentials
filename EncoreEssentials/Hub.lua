@@ -9,7 +9,6 @@ local L = ns.L
 local Encore = ns.Encore
 
 local MEDIA = "Interface\\AddOns\\EncoreEssentials\\Media\\"
-local COG = "Interface\\Buttons\\UI-OptionsButton"
 
 local function stonks() return Encore.modules.Stonks end
 local function farm() return Encore.modules.Farm end
@@ -24,10 +23,11 @@ end
 -- short: one line on what it does (shown on its row); desc: the longer text for the row's tooltip; slash: its command;
 -- buttons: { label, onClick, tooltip }, the first is the main one and runs on a click anywhere on the row;
 -- switch: { label, tip, get, set } an on/off setting shown in place of a main button (the row then has no click);
--- options: returns its options page (the cog); needs: the module it can't load without.
+-- options: returns its options page (the cog); needs: the module it can't load without; color: its accent colour.
 Encore.MODULE_LIST = {
     {
         name = "Encore-Stonks",
+        color = { 0.36, 0.75, 0.59 }, -- its colour in the minimap fan
         folder = "EncoreEssentials_Stonks",
         icon = MEDIA .. "encore-stonks-icon",
         desc = L.MODULE_STONKS_DESC,
@@ -53,6 +53,7 @@ Encore.MODULE_LIST = {
     },
     {
         name = "Encore-Farm",
+        color = { 0.90, 0.71, 0.27 }, -- its colour in the minimap fan
         folder = "EncoreEssentials_Farm",
         icon = MEDIA .. "encore-farm-icon",
         desc = L.MODULE_FARM_DESC,
@@ -76,6 +77,7 @@ Encore.MODULE_LIST = {
     },
     {
         name = "Encore-PvP",
+        color = { 0.84, 0.29, 0.24 }, -- its colour in the minimap fan
         folder = "EncoreEssentials_PvP",
         icon = MEDIA .. "encore-pvp-icon",
         desc = L.MODULE_PVP_DESC,
@@ -104,6 +106,7 @@ Encore.MODULE_LIST = {
     },
     {
         name = "Encore-Professions",
+        color = { 0.27, 0.73, 0.76 }, -- its colour in the minimap fan
         folder = "EncoreEssentials_Professions",
         icon = MEDIA .. "encore-professions-icon",
         desc = L.MODULE_PROFESSIONS_DESC,
@@ -140,6 +143,7 @@ Encore.MODULE_LIST = {
     },
     {
         name = "Encore-Reskin",
+        color = { 0.65, 0.49, 0.86 }, -- its colour in the minimap fan
         folder = "EncoreEssentials_Reskin",
         icon = MEDIA .. "encore-reskin-icon",
         desc = L.MODULE_RESKIN_DESC,
@@ -207,7 +211,25 @@ local function setWanted(module, on)
     end
     if C_AddOns.SaveAddOns then pcall(C_AddOns.SaveAddOns) end
     Encore:RefreshHub()
+    if Encore.RefreshFan then Encore:RefreshFan() end
 end
+
+-- What a module is doing: text and tone ("good", "bad" or nil) for its status line.
+local function statusOf(module)
+    if not isInstalled(module) then return L.HUB_NOT_INSTALLED end
+    local running, want = isRunning(module), isWanted(module)
+    if want and not running then return L.HUB_AFTER_RELOAD, "good" end
+    if running and not want then return L.HUB_OFF_AFTER_RELOAD, "bad" end
+    if not running then return L.HUB_TURNED_OFF end
+    if module.status then
+        local ok, t, tone = pcall(module.status)
+        if ok then return t, tone end
+    end
+end
+
+-- shared with the minimap fan (Fan.lua)
+Encore.Hub = { isInstalled = isInstalled, isRunning = isRunning, isWanted = isWanted, setWanted = setWanted,
+    changeCount = changeCount, statusOf = statusOf }
 
 local function rowButton(parent, text, onClick, style)
     local b = Encore.UI.Button(parent, text, onClick, BTN_W, style)
@@ -345,19 +367,7 @@ local function refreshRow(r)
     UI.Color(r.name, lit and UI.GOLD or UI.DIM)
     UI.Color(r.short, lit and UI.INK or UI.DIM)
 
-    local text, tone
-    if not installed then
-        text = L.HUB_NOT_INSTALLED
-    elseif want and not running then
-        text, tone = L.HUB_AFTER_RELOAD, "good"
-    elseif running and not want then
-        text, tone = L.HUB_OFF_AFTER_RELOAD, "bad"
-    elseif not running then
-        text = L.HUB_TURNED_OFF
-    elseif module.status then
-        local ok, t, c2 = pcall(module.status)
-        if ok then text, tone = t, c2 end
-    end
+    local text, tone = Encore.Hub.statusOf(module)
     r.dot:SetTone(tone)
     r.dot:SetShown(text ~= nil)
     UI.Color(r.status, tone == "good" and UI.GREEN or tone == "bad" and UI.ToneColor("bad") or UI.DIM)
