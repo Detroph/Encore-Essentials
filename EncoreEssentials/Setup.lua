@@ -1,5 +1,5 @@
 -- Encore Essentials: the setup window, in three steps down a rail on the left.
---   Look     pick Soft or Encore (a small drawing of a window in each), and the battleground widgets' look
+--   Look     pick Soft or Encore (a small drawing of a window in each)
 --   Modules  a switch for each module, with what it needs (Auctionator, QuestieDB, ...) and whether that is found
 --   Ready    the choices, what's new and where to find things
 -- Nothing changes until the button at the bottom of the last step: "Done" when everything is as it was, "Reload UI"
@@ -14,24 +14,7 @@ local Encore = ns.Encore
 
 local MEDIA = "Interface\\AddOns\\EncoreEssentials\\Media\\"
 
--- Every module the window can list, in order. A module whose folder isn't installed is left out.
--- needs: the folder this one depends on; while that one is off, this one can't load either.
--- uses: an addon it works with (label, found/missing tone); auctionator: needs Auctionator.
-local MODULES = {
-    { folder = "EncoreEssentials_Stonks", name = "Encore-Stonks", icon = MEDIA .. "encore-stonks-icon",
-      short = L.SETUP_STONKS_SHORT, text = L.SETUP_STONKS_TEXT, auctionator = true, slash = "/encore stonks" },
-    { folder = "EncoreEssentials_Farm", name = "Encore-Farm", icon = MEDIA .. "encore-farm-icon",
-      short = L.SETUP_FARM_SHORT, text = L.SETUP_FARM_TEXT, slash = "/efarm", slashText = L.SETUP_SLASH_FARM },
-    { folder = "EncoreEssentials_PvP", name = "Encore-PvP", icon = MEDIA .. "encore-pvp-icon",
-      short = L.SETUP_PVP_SHORT, text = L.SETUP_PVP_TEXT, slash = "/epvp",
-      slashText = L.SETUP_SLASH_PVP },
-    { folder = "EncoreEssentials_Professions", name = "Encore-Professions", icon = MEDIA .. "encore-professions-icon",
-      short = L.SETUP_PROF_SHORT, text = L.SETUP_PROF_TEXT, uses = "GatherLite", slash = "/eprof",
-      slashText = L.SETUP_SLASH_PROF },
-    { folder = "EncoreEssentials_Reskin", name = "Encore-Reskin", icon = MEDIA .. "encore-reskin-icon",
-      short = L.SETUP_RESKIN_SHORT, text = L.SETUP_RESKIN_TEXT, slash = "/ereskin", slashText = L.SETUP_SLASH_RESKIN },
-}
-Encore.SETUP_MODULES = MODULES
+-- The modules come from the Encore window's list (Encore.MODULE_LIST, Hub.lua); one whose folder isn't installed is left out.
 Encore.SETUP_FROM = "0.2.6" -- the first full release that shows the window to players who already have Encore
 
 local WIDTH, HEIGHT = 780, 560
@@ -46,7 +29,6 @@ local STEPS = { L.SETUP_STEP_LOOK, L.SETUP_STEP_MODULES, L.SETUP_STEP_READY }
 
 local frame
 local list = {}      -- installed modules
-local byFolder = {}
 local state = { step = 1, notes = nil, localOnly = false }
 
 local function playerName() return (UnitName("player")) end
@@ -62,21 +44,13 @@ function Encore:IsModuleEnabled(folder)
     return false
 end
 
--- What the player has picked, after dependencies: a module whose required module is off is off too.
-local function effective(m)
-    if not m.wanted then return false end
-    local need = m.needs and byFolder[m.needs]
-    if need then return effective(need) end
-    return true
-end
+local function effective(m) return m.wanted == true end
 
 local function changes()
     local off, on = {}, {}
     for _, m in ipairs(list) do
         if m.wanted ~= m.was then
             if m.wanted then on[#on + 1] = m.name else off[#off + 1] = m.name end
-        elseif m.needs and byFolder[m.needs] and not effective(m) and m.was then
-            off[#off + 1] = m.name -- stops loading because the module it needs is turned off
         end
     end
     return off, on
@@ -102,7 +76,6 @@ local function apply()
             end
         end
     end
-    settings().widgetLook = state.widgetLook ~= "look" and state.widgetLook or nil
     if lookChanged() then
         settings().look = state.look
         changed = true
@@ -173,18 +146,8 @@ local function buildLook(v)
         page.cards[i] = c
     end
 
-    if byFolder.EncoreEssentials_PvP then
-        local choices = { { "look", L.SETUP_WIDGETS_SAME } }
-        for _, l in ipairs(LOOKS) do choices[#choices + 1] = { l.key, l.name } end
-        page.widgets = UI.Choice(page, L.SETUP_WIDGETS, choices, function(key)
-            state.widgetLook = key
-            frame:Refresh()
-        end, 200)
-        page.widgets:SetWidth(370)
-        page.widgets:SetPoint("TOPLEFT", 4, -375)
-    end
     local note = UI.Text(page, "GameFontHighlightSmall", L.SETUP_LOOK_NOTE, UI.DIM)
-    note:SetPoint("TOPLEFT", 4, -410)
+    note:SetPoint("TOPLEFT", 4, -375)
 
     function page:Refresh()
         for _, c in ipairs(self.cards) do
@@ -197,7 +160,6 @@ local function buildLook(v)
             c.pick:SetText(on and L.SETUP_PICKED or L.SETUP_PICK)
             UI.Color(c.pick, on and UI.GOLD or UI.DIM)
         end
-        if self.widgets then self.widgets:SetValue(state.widgetLook) end
     end
     return page
 end
@@ -205,13 +167,8 @@ end
 ---------------------------------------------------------------------------
 -- Step 2: Modules
 ---------------------------------------------------------------------------
--- What a module needs or works with, and whether that is there: text, tone
+-- What a module works with, and whether that is there: text, tone
 local function needLine(m)
-    if m.needs and byFolder[m.needs] then
-        local need = byFolder[m.needs]
-        if not effective(need) then return L.SETUP_NEEDS_OFF:format(need.name), "bad" end
-        return L.SETUP_NEEDS:format(need.name), "dim"
-    end
     if m.auctionator then
         if C_AddOns.DoesAddOnExist("Auctionator") then return L.SETUP_AUCTIONATOR_FOUND, "good" end
         return L.SETUP_AUCTIONATOR_MISSING, "bad"
@@ -313,13 +270,11 @@ local function buildModules(v)
         for _, r in ipairs(self.rows) do
             local m = r.module
             local on = effective(m)
-            local need = m.needs and byFolder[m.needs]
             r.icon:SetDesaturated(not on)
             local shade = on and 1 or 0.55
             r.icon:SetVertexColor(shade, shade, shade)
             UI.Color(r.name, on and { 1, 1, 1 } or UI.DIM)
             r.switch:SetOn(on)
-            r.switch:SetLocked(need and not effective(need))
             local text, tone = needLine(m)
             r.dot:SetShown(text ~= nil)
             r.dot:SetTone(tone)
@@ -357,7 +312,7 @@ local function buildReady(v)
     UI.Card(a)
     UI.Text(a, "GameFontNormal", L.SETUP_CHOICES, UI.GOLD):SetPoint("TOPLEFT", 12, -10)
     page.values = {}
-    for i, key in ipairs({ L.SETUP_STEP_LOOK, L.SETUP_WIDGETS, L.SETUP_MODULES_ON, L.SETUP_TURNED_OFF }) do
+    for i, key in ipairs({ L.SETUP_STEP_LOOK, L.SETUP_MODULES_ON, L.SETUP_TURNED_OFF }) do
         local k = UI.Text(a, "GameFontHighlightSmall", key, UI.DIM)
         k:SetPoint("TOPLEFT", 12, -(40 + (i - 1) * 24))
         local val = UI.Text(a, "GameFontHighlightSmall", "", { 1, 1, 1 })
@@ -407,9 +362,8 @@ local function buildReady(v)
         local offNames = {}
         for _, m in ipairs(list) do if not effective(m) then offNames[#offNames + 1] = m.name end end
         self.values[1]:SetText(lookName(state.look))
-        self.values[2]:SetText(state.widgetLook == "look" and L.SETUP_WIDGETS_SAME or lookName(state.widgetLook))
-        self.values[3]:SetText(L.SETUP_N_OF:format(#list - nOff, #list))
-        self.values[4]:SetText(#offNames > 0 and table.concat(offNames, ", ") or L.SETUP_NONE)
+        self.values[2]:SetText(L.SETUP_N_OF:format(#list - nOff, #list))
+        self.values[3]:SetText(#offNames > 0 and table.concat(offNames, ", ") or L.SETUP_NONE)
 
         -- What's new: the first lines of the newest entry
         local entry = state.notes and state.notes[1]
@@ -532,10 +486,9 @@ local function createWindow()
     frame = CreateFrame("Frame", "EncoreEssentialsSetupFrame", UIParent, "PortraitFrameTemplate")
     frame:Hide()
     tinsert(UISpecialFrames, "EncoreEssentialsSetupFrame") -- Escape closes it and keeps everything as it is
-    for _, m in ipairs(MODULES) do
+    for _, m in ipairs(Encore.MODULE_LIST) do
         if C_AddOns.DoesAddOnExist(m.folder) then
             list[#list + 1] = m
-            byFolder[m.folder] = m
         end
     end
     -- the Modules step has room for five rows; each one more makes the window a row taller
@@ -622,7 +575,6 @@ function Encore:ShowSetup(notes, update)
     state.step = 1
     state.localOnly = false
     state.look = settings().look == "modern" and "modern" or "encore"
-    state.widgetLook = (settings().widgetLook == "modern" or settings().widgetLook == "encore") and settings().widgetLook or "look"
     frame:Refresh()
     frame:Show()
 end

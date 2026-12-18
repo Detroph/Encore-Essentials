@@ -39,16 +39,13 @@ end
 function Q.Name(tab) local m = moduleFor(tab) return m and m.name or "Encore" end
 function Q.Icon(tab) local m = moduleFor(tab) return m and m.icon or Q.ICON end
 function Q.Slash(tab) local m = moduleFor(tab) return m and m.slash or "/encore" end
--- Kept for older callers: Encore-QoL is never loaded any more.
-function Q.HasQoL() return false end
 
 function Q:Print(fmt, ...)
     DEFAULT_CHAT_FRAME:AddMessage("|cffeb9339" .. Q.Name() .. "|r: " .. (select("#", ...) > 0 and fmt:format(...) or fmt))
 end
 
--- Tabs in window order. "overview" is built by the window itself.
+-- Tabs in window order.
 Q.TABS = {
-    { id = "overview", name = "Overview" },
     { id = "pvp", name = "PvP" },
     { id = "professions", name = "Professions" },
 }
@@ -256,19 +253,6 @@ function Feature:Ticker(seconds, fn)
     return t
 end
 
--- hooksecurefunc can't be undone, so the hook is made once and only does something while the feature is on.
--- f:Hook("GlobalFunction", fn) or f:Hook(table, "method", fn).
-function Feature:Hook(target, method, fn)
-    if fn == nil then target, method, fn = _G, target, method end
-    if type(target) ~= "table" or type(target[method]) ~= "function" then return end
-    self._hooked = self._hooked or {}
-    local key = tostring(target) .. ":" .. method
-    if self._hooked[key] then return end
-    self._hooked[key] = true
-    local wrapped = function(...) if self.active then fn(...) end end
-    if target == _G then hooksecurefunc(method, wrapped) else hooksecurefunc(target, method, wrapped) end
-end
-
 function Feature:HookScript(frame, script, fn)
     if not frame then return end
     self._scripts = self._scripts or {}
@@ -285,8 +269,7 @@ local function cleanup(f)
 end
 
 -- Q:Feature{ id, tab, section, name, desc, defaults = {}, options = {...},
---            detect = {...} (see Detect.lua), Enable = fn(self), Disable = fn(self), OnOption = fn(self, key, v),
---            needsReload = true when turning off can't be undone without /reload }
+--            detect = {...} (see Detect.lua), Enable = fn(self), Disable = fn(self), OnOption = fn(self, key, v) }
 function Q:Feature(def)
     assert(def.id and def.tab and def.name, "feature needs id, tab and name")
     local f = setmetatable(def, Feature)
@@ -302,17 +285,17 @@ function Q:Feature(def)
     return f
 end
 
--- Status: "off", "on" (Encore runs it), "locked" (f.owner names the addon), "replaced", "error".
+-- Status: "off", "on" (Encore runs it), "locked" (f.owner names the addon), "error".
 function Q:Apply(f)
     local wanted = f:Saved().on == true
-    local owner, replaced = self:DetectOwner(f)
+    local owner = self:DetectOwner(f)
     if owner then
-        f.owner, f.replaced = owner, replaced
+        f.owner = owner
         if f.active then self:Stop(f) end
-        f.status = replaced and "replaced" or "locked"
+        f.status = "locked"
         return
     end
-    f.owner, f.replaced = nil, nil
+    f.owner = nil
     if wanted and not f.active then
         self:Start(f)
     elseif not wanted and f.active then
@@ -353,13 +336,7 @@ function Q:SetEnabled(id, on)
     if f.owner then return end -- locked: turn it off in the other addon first
     f:Saved().on = on and true or nil
     self:Apply(f)
-    if not on and f.needsReload then self:Print("%s is off. A /reload puts the game's own version fully back.", f.name) end
     self:Changed(f)
-end
-
-function Q:IsEnabled(id)
-    local f = self.features[id]
-    return f and f.active == true
 end
 
 function Q:Get(id, key)
@@ -381,43 +358,18 @@ end
 ---------------------------------------------------------------------------
 -- Helpers used by several features
 ---------------------------------------------------------------------------
-local GOLD_ICON = "|TInterface\\MoneyFrame\\UI-GoldIcon:0:0:2:0|t"
-local SILVER_ICON = "|TInterface\\MoneyFrame\\UI-SilverIcon:0:0:2:0|t"
-local COPPER_ICON = "|TInterface\\MoneyFrame\\UI-CopperIcon:0:0:2:0|t"
-
--- Money as gold, silver and copper with coin icons; zero parts left out.
-function Q.Coins(copper)
-    copper = math.floor(tonumber(copper) or 0)
-    local g, s, c = math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100
-    local parts = {}
-    if g > 0 then parts[#parts + 1] = BreakUpLargeNumbers and BreakUpLargeNumbers(g) .. GOLD_ICON or g .. GOLD_ICON end
-    if s > 0 then parts[#parts + 1] = s .. SILVER_ICON end
-    if c > 0 or #parts == 0 then parts[#parts + 1] = c .. COPPER_ICON end
-    return table.concat(parts, " ")
-end
+Q.Coins = _G.EncoreEssentials.UI.Coins -- money with coin icons (UI/Kit.lua)
 
 Q.GetItemInfo = (C_Item and C_Item.GetItemInfo) or _G.GetItemInfo
 Q.GetContainerNumSlots = (C_Container and C_Container.GetContainerNumSlots) or _G.GetContainerNumSlots
-Q.GetContainerNumFreeSlots = (C_Container and C_Container.GetContainerNumFreeSlots) or _G.GetContainerNumFreeSlots
 Q.GetContainerItemInfo = (C_Container and C_Container.GetContainerItemInfo) or _G.GetContainerItemInfo
-Q.UseContainerItem = (C_Container and C_Container.UseContainerItem) or _G.UseContainerItem
 
 function Q.SpellName(id)
     if C_Spell and C_Spell.GetSpellName then return C_Spell.GetSpellName(id) end
     return GetSpellInfo and (GetSpellInfo(id)) or nil
 end
 
--- A unit's whole name. On WoW Forever UnitName gives the first name and the surname apart, while chat and addon
--- messages carry them joined ("Berya Ebonlocke"); elsewhere the second value is the realm and is left off.
-function Q.FullName(unit)
-    local name, second = UnitName(unit or "player")
-    if not name then return nil end
-    if second and second ~= "" and RegionalUniqueNamesEnabled and RegionalUniqueNamesEnabled() then
-        local consts = Constants and Constants.CharacterNameSeparatorConsts
-        return name .. (consts and consts.CHARACTERNAME_SURNAME_SEPARATOR or " ") .. second
-    end
-    return name
-end
+Q.FullName = _G.EncoreEssentials.FullName -- Forever full names (Core.lua)
 
 -- Hides a frame and keeps it hidden when the game shows it again, until restored.
 local hidden = {}
@@ -438,14 +390,6 @@ end
 
 -- Shift held means "not this time" for every automation.
 function Q.Skip() return IsShiftKeyDown() end
-
--- Party or raid chat for announcements, never say.
-function Q.GroupChannel()
-    if IsInGroup(LE_PARTY_CATEGORY_INSTANCE) then return "INSTANCE_CHAT" end
-    if IsInRaid() then return "RAID" end
-    if IsInGroup() then return "PARTY" end
-    return nil
-end
 
 -- Remembers a CVar's value the first time Encore changes it, and puts it back later.
 -- The original is kept in the saved data (EncoreProfessionsDB.engine.cvars), because the game saves CVars across sessions: a

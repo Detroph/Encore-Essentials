@@ -10,10 +10,9 @@ local Q = _G.EncoreQoL -- the shared feature engine (Features/Engine.lua)
 local T = { errors = {}, order = {} }
 Q.SelfTest = T
 
-local ADDONS = { "EncoreEssentials", "EncoreEssentials_PvP", "EncoreEssentials_Professions", "EncoreEssentials_Stonks", "EncoreEssentials_Farm", "EncoreEssentials_Reskin" }
-local OPTION_KINDS = { check = true, slider = true, choice = true, color = true, edit = true, button = true,
+local OPTION_KINDS = { check = true, slider = true, choice = true, button = true,
     note = true, group = true }
-local NEEDS_KEY = { check = true, slider = true, choice = true, color = true, edit = true }
+local NEEDS_KEY = { check = true, slider = true, choice = true }
 
 function T.IsTestBuild()
     local v = tostring(Q.version or ""):lower()
@@ -93,7 +92,9 @@ end)
 ---------------------------------------------------------------------------
 local function checkAddons()
     local problems, loaded, versions = {}, {}, {}
-    for _, name in ipairs(ADDONS) do
+    local addons = { "EncoreEssentials" } -- the core, then every module the Encore window lists (Hub.lua)
+    for _, m in ipairs(_G.EncoreEssentials.MODULE_LIST or {}) do addons[#addons + 1] = m.folder end
+    for _, name in ipairs(addons) do
         local _, _, _, loadable, reason = C_AddOns.GetAddOnInfo(name)
         local present = reason ~= "MISSING" and (C_AddOns.DoesAddOnExist == nil or C_AddOns.DoesAddOnExist(name))
         if C_AddOns.IsAddOnLoaded(name) then
@@ -101,10 +102,8 @@ local function checkAddons()
             local v = C_AddOns.GetAddOnMetadata(name, "Version")
             if v and not v:find("@", 1, true) then versions[v] = (versions[v] and versions[v] .. ", " or "") .. name end
         elseif present and not C_AddOns.IsAddOnLoadOnDemand(name) then
-            local enabled = true
-            local ok, state = pcall(C_AddOns.GetAddOnEnableState, name, UnitName("player"))
-            if ok and state == 0 then enabled = false end
-            if enabled then
+            -- Asked by full name and first name (Forever surnames): Setup.lua
+            if _G.EncoreEssentials:IsModuleEnabled(name) then
                 problems[#problems + 1] = ("%s is installed and turned on but didn't load (%s)."):format(name,
                     tostring(reason or (loadable and "no reason given" or "not loadable")))
             end

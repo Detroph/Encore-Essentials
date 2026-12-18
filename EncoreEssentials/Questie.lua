@@ -34,18 +34,6 @@ end
 
 function Questie.Round1(v) return math.floor(v * 10 + 0.5) / 10 end
 
--- A QuestieDB ID field as a list of non-zero numbers.
-function Questie.IDs(v)
-    if type(v) == "number" then return v ~= 0 and { v } or {} end
-    if type(v) ~= "table" then return {} end
-    local out = {}
-    for _, x in pairs(v) do if type(x) == "number" and x ~= 0 then out[#out + 1] = x end end
-    return out
-end
-
--- Bit n of a mask wider than 32 bits, without 32-bit bit operations (Skyborne races sit at bits 32 and 33).
-function Questie.HasBit(mask, bitValue) return math.floor(mask / bitValue) % 2 == 1 end
-
 -- LibQuestieDB once it is loaded and new enough; nil, state ("missing" or "old") and QuestieDB's message otherwise.
 function Questie:Lib()
     if state == "ready" then return lib end
@@ -95,29 +83,6 @@ function Questie:AreaToMap()
     end
     note("zone maps", next(areaToMap) ~= nil)
     return areaToMap
-end
-
--- area ID -> { name, { other area IDs } } (not public API: ZoneDB.private.dungeons).
-function Questie:Dungeons()
-    local zp = (support("ZoneDB") or {}).private or {}
-    local t = type(zp.dungeons) == "table" and zp.dungeons or {}
-    note("dungeon areas", next(t) ~= nil)
-    return t
-end
-
--- zone symbol -> area ID (ZoneDB.zoneIDs, or the public Enum.zoneIDs).
-function Questie:ZoneIDs()
-    local L = self:Lib()
-    local z = support("ZoneDB")
-    return (z and z.zoneIDs) or (L and L.Enum and L.Enum.zoneIDs) or {}
-end
-
--- quest ID -> XP (not public API: QuestXP.db, recorded in WoW Forever).
-function Questie:QuestXP()
-    local xp = support("QuestXP")
-    local t = xp and type(xp.db) == "table" and xp.db or {}
-    note("quest XP", next(t) ~= nil)
-    return t
 end
 
 -- An NPC's first spawn on a map: map, x, y.

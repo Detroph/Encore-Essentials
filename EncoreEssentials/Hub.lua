@@ -20,8 +20,9 @@ local function loadProfessions()
 end
 
 -- The modules shown in the window, in order. New modules are added here.
--- short: one line on what it does; slash: its command; buttons: { label, onClick, tooltip } (label may be a
--- function for a switch); options: returns its options page; needs: the module it can't load without.
+-- short: one line on what it does; text: the Setup window's tooltip; slash: its command (slashText: what Setup
+-- says about it); buttons: { label, onClick, tooltip } (label may be a function for a switch); options: returns
+-- its options page; auctionator / uses: what Setup says it works with.
 Encore.MODULE_LIST = {
     {
         name = "Encore-Stonks",
@@ -29,6 +30,8 @@ Encore.MODULE_LIST = {
         icon = MEDIA .. "encore-stonks-icon",
         desc = L.MODULE_STONKS_DESC,
         short = L.SETUP_STONKS_SHORT,
+        text = L.SETUP_STONKS_TEXT,
+        auctionator = true,
         slash = "/encore stonks",
         missing = L.STONKS_MISSING,
         buttons = {
@@ -50,6 +53,8 @@ Encore.MODULE_LIST = {
         icon = MEDIA .. "encore-farm-icon",
         desc = L.MODULE_FARM_DESC,
         short = L.SETUP_FARM_SHORT,
+        text = L.SETUP_FARM_TEXT,
+        slashText = L.SETUP_SLASH_FARM,
         slash = "/efarm",
         missing = L.FARM_MISSING,
         buttons = {
@@ -73,6 +78,8 @@ Encore.MODULE_LIST = {
         icon = MEDIA .. "encore-pvp-icon",
         desc = L.MODULE_PVP_DESC,
         short = L.SETUP_PVP_SHORT,
+        text = L.SETUP_PVP_TEXT,
+        slashText = L.SETUP_SLASH_PVP,
         slash = "/epvp",
         missing = L.PVP_MISSING,
         buttons = {
@@ -101,6 +108,9 @@ Encore.MODULE_LIST = {
         icon = MEDIA .. "encore-professions-icon",
         desc = L.MODULE_PROFESSIONS_DESC,
         short = L.SETUP_PROF_SHORT,
+        text = L.SETUP_PROF_TEXT,
+        slashText = L.SETUP_SLASH_PROF,
+        uses = "GatherLite",
         slash = "/eprof",
         missing = L.PROFESSIONS_MISSING,
         -- one switch: the guide beside the profession window on or off
@@ -133,6 +143,8 @@ Encore.MODULE_LIST = {
         icon = MEDIA .. "encore-reskin-icon",
         desc = L.MODULE_RESKIN_DESC,
         short = L.SETUP_RESKIN_SHORT,
+        text = L.SETUP_RESKIN_TEXT,
+        slashText = L.SETUP_SLASH_RESKIN,
         slash = "/ereskin",
         missing = L.RESKIN_MISSING,
         buttons = { { L.HUB_OPEN, function() local r = reskin(); if r and r.Show then r.Show() end end } },
@@ -186,14 +198,10 @@ StaticPopupDialogs["ENCORE_RELOAD_MODULE"] = {
     hideOnEscape = true,
 }
 
--- Turns a module (and the module it needs) on for all characters; it loads after the reload.
+-- Turns a module on for all characters; it loads after the reload.
 local function turnOn(module)
-    local folders = { module.folder }
-    if module.needs and not Encore:IsModuleEnabled(module.needs) then folders[2] = module.needs end
-    for _, folder in ipairs(folders) do
-        pcall(C_AddOns.EnableAddOn, folder)
-        pending[folder] = true
-    end
+    pcall(C_AddOns.EnableAddOn, module.folder)
+    pending[module.folder] = true
     if C_AddOns.SaveAddOns then pcall(C_AddOns.SaveAddOns) end
     StaticPopup_Show("ENCORE_RELOAD_MODULE")
 end
@@ -353,7 +361,6 @@ local function refreshCard(c)
     local installed = isInstalled(module)
     local waiting = installed and pending[module.folder]
     local on = installed and isOn(module) and not waiting
-        and not (module.needs and not Encore:IsModuleEnabled(module.needs)) -- a module can't load while one it needs is off
     local off = installed and not on
 
     c.icon:SetDesaturated(not on)
