@@ -315,6 +315,19 @@ local function tintRow(row)
 end
 R.TintRow = tintRow
 
+-- The Soft look's colours (pane, title-bar tint, hairline, picked red) for the AtlasLoot theme and window. Uses the
+-- kit's UI.SoftPalette when the installed Encore Essentials has it; older cores (v1.2.1) don't, so the same values
+-- are kept here as a fallback.
+function R.SoftPalette()
+    if UI.SoftPalette then return UI.SoftPalette() end
+    return {
+        COPPER = { 0.82, 0.71, 0.56 }, GOLD = { 0.93, 0.83, 0.64 }, INK = { 0.93, 0.90, 0.87 }, DIM = { 0.61, 0.58, 0.56 },
+        BG = { 0.105, 0.095, 0.10 }, RED = { 0.74, 0.34, 0.41 }, TEAL = { 0.47, 0.73, 0.73 },
+        PANE = { 0.125, 0.10, 0.084 }, BAR = { 0.88, 0.79, 0.66, 0.05 }, EDGE = { 0.88, 0.79, 0.66, 0.14 },
+        PICKED = { 0.52, 0.19, 0.26 }, WIDGET_EDGE = { 0.23, 0.19, 0.16 },
+    }
+end
+
 -- Every row a scroll list makes, now and later (the game's ScrollBox lists).
 function R.ScrollRows(scrollBox, fn)
     if not scrollBox or scrollBox.encoreRows then return end

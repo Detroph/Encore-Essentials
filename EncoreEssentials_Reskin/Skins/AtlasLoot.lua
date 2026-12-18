@@ -12,7 +12,7 @@
 -- Encore-Reskin before AtlasLoot. The skin then waits for AtlasLoot's ADDON_LOADED and registers the theme in its
 -- own handler, which runs first because it was registered first.
 local _, ns = ...
-local R, UI = ns.R, ns.UI
+local R = ns.R
 
 local ATLASLOOT = "AtlasLootContinued"
 local KEY = "encoresoft"
@@ -26,7 +26,7 @@ local function rgb(c, alpha) return { c[1], c[2], c[3], alpha or 1 } end
 local BLACK = { 0, 0, 0 }
 
 local function definition()
-    local P = UI.SoftPalette()
+    local P = R.SoftPalette()
     local pane, sand = P.PANE, P.EDGE
     local edge = rgb(P.WIDGET_EDGE)
     return {

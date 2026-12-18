@@ -109,7 +109,7 @@ local function ring(b, size, layer, sub)
 end
 
 local function newButton(parent)
-    local P = UI.SoftPalette()
+    local P = R.SoftPalette()
     local b = CreateFrame("Button", nil, parent)
     b.size = 44
     b.ringTop = 6
@@ -182,7 +182,7 @@ local function setPicture(b, displayId, icon)
 end
 
 local function buildStrip(list)
-    local P = UI.SoftPalette()
+    local P = R.SoftPalette()
     strip = CreateFrame("Frame", nil, list.parent)
     strip:SetSize(list.scroll:GetWidth(), STRIP_H)
     local band = strip:CreateTexture(nil, "BACKGROUND")
@@ -462,7 +462,7 @@ local function decorate(b, rank, profName)
         b.encoreFrom = b:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
         b.encoreFrom:SetPoint("TOPRIGHT", b.encorePips, "BOTTOMRIGHT", 0, -3)
         b.encoreFrom:SetJustifyH("RIGHT")
-        local P = UI.SoftPalette()
+        local P = R.SoftPalette()
         b.encoreFrom:SetTextColor(P.DIM[1], P.DIM[2], P.DIM[3])
     end
     b.encorePips:SetText(points)

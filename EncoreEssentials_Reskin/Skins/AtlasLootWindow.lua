@@ -356,7 +356,7 @@ local function ring(b, layer, sub)
 end
 
 local function newRound(parent, labelled)
-    local P = UI.SoftPalette()
+    local P = R.SoftPalette()
     local b = CreateFrame("Button", nil, parent)
     b.palette = P
     b.shadow = b:CreateTexture(nil, "BACKGROUND")
