@@ -264,7 +264,8 @@ local function place()
         local d = math.sqrt((bx - mx) ^ 2 + (by - my) ^ 2)
         cx, cy, R = mx, my, math.max(d, mr) + OUT
     else
-        cx, cy, R = bx, by, (owner:GetWidth() or 32) / 2 + OUT + 6
+        local half = (owner:GetWidth() or 32) * owner:GetEffectiveScale() / UIParent:GetEffectiveScale() / 2
+        cx, cy, R = bx, by, half + OUT + 6 -- a big (square) button gets a wider arc
     end
     local n = #items
     local step = 2 * math.asin(math.min(1, (SIZE + 14) / (2 * R)))
