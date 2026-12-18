@@ -62,6 +62,7 @@ local DEFAULTS = {
     schema = Encore.SCHEMA,
     settings = {
         showLoginMessage = false,
+        -- minimapClick = "window": a left-click on the minimap button opens the Encore window, not the module fan
         look = "encore", -- the look of every Encore window: "encore" or "modern" (shown as Soft; Kit.lua); applies on reload
         minimap = {
             hide = false,
