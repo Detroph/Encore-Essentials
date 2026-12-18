@@ -1,5 +1,6 @@
 # CurseForge packaging (BigWigs packager / CurseForge automatic packaging).
 # Each addon folder listed under move-folders becomes a top-level folder in the zip.
+# !EncoreEssentials_Early loads Encore-Reskin before AtlasLoot; its value is quoted because YAML reads a leading ! as a tag.
 package-as: EncoreEssentials
 
 move-folders:
@@ -9,6 +10,7 @@ move-folders:
   EncoreEssentials/EncoreEssentials_Professions: EncoreEssentials_Professions
   EncoreEssentials/EncoreEssentials_Farm: EncoreEssentials_Farm
   EncoreEssentials/EncoreEssentials_Reskin: EncoreEssentials_Reskin
+  EncoreEssentials/!EncoreEssentials_Early: "!EncoreEssentials_Early"
 
 # Encore-Professions reads the QuestieDB addon (QuestieDB's advice: depend on
 # it, don't bundle a copy). CurseForge then lists it under Relations and its app installs it with Encore.
