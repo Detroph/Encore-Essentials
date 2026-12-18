@@ -48,17 +48,7 @@ Comm.now = now
 local function surnameNames()
     return RegionalUniqueNamesEnabled and RegionalUniqueNamesEnabled() or false
 end
-
-local function me()
-    local name, second = UnitName("player")
-    if not name then return nil end
-    if second and second ~= "" and surnameNames() then
-        local consts = Constants and Constants.CharacterNameSeparatorConsts
-        local sep = consts and consts.CHARACTERNAME_SURNAME_SEPARATOR or " "
-        name = name .. sep .. second
-    end
-    return name
-end
+local function me() return _G.EncoreEssentials.FullName("player") end
 Comm.Me = me
 
 -- True when a name from a message is us: "Name", or "Name-Realm" as a guildmate on another realm writes it.

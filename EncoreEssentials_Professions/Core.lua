@@ -24,14 +24,7 @@ P.WO_MAX = 5
 ---------------------------------------------------------------------------
 -- Saved data
 ---------------------------------------------------------------------------
-local function fullName()
-    local name, second = UnitName("player")
-    if second and second ~= "" and RegionalUniqueNamesEnabled and RegionalUniqueNamesEnabled() then
-        local consts = Constants and Constants.CharacterNameSeparatorConsts
-        name = name .. (consts and consts.CHARACTERNAME_SURNAME_SEPARATOR or " ") .. second
-    end
-    return name or "?"
-end
+local function fullName() return _G.EncoreEssentials.FullName("player") or "?" end
 
 function P:DB()
     if type(EncoreProfessionsDB) ~= "table" then EncoreProfessionsDB = {} end

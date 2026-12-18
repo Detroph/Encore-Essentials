@@ -148,7 +148,7 @@ function G.SaveSession()
     local secs = math.floor(G.Elapsed())
     local list = G.FarmHistory()
     table.insert(list, 1, {
-        at = time(), started = time() - secs, char = UnitName("player"), zone = zone or (GetRealZoneText and GetRealZoneText()) or "?",
+        at = time(), started = time() - secs, char = Encore.FullName("player"), zone = zone or (GetRealZoneText and GetRealZoneText()) or "?",
         secs = secs, money = t.money, quest = t.quest, raw = t.vendor, full = t.full, items = t.items, top = top,
     })
     for i = #list, FARM_MAX + 1, -1 do list[i] = nil end

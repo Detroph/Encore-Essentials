@@ -1,12 +1,10 @@
 -- Settings window for the shared feature engine: Encore-PvP (PvP tab) and Encore-Professions (Professions tab:
 -- one-button fishing, Train all), in the Encore-DB style (redesign approved by Det 2026-12-01).
--- 1100 x 680 by default (drag the corner to resize). Square icon tabs down the outside of the left edge: Search all,
--- Overview, then one per tab. A tab shows a tree of its sections and features on the left (each feature with a small
+-- 1100 x 680 by default (drag the corner to resize). Square icon tabs down the outside of the left edge, one per
+-- tab. A tab shows a tree of its sections and features on the left (each feature with a small
 -- switch), and the picked feature on the right: its name, a big switch and what it does, then its settings in cards,
 -- two side by side (more when the window is wider), every row the same height. A feature's buttons sit in one row at
--- the bottom, Reset to defaults on the right. Search all finds features and single settings in every tab and has a
--- detail pane to change the setting in place; Overview lists what is on and which addon runs it.
--- Everything is built from the feature list, so new features show up here, in search and in the Overview.
+-- the bottom, Reset to defaults on the right. Everything is built from the feature list, so new features show up here.
 -- Every piece comes from the shared Encore UI kit (EncoreEssentials/UI/Kit.lua) and follows the Look setting.
 local Q = _G.EncoreQoL
 local W = Q.W
@@ -14,30 +12,22 @@ local UI = _G.EncoreEssentials.UI
 
 local DEFAULT_W, DEFAULT_H = 1100, 680
 local MIN_W, MIN_H = 1000, 560
-local LIST_W = 250          -- the tree list in a tab and in the Overview
-local SEARCH_LIST_W = 200   -- the list in Search all
-local DETAIL_W = 300        -- Search all's detail pane
+local LIST_W = 250          -- the tree list in a tab
 local ROW = 30              -- one setting row in a card
 local TREE_ROW = 26         -- one feature row in the tree
 local GROUP_ROW = 22        -- a heading or plain entry in a list
-local GRID_ROW = 54         -- one result in Search all and the Overview
 local CARD_MIN = 380        -- a card column is at least this wide (but there are always two, unless one card)
 local PANE_TOP, PANE_BOTTOM = -62, 34 -- PANE_TOP sits under the medallion in the Soft look, set in create()
 local ICONS = "Interface\\Icons\\"
 
--- Side tabs, top to bottom. A gap follows Search all and the Overview.
+-- Side tabs, top to bottom.
 local SIDE = {
-    { key = "search", name = "Search all", icon = "Interface\\Common\\UI-Searchbox-Icon", coords = { 0.1, 0.9, 0.1, 0.9 }, gap = true },
-    { key = "overview", name = "Overview", icon = Q.ICON, gap = true },
     { key = "pvp", icon = ICONS .. "INV_BannerPVP_02" },
     { key = "professions", icon = ICONS .. "Trade_Fishing" },
 }
-local TAB_NAME, TAB_ICON = {}, {}
+local TAB_NAME = {}
 for _, t in ipairs(Q.TABS) do TAB_NAME[t.id] = t.name end
-for _, t in ipairs(SIDE) do
-    t.name = t.name or TAB_NAME[t.key] or t.key
-    TAB_ICON[t.key] = t.icon
-end
+for _, t in ipairs(SIDE) do t.name = TAB_NAME[t.key] or t.key end
 
 local frame, statusText
 local views, sideButtons = {}, {}
@@ -52,7 +42,6 @@ local function saved()
     if type(s.closed) ~= "table" then s.closed = {} end
     return s
 end
-local function hex(c) return ("|cff%02x%02x%02x"):format(c[1] * 255, c[2] * 255, c[3] * 255) end
 
 local function lower(s) return (type(s) == "string" and s or ""):lower() end
 
@@ -62,13 +51,8 @@ local function lower(s) return (type(s) == "string" and s or ""):lower() end
 local function statusWord(f)
     if f.status == "on" then return "On", UI.GREEN end
     if f.status == "locked" then return "In " .. (f.owner or "another addon"), UI.GOLD end
-    if f.status == "replaced" then return "Replaced", UI.GOLD end
     if f.status == "error" then return "Error", { 1, 0.35, 0.30 } end
     return "Off", UI.DIM
-end
-local function statusLabel(f)
-    local w, c = statusWord(f)
-    return hex(c) .. w .. "|r"
 end
 
 ---------------------------------------------------------------------------
@@ -114,7 +98,7 @@ local function noteText(f, o)
 end
 
 -- A setting a player can change (not a heading, note or button)
-local function isSetting(o) return o.kind == "check" or o.kind == "slider" or o.kind == "choice" or o.kind == "color" or o.kind == "edit" end
+local function isSetting(o) return o.kind == "check" or o.kind == "slider" or o.kind == "choice" end
 
 ---------------------------------------------------------------------------
 -- Controls. buildControl(parent, f, o) -> control with :Refresh(), placed by the caller.
@@ -139,16 +123,6 @@ local function buildControl(parent, f, o)
         c.Refresh = function(self) self:SetValue(f:Get(o.key)) end
         c.maxW = 240
         c.Resize = function(self, w) self:SetWidth(w) self.button:SetWidth(w) end
-    elseif o.kind == "color" then
-        c = W.Swatch(parent, "", function(v) f:Set(o.key, v) end)
-        c:SetWidth(40)
-        c.Refresh = function(self) self:SetValue(f:Get(o.key) or { 1, 1, 1 }) end
-        c.fixed = true
-    elseif o.kind == "edit" then
-        c = W.Edit(parent, "", function(v) f:Set(o.key, v) end)
-        c.Refresh = function(self) self:SetValue(f:Get(o.key)) end
-        c.maxW = 240
-        c.Resize = function(self, w) self:SetWidth(w) if self.box then self.box:SetWidth(w - 8) end end
     elseif o.kind == "button" then
         c = W.Button(parent, o.name, function() o.onClick(f) end, 110)
         c:SetWidth(math.max(110, (c:GetFontString() and c:GetFontString():GetStringWidth() or #(o.name or "") * 6) + 26))
@@ -235,13 +209,8 @@ local function buildCard(pane, f, g)
                 row.label:SetWordWrap(false)
                 row.hover = rowHover(card, o)
             end
-            -- lit up for a moment when Search all's "Show in" opens this setting
-            row.flash = card:CreateTexture(nil, "BACKGROUND", nil, 2)
-            row.flash:SetColorTexture(UI.GOLD[1], UI.GOLD[2], UI.GOLD[3], 0.16)
-            row.flash:Hide()
             card.rows[#card.rows + 1] = row
             pane.controls[#pane.controls + 1] = c
-            pane.rowByKey[o.key or ""] = row
         end
     end
     card.height = 28 + #card.rows * ROW + 6
@@ -263,10 +232,6 @@ local function buildCard(pane, f, g)
                 row.stripe:SetPoint("TOPRIGHT", -1, top)
                 row.stripe:SetHeight(ROW)
             end
-            row.flash:ClearAllPoints()
-            row.flash:SetPoint("TOPLEFT", 1, top)
-            row.flash:SetPoint("TOPRIGHT", -1, top)
-            row.flash:SetHeight(ROW)
             c:ClearAllPoints()
             if o.kind == "check" then
                 c:SetPoint("LEFT", self, "TOPLEFT", 7, mid)
@@ -281,10 +246,8 @@ local function buildCard(pane, f, g)
                     row.hover:SetPoint("TOPLEFT", 1, top)
                     row.hover:SetSize(lw - 4, ROW)
                 end
-                if not c.fixed then
-                    local w = math.max(80, math.min(c.maxW or 220, ctrlW))
-                    if c.Resize then c:Resize(w) else c:SetWidth(w) end
-                end
+                local w = math.max(80, math.min(c.maxW or 220, ctrlW))
+                if c.Resize then c:Resize(w) else c:SetWidth(w) end
                 c:SetPoint("LEFT", self, "TOPLEFT", lw, mid)
             end
         end
@@ -297,7 +260,7 @@ local function buildPane(f, holder, buttonBar)
     pane:SetAllPoints()
     pane:Hide()
     pane.feature = f
-    pane.controls, pane.rowByKey = {}, {}
+    pane.controls = {}
 
     pane.title = pane:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
     UI.TitleFont(pane.title, 20)
@@ -455,24 +418,11 @@ local function buildPane(f, holder, buttonBar)
         end
         return (f.owner ~= nil) ~= self.lock:IsShown()
     end
-
-    -- Lights one setting row for a moment (Search all's "Show in").
-    function pane:Flash(key)
-        local row = key and self.rowByKey[key]
-        if not row then return end
-        row.flash:Show()
-        if C_Timer then C_Timer.After(2.5, function() row.flash:Hide() end) end
-        -- scroll it into view
-        local top, rowTop = self.content:GetTop(), row.flash:GetTop()
-        if top and rowTop and self.scroll.GetVerticalScrollRange then
-            self.scroll:SetVerticalScroll(math.max(0, math.min(top - rowTop - 40, self.scroll:GetVerticalScrollRange() or 0)))
-        end
-    end
     return pane
 end
 
 ---------------------------------------------------------------------------
--- List rows (the tree in a tab, and the side lists of Search all and the Overview): UI.NavRow headings with the
+-- List rows (the tree in a tab): UI.NavRow headings with the
 -- +/- box, entries indented 16 units with a guide line down from the heading, a count or a small switch on the right.
 ---------------------------------------------------------------------------
 local function listRow(list, i)
@@ -555,186 +505,6 @@ local function makeList(view, width, placeholder, onSearch)
 end
 
 ---------------------------------------------------------------------------
--- Result grid (Search all and the Overview): rows of one height side by side, sortable headers over each column.
--- grid:Set(rows, spec) with rows = { { icon, name, nameColour, sub, cells = { text, ... }, selected, onClick } } and
--- spec = { head = "Setting", cols = { { title, width, key } }, sort = { key, desc }, onSort = fn(key) }.
----------------------------------------------------------------------------
-local function makeGrid(parent)
-    local g = { rows = {}, heads = {} }
-    g.frame = CreateFrame("Frame", nil, parent)
-    g.scroll = CreateFrame("ScrollFrame", nil, g.frame, "UIPanelScrollFrameTemplate")
-    g.scroll:SetPoint("TOPLEFT", 0, -22)
-    g.scroll:SetPoint("BOTTOMRIGHT", -22, 0)
-    g.child = CreateFrame("Frame", nil, g.scroll)
-    g.child:SetSize(400, 10)
-    g.scroll:SetScrollChild(g.child)
-    g.line = g.frame:CreateTexture(nil, "ARTWORK")
-    g.line:SetHeight(1)
-    g.line:SetPoint("TOPLEFT", 0, -20)
-    g.line:SetPoint("TOPRIGHT", -22, -20)
-    g.line:SetColorTexture(UI.COPPER[1], UI.COPPER[2], UI.COPPER[3], 0.3)
-
-    local function head(i)
-        local h = g.heads[i]
-        if h then return h end
-        h = CreateFrame("Button", nil, g.frame)
-        h:SetHeight(18)
-        h.text = UI.Text(h, "GameFontNormalSmall", "", UI.GOLD)
-        h.text:SetPoint("LEFT", 4, 0)
-        h.text:SetPoint("RIGHT", -2, 0)
-        local hl = h:CreateTexture(nil, "HIGHLIGHT")
-        hl:SetAllPoints()
-        hl:SetColorTexture(UI.COPPER[1], UI.COPPER[2], UI.COPPER[3], 0.12)
-        h:SetScript("OnClick", function(self) if g.spec and g.spec.onSort then g.spec.onSort(self.key) end end)
-        g.heads[i] = h
-        return h
-    end
-
-    local function row(i)
-        local r = g.rows[i]
-        if r then return r end
-        r = CreateFrame("Button", nil, g.child)
-        r:SetHeight(GRID_ROW - 2)
-        r.bg = r:CreateTexture(nil, "BACKGROUND")
-        r.bg:SetAllPoints()
-        r.bg:SetColorTexture(1, 1, 1, 0.03)
-        r.sel = r:CreateTexture(nil, "BACKGROUND", nil, 1)
-        r.sel:SetAllPoints()
-        UI.PaintPicked(r.sel)
-        r.edge = UI.Border(r, UI.COPPER, 0.7)
-        local hl = r:CreateTexture(nil, "HIGHLIGHT")
-        hl:SetAllPoints()
-        hl:SetColorTexture(1, 0.9, 0.6, 0.07)
-        r.icon = r:CreateTexture(nil, "ARTWORK")
-        r.icon:SetSize(36, 36)
-        r.icon:SetPoint("LEFT", 6, 0)
-        r.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-        r.iconEdge = CreateFrame("Frame", nil, r)
-        r.iconEdge:SetAllPoints(r.icon)
-        UI.Border(r.iconEdge, { 0, 0, 0 }, 1)
-        r.name = UI.Text(r, "GameFontNormal", "")
-        r.name:SetJustifyH("LEFT")
-        r.name:SetMaxLines(2)
-        r.sub = UI.Text(r, "GameFontHighlightSmall", "", UI.DIM)
-        r.sub:SetJustifyH("LEFT")
-        r.sub:SetWordWrap(false)
-        r.cells = {}
-        r:SetScript("OnClick", function(self) if self.onClick then self.onClick(self) end end)
-        g.rows[i] = r
-        return r
-    end
-
-    function g:Set(rows, spec)
-        self.data, self.spec = rows, spec
-        self:Layout()
-    end
-
-    function g:Layout()
-        local rows, spec = self.data or {}, self.spec or { cols = {} }
-        local width = math.max(200, (self.widthFn and self.widthFn() or self.frame:GetWidth() or 400) - 22)
-        self.child:SetWidth(width)
-        local n = math.max(1, math.min(4, math.floor(width / (spec.min or 260))))
-        if n < 2 and width >= 400 then n = 2 end
-        local colW = math.floor((width - (n - 1) * 8) / n)
-        local cellsW = 0
-        for _, c in ipairs(spec.cols) do cellsW = cellsW + c.width end
-        -- headers: one set per column
-        local hi = 0
-        for k = 1, n do
-            local x = (k - 1) * (colW + 8)
-            local function arrow(key) return spec.sort and spec.sort.key == key and (spec.sort.desc and " ^" or " v") or "" end
-            hi = hi + 1
-            local h = head(hi)
-            h.key = "name"
-            h:ClearAllPoints()
-            h:SetPoint("TOPLEFT", x, 0)
-            h:SetWidth(colW - cellsW - 8)
-            h.text:SetText((spec.head or "Name") .. arrow("name"))
-            h.text:SetJustifyH("LEFT")
-            h:Show()
-            local cx = x + colW - cellsW - 4
-            for _, c in ipairs(spec.cols) do
-                hi = hi + 1
-                local hc = head(hi)
-                hc.key = c.key
-                hc:ClearAllPoints()
-                hc:SetPoint("TOPLEFT", cx, 0)
-                hc:SetWidth(c.width)
-                hc.text:SetText(c.title .. arrow(c.key))
-                hc.text:SetJustifyH("CENTER")
-                hc:Show()
-                cx = cx + c.width
-            end
-        end
-        for i = hi + 1, #self.heads do self.heads[i]:Hide() end
-        for i, d in ipairs(rows) do
-            local r = row(i)
-            local k, line = (i - 1) % n, math.floor((i - 1) / n)
-            r:ClearAllPoints()
-            r:SetPoint("TOPLEFT", k * (colW + 8), -(line * GRID_ROW) - 2)
-            r:SetWidth(colW)
-            r.icon:SetTexture(d.icon)
-            r.sel:SetShown(d.selected == true)
-            for _, t in ipairs(r.edge) do t:SetShown(d.selected == true) end
-            r.name:ClearAllPoints()
-            r.name:SetPoint("BOTTOMLEFT", r, "LEFT", 50, -1)
-            r.name:SetWidth(colW - 56 - cellsW)
-            r.name:SetText(d.name or "")
-            UI.Color(r.name, d.nameColour or UI.INK)
-            -- name above the line's middle when it fits one line, the sub line under it
-            local twoLines = (r.name:GetStringHeight() or 12) > 16
-            r.name:ClearAllPoints()
-            if twoLines then
-                r.name:SetPoint("TOPLEFT", 50, -4)
-            else
-                r.name:SetPoint("BOTTOMLEFT", r, "LEFT", 50, 1)
-            end
-            r.name:SetWidth(colW - 56 - cellsW)
-            r.sub:ClearAllPoints()
-            r.sub:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -2)
-            r.sub:SetWidth(colW - 56 - cellsW)
-            r.sub:SetText(d.sub or "")
-            local cx = colW - cellsW - 4
-            for ci, c in ipairs(spec.cols) do
-                local fs = r.cells[ci]
-                if not fs then
-                    fs = UI.Text(r, "GameFontHighlightSmall", "")
-                    fs:SetJustifyH("CENTER")
-                    fs:SetWordWrap(false)
-                    r.cells[ci] = fs
-                end
-                fs:ClearAllPoints()
-                fs:SetPoint("LEFT", cx, 0)
-                fs:SetWidth(c.width)
-                fs:SetText(d.cells and d.cells[ci] or "")
-                UI.Color(fs, UI.INK)
-                fs:Show()
-                cx = cx + c.width
-            end
-            for ci = #spec.cols + 1, #r.cells do r.cells[ci]:Hide() end
-            r.onClick = d.onClick
-            r:Show()
-        end
-        for i = #rows + 1, #self.rows do self.rows[i]:Hide() end
-        self.child:SetHeight(math.max(10, math.ceil(#rows / n) * GRID_ROW + 4))
-    end
-    return g
-end
-
--- Sorts grid rows by name or by a column key; ties by name.
-local function sortRows(rows, sort)
-    table.sort(rows, function(a, b)
-        local p, q = a.sort[sort.key] or "", b.sort[sort.key] or ""
-        if p == q then return lower(a.name) < lower(b.name) end
-        if sort.desc then return p > q end
-        return p < q
-    end)
-end
-local function toggleSort(sort, key)
-    if sort.key == key then sort.desc = not sort.desc else sort.key, sort.desc = key, false end
-end
-
----------------------------------------------------------------------------
 -- Footer line
 ---------------------------------------------------------------------------
 local function setStatus(text) if statusText then statusText:SetText(text or "") end end
@@ -750,12 +520,6 @@ local function sectionsOf(tab)
             list[#list + 1] = f.section
         end
     end
-    return list
-end
-
-local function featuresOf(tab)
-    local list = {}
-    for _, f in ipairs(Q.order) do if f.tab == tab then list[#list + 1] = f end end
     return list
 end
 
@@ -861,352 +625,21 @@ local function buildTabView()
 end
 
 ---------------------------------------------------------------------------
--- Search all: features and single settings in every tab, a detail pane for the picked one
----------------------------------------------------------------------------
-local searchView = { sort = { key = "name", desc = false } }
-local LOOK_IN = { { "all", "Everything" }, { "features", "Features" }, { "settings", "Settings" } }
-
-local function searchResults(text)
-    local feats, sets = {}, {}
-    if text == "" then return feats, sets end
-    for _, f in ipairs(Q.order) do
-        local where = (TAB_NAME[f.tab] or f.tab) .. "  ›  " .. (f.section or "")
-        local hay = lower(f.name) .. " " .. lower(f.desc) .. " " .. lower(f.section) .. " " .. lower(TAB_NAME[f.tab])
-        if hay:find(text, 1, true) then
-            feats[#feats + 1] = { f = f, name = f.name, sub = where, feature = true }
-        end
-        for _, o in ipairs(f.options or {}) do
-            if isSetting(o) and o.name and (lower(o.name):find(text, 1, true) or lower(o.tip):find(text, 1, true)) then
-                sets[#sets + 1] = { f = f, o = o, name = o.name, sub = f.name }
-            end
-        end
-    end
-    return feats, sets
-end
-
-local function detailControl(f, o)
-    searchView.controls = searchView.controls or {}
-    local key = f.id .. "\001" .. (o.key or "")
-    local c = searchView.controls[key]
-    if not c then
-        c = buildControl(searchView.card, f, o)
-        searchView.controls[key] = c
-    end
-    return c
-end
-
-local function showDetail(r)
-    local d = searchView.detail
-    for _, c in pairs(searchView.controls or {}) do c:Hide() end
-    if not r then d.content:Hide() d.empty:Show() return end
-    d.empty:Hide()
-    d.content:Show()
-    local f, o = r.f, r.o
-    d.icon:SetTexture(TAB_ICON[f.tab] or Q.ICON)
-    d.title:SetText(r.name)
-    d.path:SetText((TAB_NAME[f.tab] or f.tab) .. "  ›  " .. (f.section or "") .. "  ›  " .. f.name)
-    local card = searchView.card
-    card.title:SetText(f.name:upper())
-    card.switch:SetOn(f:Saved().on == true and not f.owner)
-    card.switch:SetLocked(f.owner ~= nil)
-    card.switch.feature = f
-    local y = -(28 + ROW)
-    if o then
-        card.label:Show()
-        card.hint:Hide()
-        local c = detailControl(f, o)
-        c:ClearAllPoints()
-        if o.kind == "check" then
-            card.label:Hide()
-            c:SetPoint("LEFT", card, "TOPLEFT", 7, -(28 + ROW / 2))
-            c.label:SetWidth(DETAIL_W - 80)
-        else
-            card.label:SetText(o.name or "")
-            local w = DETAIL_W - 24 - 150 - 10
-            if not c.fixed then if c.Resize then c:Resize(w) else c:SetWidth(w) end end
-            c:SetPoint("LEFT", card, "TOPLEFT", 150, -(28 + ROW / 2))
-        end
-        if c.Refresh then c:Refresh() end
-        lockControl(f, c)
-        c:Show()
-    else
-        card.label:Hide()
-        card.hint:Show()
-        card.hint:SetText(f.owner and (f.owner .. " already does this.") or "Turn it on with the switch above.")
-    end
-    card:SetHeight(-y + 2)
-    local ty = -(74 + 30 + ROW + 12)
-    d.tip:ClearAllPoints()
-    d.tip:SetPoint("TOPLEFT", 14, ty)
-    d.tip:SetWidth(DETAIL_W - 28)
-    d.tip:SetText(o and o.tip or "")
-    if o and o.tip then ty = ty - (d.tip:GetStringHeight() or 12) - 10 end
-    d.desc:ClearAllPoints()
-    d.desc:SetPoint("TOPLEFT", 14, ty)
-    d.desc:SetWidth(DETAIL_W - 28)
-    d.desc:SetText(f.desc or "")
-    ty = ty - (d.desc:GetStringHeight() or 12) - 14
-    d.go:ClearAllPoints()
-    d.go:SetPoint("TOPLEFT", 12, ty)
-    d.go:SetPoint("RIGHT", -12, 0)
-    d.go:SetText(("Show in %s: %s"):format(TAB_NAME[f.tab] or f.tab, f.name))
-    d.go:SetScript("OnClick", function() Q:ShowFeature(f, o and o.key) end)
-end
-
-local function rememberSearch(text)
-    if #text < 3 then return end
-    local token = searchView.typed
-    if not C_Timer then return end
-    C_Timer.After(2, function()
-        if token ~= searchView.typed then return end
-        local s = saved()
-        local list = { text }
-        for _, old in ipairs(s.recent or {}) do
-            if old:lower() ~= text:lower() and #list < 6 then list[#list + 1] = old end
-        end
-        s.recent = list
-        if searchView.frame:IsShown() and text == (searchView.text or "") then searchView.frame.Layout() end
-    end)
-end
-
-local function layoutSearch()
-    local s = saved()
-    local text = lower(searchView.text or "")
-    local feats, sets = searchResults(text)
-    local lookIn = s.lookIn or "all"
-    local items = { { head = true, text = "Look in", open = true } }
-    local counts = { all = #feats + #sets, features = #feats, settings = #sets }
-    for _, l in ipairs(LOOK_IN) do
-        items[#items + 1] = { text = l[2], right = text ~= "" and tostring(counts[l[1]]) or nil, selected = lookIn == l[1], onClick = function()
-            s.lookIn = l[1]
-            searchView.pick = nil
-            layoutSearch()
-        end }
-    end
-    if s.recent and #s.recent > 0 then
-        items[#items + 1] = { head = true, text = "Recent searches", open = true }
-        for _, r in ipairs(s.recent) do
-            items[#items + 1] = { text = r, colour = UI.DIM, height = 20, onClick = function() searchView.list.search:SetText(r) end }
-        end
-    end
-    fillList(searchView.list, items)
-
-    local rows = {}
-    if lookIn ~= "settings" then for _, r in ipairs(feats) do rows[#rows + 1] = r end end
-    if lookIn ~= "features" then for _, r in ipairs(sets) do rows[#rows + 1] = r end end
-    for _, r in ipairs(rows) do r.sort = { name = lower(r.name), status = statusWord(r.f) } end
-    sortRows(rows, searchView.sort)
-    local main = searchView.main
-    if text == "" then
-        main.heading:SetText("Search all")
-        main.sub:SetText("Type in the box to find a feature or a single setting in any tab.")
-        main.count:SetText("")
-    else
-        main.heading:SetText(("%d results for \"%s\""):format(#rows, searchView.text))
-        main.sub:SetText("Features and settings in every tab")
-        main.count:SetText(("Results (%d)"):format(#rows))
-    end
-    local pick = searchView.pick
-    if not pick or not rows[pick] then pick = #rows > 0 and 1 or nil end
-    searchView.pick = pick
-    local data = {}
-    for i, r in ipairs(rows) do
-        data[i] = {
-            icon = TAB_ICON[r.f.tab] or Q.ICON, name = r.name, nameColour = r.feature and UI.GOLD or { 1, 1, 1 },
-            sub = r.sub, cells = { statusLabel(r.f) }, selected = i == pick,
-            onClick = function() searchView.pick = i layoutSearch() end,
-        }
-    end
-    searchView.grid.frame:SetShown(text ~= "")
-    searchView.grid:Set(data, { head = "Setting", cols = { { title = "Status", width = 70, key = "status" } }, sort = searchView.sort, min = 260,
-        onSort = function(key) toggleSort(searchView.sort, key) layoutSearch() end })
-    showDetail(pick and rows[pick] or nil)
-    if text == "" then
-        setStatus("Search every feature and setting.")
-    else
-        setStatus(("%d results. Change a setting here, or open its feature."):format(#rows))
-    end
-end
-
-local function buildSearchView()
-    local v = CreateFrame("Frame", nil, frame)
-    v:SetAllPoints()
-    searchView.frame = v
-    searchView.list = makeList(v, SEARCH_LIST_W, "Search everything", function(text)
-        searchView.text = text
-        searchView.typed = (searchView.typed or 0) + 1
-        searchView.pick = nil
-        if v:IsShown() then layoutSearch() end
-        rememberSearch(text)
-    end)
-    local left = 12 + SEARCH_LIST_W + 6
-    local main = UI.Well(v)
-    main:SetPoint("TOPLEFT", frame, "TOPLEFT", left, PANE_TOP)
-    main:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -(12 + DETAIL_W + 6), PANE_BOTTOM)
-    searchView.main = main
-    main.heading = UI.Text(main, "GameFontNormalLarge", "", UI.GOLD)
-    main.heading:SetPoint("TOPLEFT", 12, -10)
-    main.sub = UI.Text(main, "GameFontHighlightSmall", "", UI.DIM)
-    main.sub:SetPoint("TOPLEFT", 12, -32)
-    main.count = UI.Text(main, "GameFontNormal", "", UI.GOLD)
-    main.count:SetPoint("TOPLEFT", 12, -56)
-    searchView.grid = makeGrid(main)
-    searchView.grid.frame:SetPoint("TOPLEFT", 6, -78)
-    searchView.grid.frame:SetPoint("BOTTOMRIGHT", -6, 6)
-    searchView.grid.widthFn = function() return frame:GetWidth() - left - (12 + DETAIL_W + 6) - 12 end
-
-    -- the detail pane, only in Search all
-    local d = UI.Well(v)
-    d:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -12, PANE_TOP)
-    d:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -12, PANE_BOTTOM)
-    d:SetWidth(DETAIL_W)
-    searchView.detail = d
-    d.empty = UI.Text(d, "GameFontHighlightSmall", "Pick a result to see it here.", UI.DIM)
-    d.empty:SetPoint("TOPLEFT", 14, -14)
-    d.content = CreateFrame("Frame", nil, d)
-    d.content:SetAllPoints()
-    d.icon = d.content:CreateTexture(nil, "ARTWORK")
-    d.icon:SetSize(40, 40)
-    d.icon:SetPoint("TOPLEFT", 14, -14)
-    d.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-    local iconEdge = CreateFrame("Frame", nil, d.content)
-    iconEdge:SetAllPoints(d.icon)
-    UI.Border(iconEdge, { 0, 0, 0 }, 1)
-    d.title = UI.Text(d.content, "GameFontNormalLarge", "", { 1, 1, 1 })
-    d.title:SetPoint("TOPLEFT", 64, -14)
-    d.title:SetPoint("RIGHT", -10, 0)
-    d.title:SetJustifyH("LEFT")
-    d.title:SetWordWrap(false)
-    d.path = UI.Text(d.content, "GameFontHighlightSmall", "", UI.DIM)
-    d.path:SetPoint("TOPLEFT", 64, -38)
-    d.path:SetPoint("RIGHT", -10, 0)
-    d.path:SetJustifyH("LEFT")
-    local card = CreateFrame("Frame", nil, d.content)
-    UI.Card(card)
-    card:SetPoint("TOPLEFT", 12, -74)
-    card:SetPoint("RIGHT", -12, 0)
-    card:SetHeight(30 + ROW)
-    card.title = UI.Text(card, "GameFontNormalSmall", "", UI.COPPER)
-    card.title:SetPoint("TOPLEFT", 10, -8)
-    card.title:SetPoint("RIGHT", -44, 0)
-    card.title:SetJustifyH("LEFT")
-    card.title:SetWordWrap(false)
-    card.switch = UI.Switch(card, function(self) if self.feature then Q:SetEnabled(self.feature.id, not self.on) end end)
-    card.switch:SetScale(0.7)
-    card.switch:SetPoint("TOPRIGHT", -10 / 0.7, -5 / 0.7)
-    card.label = UI.Text(card, "GameFontHighlight", "", UI.INK)
-    card.label:SetPoint("LEFT", card, "TOPLEFT", 10, -(28 + ROW / 2))
-    card.label:SetWidth(136)
-    card.label:SetJustifyH("LEFT")
-    card.label:SetWordWrap(false)
-    card.hint = UI.Text(card, "GameFontHighlightSmall", "", UI.DIM)
-    card.hint:SetPoint("LEFT", card, "TOPLEFT", 10, -(28 + ROW / 2))
-    searchView.card = card
-    d.tip = UI.Text(d.content, "GameFontHighlightSmall", "", UI.DIM)
-    d.tip:SetJustifyH("LEFT")
-    d.tip:SetSpacing(2)
-    d.desc = UI.Text(d.content, "GameFontHighlightSmall", "", UI.INK)
-    d.desc:SetJustifyH("LEFT")
-    d.desc:SetSpacing(2)
-    d.go = UI.Button(d.content, "", nil, DETAIL_W - 24, "on")
-    d.go:SetHeight(26)
-    local hint = UI.Text(d.content, "GameFontHighlightSmall", "Show in... opens the tab and the feature, with this setting lit up.", UI.DIM)
-    hint:SetPoint("BOTTOMLEFT", 12, 10)
-    hint:SetPoint("RIGHT", -12, 0)
-    hint:SetJustifyH("LEFT")
-    v.Layout = layoutSearch
-    return v
-end
-
----------------------------------------------------------------------------
--- Overview: counts per tab, then every feature that is on or run by another addon, sortable
----------------------------------------------------------------------------
-local ovView = { sort = { key = "name", desc = false } }
-local SHOW = { { "active", "On or locked" }, { "off", "Off" }, { "all", "All features" } }
-
-local function layoutOverview()
-    local s = saved()
-    local show = s.ovShow or "active"
-    local text = lower(strtrim(ovView.list.search:GetText() or ""))
-    local all, on, locked, off = #Q.order, 0, 0, 0
-    for _, f in ipairs(Q.order) do
-        if f.status == "on" then on = on + 1 elseif f.status == "off" then off = off + 1 else locked = locked + 1 end
-    end
-    local counts = { active = all - off, off = off, all = all }
-    local items = { { head = true, text = "Show", open = true } }
-    for _, x in ipairs(SHOW) do
-        items[#items + 1] = { text = x[2], right = tostring(counts[x[1]]), selected = show == x[1], onClick = function()
-            s.ovShow = x[1]
-            layoutOverview()
-        end }
-    end
-    items[#items + 1] = { head = true, text = "Tabs", open = true }
-    for _, t in ipairs(Q.TABS) do
-        local list = featuresOf(t.id)
-        if t.id ~= "overview" and #list > 0 then
-            local n = 0
-            for _, f in ipairs(list) do if f.status == "on" then n = n + 1 end end
-            items[#items + 1] = { text = t.name, right = n .. " / " .. #list, onClick = function() Q:ShowTab(t.id) end }
-        end
-    end
-    fillList(ovView.list, items)
-
-    local main = ovView.main
-    main.summary:SetText(("%d features  ·  %d on in Encore  ·  %d run by another addon, so their switches stay locked"):format(all, on, locked))
-    main.allOff:SetEnabled(on > 0)
-    local rows = {}
-    for _, f in ipairs(Q.order) do
-        local want = show == "all" or (show == "off") == (f.status == "off")
-        if want and matches(f, text) then
-            local addon = f.owner or (f.status == "off" and "" or "Encore")
-            rows[#rows + 1] = {
-                f = f, name = f.name, sort = { name = lower(f.name), addon = lower(addon), status = statusWord(f) },
-                icon = TAB_ICON[f.tab] or Q.ICON, sub = (TAB_NAME[f.tab] or f.tab) .. "  ›  " .. (f.section or ""),
-                cells = { addon, statusLabel(f) }, nameColour = UI.INK,
-                onClick = function() Q:ShowFeature(f) end,
-            }
-        end
-    end
-    sortRows(rows, ovView.sort)
-    ovView.grid:Set(rows, { head = "Feature", cols = { { title = "Addon", width = 90, key = "addon" }, { title = "Status", width = 70, key = "status" } },
-        sort = ovView.sort, min = 300, onSort = function(key) toggleSort(ovView.sort, key) layoutOverview() end })
-    main.empty:SetShown(#rows == 0)
-    main.empty:SetText(show == "active" and "Nothing is on yet. Open a tab on the left and turn a feature on." or "No features here.")
-    setStatus("Click a feature to open it in its tab.")
-end
-
-local function buildOverview()
-    local v = CreateFrame("Frame", nil, frame)
-    v:SetAllPoints()
-    ovView.frame = v
-    ovView.list = makeList(v, LIST_W, "Search features", function() if v:IsShown() then layoutOverview() end end)
-    local main = UI.Well(v)
-    main:SetPoint("TOPLEFT", frame, "TOPLEFT", 12 + LIST_W + 6, PANE_TOP)
-    main:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -12, PANE_BOTTOM)
-    ovView.main = main
-    main.title = main:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
-    UI.TitleFont(main.title, 20)
-    main.title:SetPoint("TOPLEFT", 14, -12)
-    main.summary = UI.Text(main, "GameFontHighlightSmall", "", UI.DIM)
-    main.summary:SetPoint("TOPLEFT", 15, -40)
-    main.allOff = UI.Button(main, "Turn all off", function() StaticPopup_Show("ENCORE_QOL_ALL_OFF") end, 100)
-    main.allOff:SetPoint("TOPRIGHT", -12, -14)
-    ovView.grid = makeGrid(main)
-    ovView.grid.frame:SetPoint("TOPLEFT", 6, -66)
-    ovView.grid.frame:SetPoint("BOTTOMRIGHT", -6, 6)
-    ovView.grid.widthFn = function() return frame:GetWidth() - (12 + LIST_W + 6) - 12 - 12 end
-    main.empty = UI.Text(main, "GameFontHighlight", "", UI.DIM)
-    main.empty:SetPoint("TOPLEFT", 14, -96)
-    v.Layout = layoutOverview
-    return v
-end
-
----------------------------------------------------------------------------
 -- Side tabs and views
 ---------------------------------------------------------------------------
 local function tabHasFeatures(key)
-    if key == "search" or key == "overview" then return true end
     return #sectionsOf(key) > 0
+end
+
+-- The open tab, or the first one with features when it has none (or an old saved "overview"/"search").
+local function openTab()
+    local s = saved()
+    if not tabHasFeatures(s.tab) then
+        for _, t in ipairs(SIDE) do
+            if tabHasFeatures(t.key) then s.tab = t.key break end
+        end
+    end
+    return s.tab
 end
 
 -- Places the side tabs; a tab without features (PvP when Encore-PvP isn't installed, Professions when
@@ -1221,27 +654,16 @@ local function layoutSideTabs()
             b:ClearAllPoints()
             b:SetPoint("TOPRIGHT", frame, "TOPLEFT", 2, -y)
             b:SetOn(b.key == cur)
-            y = y + 54 + (b.gap and 14 or 0)
+            y = y + 54
         end
     end
-end
-
-local function currentView()
-    local key = saved().tab
-    if key == "search" then return views.search end
-    if key == "overview" then return views.overview end
-    return views.tab
 end
 
 local function layoutAll()
     needsLayout = false
     if not frame then return end
-    local s = saved()
-    if not tabHasFeatures(s.tab) then s.tab = "overview" end
-    local cur = currentView()
-    for _, v in pairs(views) do v:SetShown(v == cur) end
+    local name = TAB_NAME[openTab()] or ""
     layoutSideTabs()
-    local name = s.tab == "search" and "Search all" or s.tab == "overview" and "Overview" or TAB_NAME[s.tab] or ""
     -- Title, portrait and slash command of the module whose tab is open (or of the only module loaded).
     frame.title:SetText(Q.Name() .. "  ·  " .. name)
     local icon = Q.Icon()
@@ -1249,17 +671,15 @@ local function layoutAll()
     local portrait = frame.GetPortrait and frame:GetPortrait() or frame.portrait
     if portrait and portrait.SetTexture then portrait:SetTexture(icon) end
     if frame.versionText then frame.versionText:SetText("v" .. tostring(Q.version):gsub("^[vV]", "") .. "  ·  " .. Q.Slash()) end
-    if ovView.main then ovView.main.title:SetText(Q.Name("overview")) end
-    if cur == views.tab then
-        local box = tabView.list.search
-        if type(box.Instructions) == "table" then box.Instructions:SetText("Search " .. name) end
-    end
-    cur.Layout()
+    local box = tabView.list.search
+    if type(box.Instructions) == "table" then box.Instructions:SetText("Search " .. name) end
+    views.tab.Layout()
 end
 
 local function selectTab(key)
     local s = saved()
-    if s.tab ~= key and views.tab and key ~= "search" and key ~= "overview" then
+    if not TAB_NAME[key] then return layoutAll() end -- older callers asking for "overview" or "search"
+    if s.tab ~= key and views.tab then
         tabView.list.search:SetText("")
         tabView.list.scroll:SetVerticalScroll(0)
     end
@@ -1272,7 +692,7 @@ end
 ---------------------------------------------------------------------------
 function Q:RefreshWindow(full)
     if not (frame and frame:IsShown()) then return end
-    if full or saved().tab == "search" or saved().tab == "overview" then return layoutAll() end
+    if full then return layoutAll() end
     -- A setting changed in a tab: the tree's switches, the pane's values; a full layout only when cards come or go.
     local f = pickedFeature(saved().tab)
     local p = f and panes[f.id]
@@ -1289,27 +709,10 @@ function Q:RefreshWindow(full)
     layoutAll()
 end
 
--- Opens the tab that holds this feature, with the feature picked; key lights up one of its settings.
-function Q:ShowFeature(f, key)
-    if type(f) == "string" then f = self.features[f] end
-    if not f then return end
-    local s = saved()
-    s.feat[f.tab] = f.id
-    if f.section then s.closed[f.tab .. "\001" .. f.section] = nil end
-    if not frame then self:ToggleWindow() else frame:Show() end
-    if not frame then return end
-    selectTab(f.tab)
-    local p = panes[f.id]
-    if p and key then
-        p.scroll:SetVerticalScroll(0)
-        p:Flash(key)
-    end
-end
-
--- Opens a tab at one of its sections (the first feature of that section), or the Overview / Search all.
+-- Opens a tab at one of its sections (the first feature of that section).
 function Q:ShowPage(tab, section)
     local s = saved()
-    if tab ~= "overview" and tab ~= "search" and section then
+    if TAB_NAME[tab] and section then
         local cur = Q.features[s.feat[tab] or ""]
         if not (cur and cur.tab == tab and cur.section == section) then
             for _, f in ipairs(Q.order) do
@@ -1331,8 +734,8 @@ local function create()
     local s = saved()
     if type(s.feat) ~= "table" then s.feat = {} end
     if type(s.closed) ~= "table" then s.closed = {} end
-    if not s.tab or (s.tab ~= "overview" and s.tab ~= "search" and not TAB_NAME[s.tab]) then s.tab = "overview" end
     s.section, s.open, s.w, s.h = nil, nil, nil, nil -- the old window's saved layout
+    s.recent, s.lookIn, s.ovShow = nil, nil, nil -- Search all and Overview, removed
 
     -- The shared Encore window (EncoreEssentials/UI/Kit.lua) with the icon of the module whose tab is open;
     -- 1100 x 680 carries the mark.
@@ -1347,15 +750,11 @@ local function create()
     -- Side tabs down the outside of the left edge, named on hover
     for _, t in ipairs(SIDE) do
         local b = UI.SideTab(frame, t.icon, t.name, function() selectTab(t.key) end, "LEFT")
-        b.key, b.gap = t.key, t.gap
-        if t.key == "overview" then b.icon:SetTexture(Q.Icon("overview")) end
-        if t.coords then b.icon:SetTexCoord(unpack(t.coords)) end
+        b.key = t.key
         sideButtons[#sideButtons + 1] = b
     end
 
     views.tab = buildTabView()
-    views.search = buildSearchView()
-    views.overview = buildOverview()
 
     statusText = UI.Text(frame, "GameFontHighlightSmall", "", UI.DIM)
     statusText:SetPoint("BOTTOMLEFT", 16, 12)
@@ -1405,9 +804,7 @@ function Q:SelfTestWindow()
         end)
         if ok then built = built + 1 else errors[f.id] = err end
     end
-    for _, name in ipairs({ "overview", "search" }) do
-        local ok, err = pcall(views[name].Layout)
-        if not ok then errors[name] = err end
-    end
+    local ok, err = pcall(views.tab.Layout)
+    if not ok then errors.tab = err end
     return errors, built
 end

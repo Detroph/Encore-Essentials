@@ -2,7 +2,7 @@
 
 **A dungeon journal, hourly auction price graphs with guild sharing, a gold per hour tracker, a profession levelling guide and battleground tools, built for World of Warcraft: Forever.**
 
-Encore Essentials is the addon suite of **Encore**, a Horde guild on the EU PvP realms. Seven addons ship together:
+Encore Essentials is the addon suite of **Encore**, a Horde guild on the EU PvP realms. Six addons ship together:
 
 | Folder | In-game name | What it does |
 |---|---|---|
@@ -32,7 +32,7 @@ Open everything from the Encore crest on the minimap, the game's addon list butt
 - **Farm history:** Save and stop keeps a session in its own window (`/efarm history`): when, where, how long and both rates, all columns sortable; Clear history asks first.
 
 ### Encore-PvP
-- **Everything starts off.** Turn on only what you want in its settings window (`/epvp`): a tree of sections on the left, a search box and an Overview. When another addon (Capping and others) already does something, its switch is locked and names that addon.
+- **Everything starts off.** Turn on only what you want in its settings window (`/epvp`): a tree of sections on the left with a search box. When another addon (Capping and others) already does something, its switch is locked and names that addon.
 - **Battlegrounds:** Alterac Valley and Arathi Basin frames in four styles each, with win prediction, capture timers, generals' health and officers, and a tooltip on every icon and bar. Right-click to lock or scale, Preview outside a battleground, timers shared with your group and with Capping users. A resurrection timer for every battleground with a "Die now" warning, and enemy bars sorted by kill priority (left-click target, right-click focus, also in combat), each customizable per battleground.
 
 ### Encore-Professions
@@ -148,42 +148,25 @@ Weekdays and hours use the computer's time zone. Only hours you actually scan in
 
 ```
 EncoreEssentials/        core addon (TOC, Lua, Media/*.tga textures)
-EncoreEssentials_DB/     Encore-DB data (loot, quests, recipes, portraits), the input of Encore-Professions' recipe build; not released
+EncoreEssentials_DB/     recipe data (Data/Recipes.lua), the input of Encore-Professions' recipe build; not released
 EncoreEssentials_Stonks/ Encore-Stonks module (auction price graphs, records Auctionator scans)
 EncoreEssentials_Farm/   Encore-Farm module (gold per hour tracker and Farm history)
 EncoreEssentials_PvP/    Encore-PvP module (battleground timers, enemy bars, battleground history)
 EncoreEssentials_Reskin/ Encore-Reskin module (Encore look for other addons, every skin off by default)
-docs/                    guild sharing design notes and the Encore-DB window mock-up
+docs/                    guild sharing design notes
 assets/                  Encore crest and icons (SVG sources and PNG exports)
 EncoreEssentials_Professions/ Encore-Professions module (levelling guide beside the profession window)
-tools/                   data-extraction scripts for the Encore-DB database (tools/professions/ for Encore-Professions)
+tools/                   checks (check.py) and the data scripts for Encore-Professions
 ```
 
-## Data sources for Encore-DB
+## Recipe data
 
-The Encore-DB window was removed in December 2026. Its data stays in `EncoreEssentials_DB/`; Encore-Professions' recipes are built from it.
+`EncoreEssentials_DB/Data/Recipes.lua` is the input of Encore-Professions' recipe build and is not released. **Data from ForeverDB.net (https://foreverdb.net):** it is built from the data files of ForeverDB's addon (GPL-3.0 with an attribution term; see [`EncoreEssentials_DB/NOTICE.txt`](EncoreEssentials_DB/NOTICE.txt)), with recipe sources filled in from [foreverchanges.pro](https://foreverchanges.pro) and every recipe checked against [Wowhead Forever](https://www.wowhead.com/forever). Recipes ForeverDB marks as speculation and its Classic data are left out. WoW Forever is its own game: no Vanilla server or emulator databases are used.
 
-**Data from ForeverDB.net (https://foreverdb.net).** ForeverDB.net is the main source. Encore-DB is built from the data files of its addon, which are GPL-3.0 with an attribution term. The generated files keep ForeverDB's credit line, and [`EncoreEssentials_DB/NOTICE.txt`](EncoreEssentials_DB/NOTICE.txt) gives the terms.
+The removed Encore-DB window showed boss portraits from Dungeon Journal (ForeverDungeonJournal) by Exehn. Thank you, Exehn.
 
-- **Bosses, loot and drop rates:** ForeverDB's loot data. It covers instances and bosses in the game client's order, with NPC IDs. Encore-DB keeps only the drops that players' ForeverDB addons saw in WoW Forever, with drop rates per looted kill. ForeverDB's Classic data and its unconfirmed client clues are left out. Random world drops seen from a boss go in a separate list.
-- **Reputation and PvP vendors:** ForeverDB's vendor lists, only for vendors that players saw in Forever. Warsong Gulch, Alterac Valley, honor rewards and reputation rewards ForeverDB has not seen come from Wowhead Forever.
-- **Collections, item sets and rogue poisons:** Wowhead Forever. AtlasLoot Continued's lists are read only to know which items to look up; an item is listed only when Wowhead Forever shows a source for it, and none of AtlasLoot's data is included. World events are left out until they run in Forever.
-- **Recipes:** ForeverDB's recipe data, taken from the Forever client. Each recipe has its reagents, crafted item and skill colours, and how it is learned: trainer, recipe item or automatic. Trainer costs are included where they were seen at Forever trainers, and so are Merchant's Favor costs. Recipes ForeverDB marks as speculation (Season of Discovery leftovers) are left out.
-- **Recipe item sources:** the vendors, drops and quests that ForeverDB players saw in Forever, plus the reputation the item needs. Sources ForeverDB labels as Classic are left out. Vendor positions come only from vendors seen in Forever.
-- **Filling the gaps:**
-  - The dungeon pages of [foreverchanges.pro](https://foreverchanges.pro/dungeons) add bosses, items and instances that ForeverDB has no Forever drops for yet.
-  - The item pages of foreverchanges.pro add recipe sources that ForeverDB lacks.
-  - Its Classic drop chances and "in Classic" entries are not used.
-  - [Wowhead Forever](https://www.wowhead.com/forever) gives item details (name, quality, icon, slot and levels), boss drops and drop chances ForeverDB has not seen, reputation rewards, world drops (rare and epic only) and quest details QuestieDB leaves blank. Every recipe is also checked against it.
-  - AtlasLoot Continued (by Okrah, Lag and many others, with a WoW Forever port) decides which drops each boss it covers shows: the build looks up each of its drops on Wowhead Forever and lists the ones Wowhead confirms. Everything else (drop chances, recipes, other bosses and instances) comes from the sources above. None of AtlasLoot's data is included, since it is GPL v2 only and Encore-DB is GPL-3.0.
-- **Boss levels:** read in the game from the [QuestieDB](https://github.com/Questie/QuestieDB) addon (GPL-3.0), its WoW Forever NPC data, for the level on each boss portrait; Wowhead Forever's levels where QuestieDB has none. Bosses without a known level show none.
-- **Recipe data from the client:** the WoW Forever client's own data tables (product `wowf` on [wago.tools](https://wago.tools/)), compared with the Classic Era client, for the profession tools in `tools/`.
-- **Boss portraits:** pictures from Dungeon Journal (ForeverDungeonJournal) by Exehn, photographed from the game's own portraits. They are renamed to each boss's NPC ID by `tools/import-dj-portraits.mjs`. Bosses without a picture get the game's live portrait.
-- **Dungeon quests:** read in the game from the [QuestieDB](https://github.com/Questie/QuestieDB) addon by the Questie team (GPL-3.0), its WoW Forever database, through its public API. Nothing of QuestieDB is bundled: it is a required dependency on CurseForge, and without it Encore-DB's other pages still work and the Quests rows say how to get it. That is Questie's Classic quest data, originally built from CMaNGOS/VMaNGOS data, converted to Forever's maps and corrected with Forever layers: QuestieTrace recordings made in Forever and hand-written Forever fixes.
-- WoW Forever is its own game. No Vanilla server or emulator databases (CMaNGOS, VMaNGOS, AzerothCore, TrinityCore) are used, and that includes the CMaNGOS-derived parts of ForeverDB's files. The one exception is QuestieDB: its Forever data starts from Questie's Classic data, which is built from CMaNGOS, with Forever corrections on top, and Encore-DB takes quests and boss levels from it.
-
-See [`tools/README.md`](tools/README.md) for how the data is extracted. Encore-Professions' data and credits are in [`EncoreEssentials_Professions/NOTICE.txt`](EncoreEssentials_Professions/NOTICE.txt).
+See [`tools/README.md`](tools/README.md) for how the data is built. Encore-Professions' data and credits are in [`EncoreEssentials_Professions/NOTICE.txt`](EncoreEssentials_Professions/NOTICE.txt).
 
 ## License
 
-Copyright (C) 2026 the Encore Essentials authors. Licensed under GPL-3.0: see [`LICENSE`](LICENSE). Encore-DB reads its quest data from the QuestieDB addon (GPL-3.0), and its data files carry ForeverDB.net's attribution term (GPL-3.0 section 7(b)): see [`EncoreEssentials_DB/NOTICE.txt`](EncoreEssentials_DB/NOTICE.txt). World of Warcraft and its content are trademarks and copyrights of Blizzard Entertainment.
+Copyright (C) 2026 the Encore Essentials authors. Licensed under GPL-3.0: see [`LICENSE`](LICENSE). Encore-Professions reads the QuestieDB addon (GPL-3.0) in the game, and the recipe data carries ForeverDB.net's attribution term (GPL-3.0 section 7(b)): see [`EncoreEssentials_DB/NOTICE.txt`](EncoreEssentials_DB/NOTICE.txt). World of Warcraft and its content are trademarks and copyrights of Blizzard Entertainment.

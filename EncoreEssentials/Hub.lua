@@ -23,7 +23,8 @@ end
 -- short: one line on what it does (shown on its row); desc: the longer text for the row's tooltip; slash: its command;
 -- buttons: { label, onClick, tooltip }, the first is the main one and runs on a click anywhere on the row;
 -- switch: { label, tip, get, set } an on/off setting shown in place of a main button (the row then has no click);
--- options: returns its options page (the cog); needs: the module it can't load without; color: its accent colour.
+-- options: returns its options page (the cog); color: its accent colour; text: the Setup window's tooltip
+-- (slashText: what Setup says about its command); auctionator / uses: what Setup says it works with.
 Encore.MODULE_LIST = {
     {
         name = "Encore-Stonks",
@@ -32,6 +33,8 @@ Encore.MODULE_LIST = {
         icon = MEDIA .. "encore-stonks-icon",
         desc = L.MODULE_STONKS_DESC,
         short = L.SETUP_STONKS_SHORT,
+        text = L.SETUP_STONKS_TEXT,
+        auctionator = true,
         slash = "/encore stonks",
         missing = L.STONKS_MISSING,
         buttons = {
@@ -54,6 +57,8 @@ Encore.MODULE_LIST = {
         icon = MEDIA .. "encore-farm-icon",
         desc = L.MODULE_FARM_DESC,
         short = L.SETUP_FARM_SHORT,
+        text = L.SETUP_FARM_TEXT,
+        slashText = L.SETUP_SLASH_FARM,
         slash = "/efarm",
         missing = L.FARM_MISSING,
         buttons = {
@@ -78,6 +83,8 @@ Encore.MODULE_LIST = {
         icon = MEDIA .. "encore-pvp-icon",
         desc = L.MODULE_PVP_DESC,
         short = L.SETUP_PVP_SHORT,
+        text = L.SETUP_PVP_TEXT,
+        slashText = L.SETUP_SLASH_PVP,
         slash = "/epvp",
         missing = L.PVP_MISSING,
         buttons = {
@@ -107,6 +114,9 @@ Encore.MODULE_LIST = {
         icon = MEDIA .. "encore-professions-icon",
         desc = L.MODULE_PROFESSIONS_DESC,
         short = L.SETUP_PROF_SHORT,
+        text = L.SETUP_PROF_TEXT,
+        slashText = L.SETUP_SLASH_PROF,
+        uses = "GatherLite",
         slash = "/eprof",
         missing = L.PROFESSIONS_MISSING,
         -- the guide beside the profession window is a switch, so a click on the row never turns it on or off
@@ -144,6 +154,8 @@ Encore.MODULE_LIST = {
         icon = MEDIA .. "encore-reskin-icon",
         desc = L.MODULE_RESKIN_DESC,
         short = L.SETUP_RESKIN_SHORT,
+        text = L.SETUP_RESKIN_TEXT,
+        slashText = L.SETUP_SLASH_RESKIN,
         slash = "/ereskin",
         missing = L.RESKIN_MISSING,
         buttons = { { L.HUB_OPEN, function() local r = reskin(); if r and r.Show then r.Show() end end } },
@@ -196,15 +208,11 @@ local function changeCount()
     return n
 end
 
--- Turns a module on or off for all characters (and, when on, the module it needs). Nothing reloads here: the change
--- waits in the bar under the window until Reload now.
+-- Turns a module on or off for all characters. Nothing reloads here: the change waits in the bar under the window
+-- until Reload now.
 local function setWanted(module, on)
-    local folders = { module.folder }
-    if on and module.needs and not Encore:IsModuleEnabled(module.needs) then folders[2] = module.needs end
-    for _, folder in ipairs(folders) do
-        pcall(on and C_AddOns.EnableAddOn or C_AddOns.DisableAddOn, folder)
-        wanted[folder] = on
-    end
+    pcall(on and C_AddOns.EnableAddOn or C_AddOns.DisableAddOn, module.folder)
+    wanted[module.folder] = on
     if C_AddOns.SaveAddOns then pcall(C_AddOns.SaveAddOns) end
     Encore:RefreshHub()
     if Encore.RefreshFan then Encore:RefreshFan() end
@@ -351,8 +359,7 @@ local function refreshRow(r)
     local installed = isInstalled(module)
     local running = installed and isRunning(module)
     local want = installed and isWanted(module)
-    local needsOff = module.needs and not Encore:IsModuleEnabled(module.needs)
-    local on = running and want and not needsOff -- working now and staying on
+    local on = running and want -- working now and staying on
     r.on = on
     local manage = frame.manage
 

@@ -222,14 +222,6 @@ function Stonks.EncodeStat(st)
     return table.concat(parts)
 end
 
-function Stonks.CopyStat(st)
-    local c = {}
-    for k, v in pairs(st) do c[k] = v end
-    c.hist = {}
-    for k, v in pairs(st.hist) do c.hist[k] = v end
-    return c
-end
-
 -- Adds one day's lowest price. Days at or before the last one added are skipped, so feeding a day twice is safe.
 function Stonks.StatAdd(st, day, x)
     if not x or x <= 0 or day <= st.day then return end
