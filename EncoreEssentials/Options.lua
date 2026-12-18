@@ -106,9 +106,6 @@ local MAIN = {
         varType = "string", options = { { "fan", L.OPT_CLICK_FAN }, { "window", L.OPT_CLICK_WINDOW } },
         get = function() return Encore.db.settings.minimapClick == "window" and "window" or "fan" end,
         set = function(v) Encore.db.settings.minimapClick = v ~= "fan" and v or nil end },
-    { kind = "checkbox", key = "LoginMessage", name = L.MENU_LOGIN_MESSAGE, tooltip = L.OPT_LOGIN_MESSAGE_TIP, default = false,
-        get = function() return Encore.db.settings.showLoginMessage end,
-        set = function(v) Encore.db.settings.showLoginMessage = v end },
     { kind = "button", text = L.MENU_HUB, tooltip = L.OPT_HUB_TIP, onClick = function()
         HideUIPanel(SettingsPanel)
         Encore:ToggleHub()

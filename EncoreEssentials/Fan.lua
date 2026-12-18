@@ -21,12 +21,9 @@ local hovered            -- the medallion under the mouse
 
 local function H() return Encore.Hub end
 
--- The fan grows with the button: the size slider, and the square button's own size (40 is its normal size).
+-- The fan grows with the button (the Options size slider).
 local function fanScale()
-    local m = Encore.db.settings.minimap
-    local k = tonumber(m.scale) or 1
-    if m.detached and m.square then k = k * (tonumber(m.size) or 40) / 40 end
-    return math.max(1, math.min(3, k))
+    return math.max(1, math.min(2, tonumber(Encore.db.settings.minimap.scale) or 1))
 end
 
 -- a frame's centre in UIParent units

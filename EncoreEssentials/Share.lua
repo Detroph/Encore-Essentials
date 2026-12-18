@@ -1,5 +1,5 @@
 -- Encore Essentials: settings sharing. /encore export shows one text with the settings of every Encore module
--- (core, Encore-PvP and Encore-Professions features, Encore-Stonks options); /encore import takes
+-- (core, Encore-Stonks, Encore-Farm, Encore-PvP, Encore-Professions, Encore-Reskin); /encore import takes
 -- such a text and applies it after a /reload. Window positions, learned data and price history are not
 -- included. The text is read by a small parser, never run as code. Before anything is saved it is checked against
 -- the settings Encore knows (unknown keys dropped, numbers kept finite and in range, choices kept to their list), and
@@ -130,7 +130,14 @@ local function collect()
     local prof = profRoot()
     s.prof = prof and copy(prof.features)
     s.pvp = EncorePvPDB and copy(EncorePvPDB.features)
-    s.stonks = EncoreStonksDB and copy(EncoreStonksDB.settings)
+    s.stonks = EncoreStonksDB and copy(EncoreStonksDB.settings, { watch = true })
+    local w = s.stonks and type(EncoreStonksDB.settings) == "table" and EncoreStonksDB.settings.watch
+    if type(w) == "table" then s.stonks.watch = { sound = w.sound, guild = w.guild, altClick = w.altClick } end -- never the list
+    s.farm = EncoreFarmDB and copy(EncoreFarmDB.settings, { win = true, minimap = true })
+    local g = _G.EncoreProfessionsDB
+    s.guide = type(g) == "table" and { on = g.on, mode = g.mode, shopping = g.shopping, rowText = g.rowText } or nil
+    local r = _G.EncoreReskinDB
+    s.reskin = type(r) == "table" and { skins = copy(r.skins), pallyStyle = r.pallyStyle } or nil
     return s
 end
 
@@ -227,17 +234,25 @@ end
 local function coreFields()
     local looks = Encore.UI and Encore.UI.LOOKS or { "encore", "modern" }
     return {
-        showLoginMessage = B,
         look = { S, enum = enumOf(looks) },
-        minimap = { T, fields = { hide = B, detached = B, locked = B, square = B, size = { N, min = 24, max = 72 } } },
+        minimapClick = { S, enum = enumOf({ "window" }) },
+        minimap = { T, fields = { hide = B, detached = B, locked = B, square = B, scale = { N, min = 1, max = 2 } } },
     }
 end
 
 local STONKS_FIELDS = {
     keepDays = { N, enum = { [7] = true, [14] = true, [30] = true } },
-    useAuctionator = B, ahGraph = B, tooltip = B,
-    sync = { T, fields = { mode = { S, enum = enumOf({ "share", "receive", "off" }) }, v = { N, min = 0, max = 100 }, muted = { T, each = B } } },
+    useAuctionator = B, ahGraph = B, tooltip = B, auctionatorTime = B,
+    watch = { T, fields = { sound = B, guild = B, altClick = B } },
+    sync = { T, fields = { mode = { S, enum = enumOf({ "share", "receive", "off" }) }, v = { N, min = 0, max = 100 }, lowEnd = B, muted = { T, each = B } } },
 }
+local FARM_FIELDS = {
+    source = { S, enum = enumOf({ "scan", "avg7", "avg14", "low" }) }, side = { S, enum = enumOf({ "bottom", "right", "left" }) },
+    scale = { N, min = 0.7, max = 1 }, cut = B, minDays = B, quest = B, afkPause = B, listShown = B,
+    cats = { T, each = B }, gearQ = { T, each = B },
+}
+local GUIDE_FIELDS = { on = B, mode = { S, enum = enumOf({ "cheap", "fast" }) }, shopping = B, rowText = B }
+local RESKIN_FIELDS = { skins = { T, each = B }, pallyStyle = { S, enum = enumOf({ "bar", "list", "grid" }) } }
 -- Window places and open tabs stay with each player.
 local SKIP_STONKS = { window = true, tab = true }
 
@@ -289,6 +304,9 @@ function Encore:CheckSettings(s)
     out.core = cleanSection(s.core, coreFields(), core)
     local stonks = type(s.stonks) == "table" and copy(s.stonks, SKIP_STONKS) or nil
     out.stonks = type(EncoreStonksDB) == "table" and cleanSection(stonks, STONKS_FIELDS, EncoreStonksDB.settings) or nil
+    out.farm = type(EncoreFarmDB) == "table" and cleanSection(s.farm, FARM_FIELDS, EncoreFarmDB.settings) or nil
+    out.guide = type(EncoreProfessionsDB) == "table" and cleanSection(s.guide, GUIDE_FIELDS, EncoreProfessionsDB) or nil
+    out.reskin = type(EncoreReskinDB) == "table" and cleanSection(s.reskin, RESKIN_FIELDS, EncoreReskinDB) or nil
     out.prof = cleanFeatures(s.prof, profRoot(), "prof")
     out.pvp = cleanFeatures(s.pvp, EncorePvPDB, "pvp")
 
@@ -346,6 +364,12 @@ function Encore:ImportSettings(text)
         if type(EncoreStonksDB.settings) ~= "table" then EncoreStonksDB.settings = {} end
         merge(EncoreStonksDB.settings, s.stonks)
     end
+    if s.farm then
+        if type(EncoreFarmDB.settings) ~= "table" then EncoreFarmDB.settings = {} end
+        merge(EncoreFarmDB.settings, s.farm)
+    end
+    if s.guide then merge(EncoreProfessionsDB, s.guide) end
+    if s.reskin then merge(EncoreReskinDB, s.reskin) end
     return true
 end
 
