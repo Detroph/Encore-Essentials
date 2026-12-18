@@ -359,20 +359,7 @@ end
 ---------------------------------------------------------------------------
 -- Helpers used by several features
 ---------------------------------------------------------------------------
-local GOLD_ICON = "|TInterface\\MoneyFrame\\UI-GoldIcon:0:0:2:0|t"
-local SILVER_ICON = "|TInterface\\MoneyFrame\\UI-SilverIcon:0:0:2:0|t"
-local COPPER_ICON = "|TInterface\\MoneyFrame\\UI-CopperIcon:0:0:2:0|t"
-
--- Money as gold, silver and copper with coin icons; zero parts left out.
-function Q.Coins(copper)
-    copper = math.floor(tonumber(copper) or 0)
-    local g, s, c = math.floor(copper / 10000), math.floor(copper / 100) % 100, copper % 100
-    local parts = {}
-    if g > 0 then parts[#parts + 1] = BreakUpLargeNumbers and BreakUpLargeNumbers(g) .. GOLD_ICON or g .. GOLD_ICON end
-    if s > 0 then parts[#parts + 1] = s .. SILVER_ICON end
-    if c > 0 or #parts == 0 then parts[#parts + 1] = c .. COPPER_ICON end
-    return table.concat(parts, " ")
-end
+Q.Coins = _G.EncoreEssentials.UI.Coins -- money with coin icons (UI/Kit.lua)
 
 Q.GetItemInfo = (C_Item and C_Item.GetItemInfo) or _G.GetItemInfo
 Q.GetContainerNumSlots = (C_Container and C_Container.GetContainerNumSlots) or _G.GetContainerNumSlots
@@ -383,17 +370,7 @@ function Q.SpellName(id)
     return GetSpellInfo and (GetSpellInfo(id)) or nil
 end
 
--- A unit's whole name. On WoW Forever UnitName gives the first name and the surname apart, while chat and addon
--- messages carry them joined ("Berya Ebonlocke"); elsewhere the second value is the realm and is left off.
-function Q.FullName(unit)
-    local name, second = UnitName(unit or "player")
-    if not name then return nil end
-    if second and second ~= "" and RegionalUniqueNamesEnabled and RegionalUniqueNamesEnabled() then
-        local consts = Constants and Constants.CharacterNameSeparatorConsts
-        return name .. (consts and consts.CHARACTERNAME_SURNAME_SEPARATOR or " ") .. second
-    end
-    return name
-end
+Q.FullName = _G.EncoreEssentials.FullName -- Forever full names (Core.lua)
 
 -- Hides a frame and keeps it hidden when the game shows it again, until restored.
 local hidden = {}

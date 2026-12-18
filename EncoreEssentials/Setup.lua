@@ -14,23 +14,7 @@ local Encore = ns.Encore
 
 local MEDIA = "Interface\\AddOns\\EncoreEssentials\\Media\\"
 
--- Every module the window can list, in order. A module whose folder isn't installed is left out.
--- uses: an addon it works with (label, found/missing tone); auctionator: needs Auctionator.
-local MODULES = {
-    { folder = "EncoreEssentials_Stonks", name = "Encore-Stonks", icon = MEDIA .. "encore-stonks-icon",
-      short = L.SETUP_STONKS_SHORT, text = L.SETUP_STONKS_TEXT, auctionator = true, slash = "/encore stonks" },
-    { folder = "EncoreEssentials_Farm", name = "Encore-Farm", icon = MEDIA .. "encore-farm-icon",
-      short = L.SETUP_FARM_SHORT, text = L.SETUP_FARM_TEXT, slash = "/efarm", slashText = L.SETUP_SLASH_FARM },
-    { folder = "EncoreEssentials_PvP", name = "Encore-PvP", icon = MEDIA .. "encore-pvp-icon",
-      short = L.SETUP_PVP_SHORT, text = L.SETUP_PVP_TEXT, slash = "/epvp",
-      slashText = L.SETUP_SLASH_PVP },
-    { folder = "EncoreEssentials_Professions", name = "Encore-Professions", icon = MEDIA .. "encore-professions-icon",
-      short = L.SETUP_PROF_SHORT, text = L.SETUP_PROF_TEXT, uses = "GatherLite", slash = "/eprof",
-      slashText = L.SETUP_SLASH_PROF },
-    { folder = "EncoreEssentials_Reskin", name = "Encore-Reskin", icon = MEDIA .. "encore-reskin-icon",
-      short = L.SETUP_RESKIN_SHORT, text = L.SETUP_RESKIN_TEXT, slash = "/ereskin", slashText = L.SETUP_SLASH_RESKIN },
-}
-Encore.SETUP_MODULES = MODULES
+-- The modules come from the Encore window's list (Encore.MODULE_LIST, Hub.lua); one whose folder isn't installed is left out.
 Encore.SETUP_FROM = "0.2.6" -- the first full release that shows the window to players who already have Encore
 
 local WIDTH, HEIGHT = 780, 560
@@ -502,7 +486,7 @@ local function createWindow()
     frame = CreateFrame("Frame", "EncoreEssentialsSetupFrame", UIParent, "PortraitFrameTemplate")
     frame:Hide()
     tinsert(UISpecialFrames, "EncoreEssentialsSetupFrame") -- Escape closes it and keeps everything as it is
-    for _, m in ipairs(MODULES) do
+    for _, m in ipairs(Encore.MODULE_LIST) do
         if C_AddOns.DoesAddOnExist(m.folder) then
             list[#list + 1] = m
         end
