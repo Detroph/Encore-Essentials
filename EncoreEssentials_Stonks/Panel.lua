@@ -725,28 +725,8 @@ local function openOptions(owner)
             end, o[1])
         end
         root:CreateDivider()
-        root:CreateTitle("Keep hourly detail for")
-        for _, d in ipairs(Stonks.KEEP_DAYS_OPTIONS) do
-            root:CreateRadio(d .. " days", function(v) return Stonks:KeepDays() == v end, function(v)
-                Stonks:SetKeepDays(v)
-                Stonks:InvalidateMarket()
-                render()
-            end, d)
-        end
-        root:CreateDivider()
-        root:CreateCheckbox("Also use Auctionator's daily history", function() return Stonks:Settings().useAuctionator == true end, function()
-            Stonks:Settings().useAuctionator = not Stonks:Settings().useAuctionator
-            Stonks:InvalidateMarket()
-            render()
-        end)
-        root:CreateCheckbox("Open with the auction house", function() return Stonks:AHGraphOn() end, function()
-            Stonks:SetAHGraph(not Stonks:AHGraphOn())
-        end)
-        root:CreateCheckbox("Show averages in item tooltips", function() return Stonks:Settings().tooltip ~= false end, function()
-            Stonks:Settings().tooltip = Stonks:Settings().tooltip == false
-        end)
-        root:CreateDivider()
         root:CreateButton("Reset window size and position", function() frame:ResetSize(); Stonks:DockPanel() end)
+        root:CreateButton("Options...", function() Stonks:OpenOptions() end)
     end)
 end
 

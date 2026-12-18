@@ -402,38 +402,8 @@ end
 local function openOptions(owner)
     if not (MenuUtil and MenuUtil.CreateContextMenu) then return end
     MenuUtil.CreateContextMenu(owner, function(_, root)
-        root:CreateTitle("Keep hourly detail for")
-        for _, d in ipairs(Stonks.KEEP_DAYS_OPTIONS) do
-            root:CreateRadio(d .. " days", function(v) return Stonks:KeepDays() == v end, function(v)
-                Stonks:SetKeepDays(v)
-                Stonks:InvalidateMarket()
-            end, d)
-        end
-        root:CreateDivider()
-        root:CreateCheckbox("Also use Auctionator's daily history", function() return Stonks:Settings().useAuctionator == true end, function()
-            Stonks:Settings().useAuctionator = not Stonks:Settings().useAuctionator
-            Stonks:InvalidateMarket()
-            renderResults()
-        end)
-        root:CreateCheckbox("Open the graph with the auction house", function() return Stonks:AHGraphOn() end, function()
-            Stonks:SetAHGraph(not Stonks:AHGraphOn())
-        end)
-        root:CreateCheckbox("Show averages in item tooltips", function() return Stonks:Settings().tooltip ~= false end, function()
-            Stonks:Settings().tooltip = Stonks:Settings().tooltip == false
-        end)
-        if Stonks.Watch then
-            local w = Stonks.Watch.Settings()
-            root:CreateDivider()
-            root:CreateTitle("Watchlist")
-            root:CreateCheckbox("Alerts from guild members' scans", function() return w.guild ~= false end, function() w.guild = not w.guild end)
-            root:CreateCheckbox("Play a sound with alerts", function() return w.sound ~= false end, function() w.sound = not w.sound end)
-            root:CreateCheckbox("Alt-click an item to watch it", function() return w.altClick ~= false end, function()
-                w.altClick = not w.altClick
-                if state.node == "watch" then renderResults() end
-            end)
-        end
-        root:CreateDivider()
         root:CreateButton("Reset window size and position", function() frame:ResetSize(); Stonks:DockPanel() end)
+        root:CreateButton("Options...", function() Stonks:OpenOptions() end)
     end)
 end
 
