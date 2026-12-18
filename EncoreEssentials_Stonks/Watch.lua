@@ -2,8 +2,8 @@
 -- or a percentage under the item's 7-day average that follows the market. Stonks checks every price it sees (the
 -- player's full scans and Auctionator searches, and guild members' hourly scans) and says so when one is under the
 -- player's price: a notice at the top of the screen with a sound, once per item per hour, and a line in chat.
--- The Deals tab shows the list as its Watchlist card (Deals.lua). Items are added with Alt-click (bags, chat links)
--- while the auction house is closed, with a deal's right-click menu, or with Add item on the Watchlist card.
+-- The list is the Watchlist page of the Stonks window (WatchView.lua). Items are added with Alt-click (bags, chat
+-- links) while the auction house is closed, or with Add item on the Watchlist page.
 -- Saved in EncoreStonksDB.settings.watch (account-wide; the list is never shared with the guild).
 local _, ns = ...
 local Stonks = ns.Stonks
@@ -61,7 +61,6 @@ function Watch.Count()
 end
 
 local function changed()
-    if Stonks.Deals and Stonks.Deals.Refresh then Stonks.Deals.Refresh() end
     if Stonks.OnWatchChanged then Stonks:OnWatchChanged() end
 end
 -- The same, at most once a second (a full scan can bring many watched prices at once).
@@ -164,8 +163,6 @@ local function buildNotice()
     f.sub:SetPoint("TOPLEFT", 66, -48)
     f.show = UI.Button(f, "Show", function()
         f:Hide()
-        local ah = _G.AuctionHouseFrame
-        if ah and ah:IsShown() and Stonks.Deals and Stonks.Deals.Open and Stonks.Deals.Open("watch") then return end
         if Stonks.ShowWatchlist then Stonks:ShowWatchlist() end
     end, 58, "on")
     f.show:SetPoint("RIGHT", -10, 0)

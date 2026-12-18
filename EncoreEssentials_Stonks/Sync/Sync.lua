@@ -290,7 +290,7 @@ local function installViews()
         for _, f in ipairs({ "avg3", "avg7", "avg14", "median", "q25", "q75" }) do
             -- Guild prices more than 5x away from your own scans describe another market (Det, 2026-11-30:
             -- librams and seals your auction house lists for copper had gold averages from guild data, so every
-            -- listing showed -100% in Deals): your own prices win then.
+            -- listing showed -100%): your own prices win then.
             local o, b = own[f], base[f]
             if o and b and o > 0 and b > 0 and b / o <= 5 and o / b <= 5 then out[f] = o * (1 - w) + b * w end
         end
