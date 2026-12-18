@@ -27,7 +27,7 @@ Open everything from the Encore crest on the minimap, the game's addon list butt
 - **Guild price sharing:** one claimed scan per hour, a login summary of what changed while you were away (AFK players send first), and *Share item* / *Share scan* chat links that guildmates import only after clicking and confirming. At most 400 bytes a second, nothing in combat or instances, only item, price, quantity and hour leave your client. See [`docs/stonks-guild-sharing.md`](docs/stonks-guild-sharing.md).
 
 ### Encore-Farm
-- **Gold per hour:** `/efarm` or its own minimap button opens a small, resizable tracker: Raw profit (looted money + vendoring everything) and Potential profit (the item categories you pick at auction price, never soulbound items), per hour and in total, with a History or Total loot list below, left or right.
+- **Gold per hour:** `/efarm`, the Encore fan or its own minimap button (off on new installs, Options > Encore-Farm) opens a small, resizable tracker: Raw profit (looted money + vendoring everything) and Potential profit (the item categories you pick at auction price, never soulbound items), per hour and in total, with a History or Total loot list below, left or right.
 - **Crafting counts:** materials you looted this session come off when you craft with them, and what you make is added.
 - **Farm history:** Save and stop keeps a session in its own window (`/efarm history`): when, where, how long and both rates, all columns sortable; Clear history asks first.
 
@@ -63,7 +63,9 @@ Encore Essentials is in English only. The core's text is in `EncoreEssentials/Lo
 
 | Command | What it does |
 |---|---|
-| `/encore` | List the commands |
+| `/encore` | Open the Encore window |
+| `/encore help` | List the commands |
+| `/encore farm`, `pvp`, `prof`, `reskin` | Open that module; add its own command, e.g. `/encore farm history` |
 | `/encore stonks` | Open Encore-Stonks |
 | `/efarm` | Encore-Farm gold per hour tracker (`/efarm history` the Farm history) |
 | `/ereskin` | Encore-Reskin window (`/ereskin options` its options page) |
@@ -113,11 +115,11 @@ The script finds your `_forever_` folder (or asks for it), creates `Interface\Ad
 
 In game:
 
-- `/encore` lists the commands.
+- `/encore` opens the Encore window; `/encore help` lists the commands.
 - `/encore info` shows the addon version and the game's Interface number. If it reports a mismatch, change `## Interface:` in all three `.toc` files to the number shown, then **fully restart the game** (`/reload` does not re-read `.toc` files).
 - `/encore stonks` opens the Encore-Stonks browser.
-- The Encore crest button sits on the minimap ring just below the day/night indicator, at the same size, and keeps that size at any resolution or UI scale. Left-click it to open the **Encore Essentials window** in the middle of the screen, which lists the modules. Right-click it for options: addon info, the login-message setting and *Hide minimap button*. `/encore minimap` shows or hides it. The game's addon list button on the minimap (Addon Compartment) also opens the window.
-- Right-click the button and choose *Unlock button* to drag it anywhere on screen, or *Use large square button* for a larger rounded-square version. While it's unlocked, the square button has a resize knob at its bottom-right corner (up to 72 px, the width of two standard icons). Right-click again to *Lock button position*, switch between round and square, or *Reattach to minimap*. These settings are saved account-wide.
+- The Encore crest button sits on the minimap ring just below the day/night indicator, at the same size, and keeps that size at any resolution or UI scale. Left-click it to fan the module medallions out round the minimap (Options can make it open the **Encore window** instead). Right-click it for a short menu: Encore window, Options and *Hide minimap button*. `/encore minimap` shows or hides it. The game's addon list button on the minimap (Addon Compartment) also opens the window.
+- In Options > AddOns > Encore Essentials the button can be made up to twice as large, detached to drag it anywhere on screen, locked there, or drawn as a larger rounded square. These settings are saved account-wide.
 - The button is not a LibDBIcon button and is not attached to the minimap frame, so minimap button collectors (EnhanceQoL's button sink, MinimapButtonBag) do not pick it up.
 
 After changing Lua files, `/reload` is enough. After changing `.toc` files, restart the game.
@@ -132,12 +134,12 @@ After changing Lua files, `/reload` is enough. After changing `.toc` files, rest
 
 Auctionator keeps **one price per item per day** (the day's lowest buyout, the highest "lowest buyout" and the most units seen) for **21 days** (its `price_history_days` setting), with no time of day. That is enough for a rough weekday chart but not for hours.
 
-Encore-Stonks therefore hooks `Auctionator.Database:SetPrice`, which every Auctionator full scan and search goes through, and keeps its own copy: per item per hour, the lowest unit buyout and the most units on sale. Auctionator's data is read live and never copied. Hourly samples are kept for 7 days (14 or 30 in the cogwheel menu); older ones are folded into 31 running totals per item (7 weekdays, 24 hours, each a count and a sum of log(price / normal)), so the weekday and hour charts keep learning for months while the saved data stays bounded. For 7,000 items: about 0.6 MB of totals plus about 0.55 MB of hourly detail per daily full scan (1.2 MB at one scan a day, 2.3 MB at three). Auctionator's own daily history fills in days Stonks has no sample for (switchable in the cogwheel menu).
+Encore-Stonks therefore hooks `Auctionator.Database:SetPrice`, which every Auctionator full scan and search goes through, and keeps its own copy: per item per hour, the lowest unit buyout and the most units on sale. Auctionator's data is read live and never copied. Hourly samples are kept for 7 days (14 or 30 in Options > Encore-Stonks); older ones are folded into 31 running totals per item (7 weekdays, 24 hours, each a count and a sum of log(price / normal)), so the weekday and hour charts keep learning for months while the saved data stays bounded. For 7,000 items: about 0.6 MB of totals plus about 0.55 MB of hourly detail per daily full scan (1.2 MB at one scan a day, 2.3 MB at three). Auctionator's own daily history fills in days Stonks has no sample for (switchable in Options > Encore-Stonks).
 
 - **Statistics** (like Auctioneer's Stat-Simple, Stat-StdDev and Stat-Histogram, kept as running numbers rather than raw scans, about 50 bytes per item): 3, 7 and 14-day moving averages, median and middle-50% range from a price histogram in 4% steps, mean and standard deviation weighted towards the last month. Each day counts once with its lowest buyout; prices more than 5x off the 14-day average are ignored.
 - **Two windows.** `/encore stonks` opens a browser laid out like the auction house: a name search on top, the auction house categories on the left (Weapons, Armor with Plate/Mail/Leather/Cloth, Containers, Consumables, Trade Goods, Ammo, Recipes, Quest Items, Miscellaneous; the game's own list once the auction house has been opened, item classes before that) followed by your Auctionator shopping lists, and the items with price history on the right (last price, 7-day average, trend). The graph opens in its own panel to the right, which says "Select an item or a shopping list to display historic data." until something is picked.
-- **Follows your selection.** At the auction house the graph panel docks to its right and shows whatever item you select: in the auction house's Browse, Bids and Auctions tabs (and the sell slot), in Auctionator's Shopping and Selling tabs, or in the Stonks browser. Searching an Auctionator shopping list shows the whole list with each item's trend; click an item to see its graph. The panel closes with the auction house (cogwheel menu to turn docking off).
-- **Item tooltips:** every item tooltip with Stonks prices (bags, auction house, chat links) shows the 3, 7 and 14-day averages and the last price's % against each (cogwheel menu to turn off).
+- **Follows your selection.** At the auction house the graph panel docks to its right and shows whatever item you select: in the auction house's Browse, Bids and Auctions tabs (and the sell slot), in Auctionator's Shopping and Selling tabs, or in the Stonks browser. Searching an Auctionator shopping list shows the whole list with each item's trend; click an item to see its graph. The panel closes with the auction house (Options > Encore-Stonks to turn docking off).
+- **Item tooltips:** every item tooltip with Stonks prices (bags, auction house, chat links) shows the 3, 7 and 14-day averages and the last price's % against each (Options > Encore-Stonks to turn off).
 - **Trend:** price line (teal: Stonks samples with the hour, copper: Auctionator's daily lows) with a gold 3, 7 or 14-day moving average (buttons under the graph), the normal price (median) and the units on sale.
 - **By weekday / By hour:** the typical price at each weekday or hour on a gold axis, each bar labelled with its % above or below the item's normal price, averaged on a log scale so one odd listing can't skew a bar. Thin data is drawn fainter, and the tooltip gives the sample count.
 - **Whole market:** every item's weekday and hour profile averaged, each item counted once: when is the auction house as a whole cheap or expensive.
