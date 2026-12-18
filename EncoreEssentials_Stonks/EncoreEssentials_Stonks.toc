@@ -21,8 +21,6 @@ Hooks.lua
 AuctionatorTip.lua
 Watch.lua
 WatchView.lua
-Deals.lua
-DealsBuy.lua
 Sync\Codec.lua
 Sync\Comm.lua
 Sync\Log.lua

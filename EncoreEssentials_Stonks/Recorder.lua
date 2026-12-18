@@ -168,6 +168,8 @@ local function initDB()
     local keep = db.settings.keepDays
     if keep ~= 7 and keep ~= 14 and keep ~= 30 then db.settings.keepDays = DEFAULT_KEEP_DAYS end
     if db.settings.useAuctionator == nil then db.settings.useAuctionator = true end
+    -- The Deals tab is removed (Det, 2026-12-18): drop its settings and the deals it kept for a /reload.
+    db.settings.deals, db.settings.dealsTab = nil, nil
     if type(db.realms) ~= "table" then db.realms = {} end
     Stonks.db = db
 end

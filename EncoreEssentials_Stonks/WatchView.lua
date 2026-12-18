@@ -2,7 +2,7 @@
 -- Stonks window (Browser.lua), it takes the place of the item list: every watched item with your price, the lowest
 -- price Stonks last saw, how far that is from yours, the 7-day average and when it was seen, in two groups (under
 -- your price first). Click an item for its graph (Panel.lua draws your price on it as a dashed line); right-click to
--- change or stop watching. The same list is the Watchlist card of the Deals tab at the auction house (Deals.lua).
+-- change or stop watching.
 local _, ns = ...
 local Stonks = ns.Stonks
 local U = ns.UI
@@ -49,10 +49,6 @@ local function rowMenu(owner, d)
         root:CreateButton("Change your price...", function() W.Edit(d.id) end)
         root:CreateButton("Stop watching", function() W.Remove(d.id) end)
         root:CreateButton("Show its graph", function() Stonks:ShowItem(d.key) end)
-        local ah = _G.AuctionHouseFrame
-        if ah and ah:IsShown() and Stonks.Deals and Stonks.Deals.Open then
-            root:CreateButton("Open the Watchlist at the auction house", function() Stonks.Deals.Open("watch") end)
-        end
         root:CreateButton("Link in chat", function()
             local link = linkFor(d.key)
             if link and ChatEdit_InsertLink then ChatEdit_InsertLink(link) end
@@ -281,7 +277,7 @@ function View.Create(frame, createList)
         local rows, total, under = buildRows(self.search)
         list:SetDataProvider(CreateDataProvider(rows), ScrollBoxConstants.RetainScrollPosition)
         if total == 0 then
-            empty:SetText("Your watchlist is empty.\n\nAlt-click an item in your bags or a chat link, use Add item below, or right-click an item on the Deals tab at the auction house. Stonks tells you when one is seen under your price, in your scans or a guild member's.")
+            empty:SetText("Your watchlist is empty.\n\nAlt-click an item in your bags or a chat link, or use Add item below. Stonks tells you when one is seen under your price, in your scans or a guild member's.")
             empty:Show()
         elseif #rows == 0 then
             empty:SetText("No watched item matches the search.")
