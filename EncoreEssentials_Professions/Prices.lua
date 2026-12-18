@@ -76,12 +76,6 @@ function P.Trend(item)
     if last and avg and avg > 0 then return math.floor((last / avg - 1) * 100 + 0.5) end
 end
 
--- The age of the newest Auctionator scan of an item, in days, or nil.
-function P.ScanAge(item)
-    local _, age = auctionator(item)
-    return age
-end
-
 -- Whether an item sells steadily on the auction house: Encore-Stonks has seen it on at least STEADY_DAYS days,
 -- and the newest Auctionator scan that listed it is at most 3 days old. Without Stonks, the scan age alone.
 local STEADY_DAYS = 4

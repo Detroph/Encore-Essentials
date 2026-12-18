@@ -244,8 +244,6 @@ local function isNeutralAH()
     return NEUTRAL_TOWNS[GetSubZoneText and GetSubZoneText() or ""] or NEUTRAL_TOWNS[GetZoneText and GetZoneText() or ""] or false
 end
 
-function Stonks:AtNeutralAH() return atNeutral end
-
 local ahEvents = CreateFrame("Frame")
 pcall(ahEvents.RegisterEvent, ahEvents, "AUCTION_HOUSE_SHOW")
 pcall(ahEvents.RegisterEvent, ahEvents, "AUCTION_HOUSE_CLOSED")

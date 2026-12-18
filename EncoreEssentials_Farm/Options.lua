@@ -14,8 +14,8 @@ G.optionsCategory = Encore:AddOptionsPage("Encore-Farm", {
             HideUIPanel(SettingsPanel)
             G.Show()
         end },
-    { kind = "checkbox", key = "FarmButton", name = "Minimap button", default = true,
-        tooltip = "A round button on the minimap's edge: click to open the tracker, right-click for Start/Pause, Save and stop and Farm history, drag to move it around the minimap.",
+    { kind = "checkbox", key = "FarmButton", name = "Own minimap button", default = false,
+        tooltip = "A round Gold per hour button on the minimap's edge, besides the Encore button's fan: click to open the tracker, right-click for Start/Pause, Save and stop and Farm history, drag to move it around the minimap.",
         get = function() return G.MinimapButtonShown() end,
         set = function(v) G.SetMinimapButtonShown(v) end },
     { kind = "dropdown", key = "FarmSide", name = "Item list", default = "bottom", varType = "string", options = G.SIDES,
