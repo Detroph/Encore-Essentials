@@ -148,7 +148,7 @@ function D.Bosses(module, inst)
                 local display = type(tab.DisplayIDs) == "table" and type(tab.DisplayIDs[1]) == "table" and tab.DisplayIDs[1][1]
                 out[#out + 1] = {
                     id = i, name = plain(name), extra = tab.ExtraList and true or false, npcID = tab.npcID,
-                    display = display or nil, rare = tab.specialType == "rare", level = tab.Level,
+                    display = display or nil, rare = tab.specialType == "rare", level = R.LevelText(tab.Level),
                 }
             end
         end

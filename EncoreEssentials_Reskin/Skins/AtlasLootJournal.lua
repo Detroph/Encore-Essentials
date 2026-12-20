@@ -291,7 +291,7 @@ local function bossEntries(module)
         local item = inst and inst.items and inst.items[e.id]
         local display = item and type(item.DisplayIDs) == "table" and type(item.DisplayIDs[1]) == "table" and item.DisplayIDs[1][1]
         local rare = item and item.specialType == "rare"
-        local level = item and item.Level
+        local level = item and R.LevelText(item.Level)
         local id = e.id
         out[#out + 1] = {
             name = plain(e.name_org or e.name),

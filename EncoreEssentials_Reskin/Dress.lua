@@ -315,6 +315,16 @@ local function tintRow(row)
 end
 R.TintRow = tintRow
 
+-- A boss level from AtlasLoot's data: a number, or a table such as {56, 57} for a fight with several mobs.
+function R.LevelText(level)
+    if type(level) == "table" then
+        local lo, hi = level[1], level[#level]
+        if not lo then return nil end
+        return lo == hi and tostring(lo) or (lo .. "-" .. hi)
+    end
+    return level and tostring(level) or nil
+end
+
 -- The Soft look's colours (pane, title-bar tint, hairline, picked red) for the AtlasLoot theme and window. Uses the
 -- kit's UI.SoftPalette when the installed Encore Essentials has it; older cores (v1.2.1) don't, so the same values
 -- are kept here as a fallback.
