@@ -128,6 +128,19 @@ Encore.MODULE_LIST = {
         end,
     },
     {
+        name = "Encore-AtlasLoot",
+        folder = "EncoreEssentials_AtlasLoot",
+        icon = "Interface\\AddOns\\EncoreEssentials_AtlasLoot\\Media\\encore-atlasloot-icon",
+        desc = L.MODULE_ATLASLOOT_DESC,
+        short = L.SETUP_ATLASLOOT_SHORT,
+        slash = "/eal",
+        missing = L.ATLASLOOT_MISSING,
+        buttons = { { L.HUB_OPEN, function()
+            local a = Encore.modules.AtlasLoot
+            if a then a.Toggle() else Encore:Print(L.ATLASLOOT_MISSING) end
+        end } },
+    },
+    {
         name = "Encore-Reskin",
         folder = "EncoreEssentials_Reskin",
         icon = MEDIA .. "encore-reskin-icon",

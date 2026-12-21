@@ -28,6 +28,10 @@ local MODULES = {
     { folder = "EncoreEssentials_Professions", name = "Encore-Professions", icon = MEDIA .. "encore-professions-icon",
       short = L.SETUP_PROF_SHORT, text = L.SETUP_PROF_TEXT, uses = "GatherLite", slash = "/eprof",
       slashText = L.SETUP_SLASH_PROF },
+    { folder = "EncoreEssentials_AtlasLoot", name = "Encore-AtlasLoot",
+      icon = "Interface\\AddOns\\EncoreEssentials_AtlasLoot\\Media\\encore-atlasloot-icon",
+      short = L.SETUP_ATLASLOOT_SHORT, text = L.SETUP_ATLASLOOT_TEXT, uses = "AtlasLootContinued", slash = "/eal",
+      slashText = L.SETUP_SLASH_ATLASLOOT },
     { folder = "EncoreEssentials_Reskin", name = "Encore-Reskin", icon = MEDIA .. "encore-reskin-icon",
       short = L.SETUP_RESKIN_SHORT, text = L.SETUP_RESKIN_TEXT, slash = "/ereskin", slashText = L.SETUP_SLASH_RESKIN },
 }
