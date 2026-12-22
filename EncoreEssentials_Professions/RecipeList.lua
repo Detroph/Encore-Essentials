@@ -51,8 +51,8 @@ end
 P.RecipeFor = recipeFor
 P.RecipeFromClient = fromClient
 
--- chance (0..1 or nil), colour key, profit (copper or nil) for one recipe at this skill.
-function P.RowValues(prof, recipeInfo, skill, bonus, cache)
+-- chance (0..1 or nil), colour key, profit (copper or nil) for one recipe at this skill. extra: P:ExtraItems(prof).
+function P.RowValues(prof, recipeInfo, skill, bonus, cache, extra)
     local r = recipeFor(prof, recipeInfo.recipeID)
     local chance, colour
     if r then
@@ -69,7 +69,7 @@ function P.RowValues(prof, recipeInfo, skill, bonus, cache)
             local worth = 0
             if r[7] then
                 local each = P.Worth(r[7])
-                if each then worth = each * (r[8] or 1) else cost = nil end
+                if each then worth = each * ((r[8] or 1) + (extra or 0)) else cost = nil end
             end
             if cost then profit = worth - cost end
         end
@@ -90,7 +90,7 @@ end
 local function context()
     local o = P:Open()
     if not o or not ns.Recipes[o.name] then return nil end
-    return { prof = o.name, skill = o.base, bonus = P:Bonus(), cache = {} }
+    return { prof = o.name, skill = o.base, bonus = P:Bonus(), extra = P:ExtraItems(o.name), cache = {} }
 end
 
 local function decorate(row, elementData, ctx)
@@ -108,7 +108,7 @@ local function decorate(row, elementData, ctx)
         text:SetWordWrap(false)
         texts[row] = text
     end
-    local chance, colour, profit = P.RowValues(ctx.prof, info, ctx.skill, ctx.bonus, ctx.cache)
+    local chance, colour, profit = P.RowValues(ctx.prof, info, ctx.skill, ctx.bonus, ctx.cache, ctx.extra)
     local s = P.RowText(chance, profit)
     if s == "" then text:Hide() return end
     text:ClearAllPoints()

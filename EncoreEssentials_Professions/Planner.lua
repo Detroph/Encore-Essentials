@@ -158,11 +158,12 @@ function P.StepLearns(st)
     return list
 end
 
--- Plan from `start` to the last rank's cap. o = { mode = "cheap"|"fast", bonus, cap (current), known(spell) }.
+-- Plan from `start` to the last rank's cap. o = { mode = "cheap"|"fast", bonus, cap (current), known(spell),
+-- extra (items to expect on top of each craft, from Master Chef) }.
 function P.Plan(prof, start, o)
     local recipes = ns.Recipes[prof] or {}
     local ranks = ns.Ranks[prof] or {}
-    local bonus, mode = o.bonus or 0, o.mode or "cheap"
+    local bonus, mode, extra = o.bonus or 0, o.mode or "cheap", o.extra or 0
     local known = o.known or P.Knows
     local top = 75
     for _, r in ipairs(ranks) do top = math.max(top, r.cap) end
@@ -177,7 +178,7 @@ function P.Plan(prof, start, o)
             b, how = P.SellBack(r[7])
             if not b and not P.SellPrice(r[7]) then sellMissing = sellMissing + 1 end
         end
-        back[r] = b and b * math.max(1, r[8] or 1) or 0
+        back[r] = b and b * (math.max(1, r[8] or 1) + extra) or 0
         backHow[r] = b and how or nil
         isKnown[r] = r[10] == "a" or known(r[1])
         learnCost[r] = isKnown[r] and 0 or (r[11] or 0)
@@ -352,7 +353,7 @@ function P.Plan(prof, start, o)
                 end
                 last = { kind = "craft", spell = best[1], name = best[2], from = s, to = s, expect = 0, mat = m,
                     unknown = stepMiss or nil, reag = best[9], makes = best[7], how = best[10],
-                    back = back[best] > 0 and back[best] or nil, sellTo = backHow[best], count = best[8],
+                    back = back[best] > 0 and back[best] or nil, sellTo = backHow[best], count = math.max(1, best[8] or 1) + extra,
                     learn = planned[best] and 0 or learnCost[best], learnAt = s, colours = {},
                     sig = sig ~= "" and sig or nil }
                 planned[best] = true
@@ -489,7 +490,7 @@ function P.Plan(prof, start, o)
         if same then break end
         credit = d or nil
     end
-    return { made = time(), prof = prof, mode = mode, bonus = bonus, start = start, top = top, steps = best.steps,
+    return { made = time(), prof = prof, mode = mode, bonus = bonus, extra = extra, start = start, top = top, steps = best.steps,
         total = best.total, crafts = best.crafts, prices = best.prices, back = best.back, sellMissing = sellMissing }
 end
 
@@ -534,6 +535,9 @@ function P.Stale(route, from)
     if not route then return nil end
     local days = (time() - (route.made or 0)) / 86400
     if days > P.ROUTE_OLD_DAYS then return ("Route is %d days old."):format(math.floor(days)) end
+    if math.abs((route.extra or 0) - P:ExtraItems(route.prof)) > 0.01 then
+        return "Master Chef points changed since this route was made."
+    end
     local d = P.Drift(route, from)
     if math.abs(d) > P.PRICE_DRIFT then
         return ("Reagent prices moved %d%% since this route was made."):format(math.floor(math.abs(d) * 100 + 0.5))

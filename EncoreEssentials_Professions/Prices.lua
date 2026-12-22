@@ -133,6 +133,13 @@ function P.SellPrice(item)
     if C_Item and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(item) end
 end
 
+-- The character level using the item takes (0: none), or nil while the item isn't loaded.
+function P.NeedLevel(item)
+    local level = GetItemInfo and select(5, GetItemInfo(item))
+    if type(level) == "number" then return level end
+    if C_Item and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(item) end
+end
+
 function P.Have(item) return GetItemCount and GetItemCount(item, true) or 0 end
 
 ---------------------------------------------------------------------------

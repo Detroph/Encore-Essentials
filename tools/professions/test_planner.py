@@ -30,7 +30,7 @@ function GetCoinTextureString(c) return c .. "c" end
 function IsPlayerSpell() return false end
 C_Item = { GetItemCount = function() return 0 end, GetItemNameByID = function(id) return "Item " .. id end,
   -- made-up vendor sell prices (11th value): 5c to 5s, stable per item
-  GetItemInfo = function(id) return "Item " .. id, nil, nil, nil, nil, nil, nil, nil, nil, nil, 5 + (id * 104729) % 500 end }
+  GetItemInfo = function(id) return "Item " .. id, nil, nil, nil, id % 61, nil, nil, nil, nil, nil, 5 + (id * 104729) % 500 end }
 function CreateFrame() return { RegisterEvent = function() end, SetScript = function() end } end
 function geterrorhandler() return function(e) error(e) end end
 -- made-up auction prices: 20c to 20s, stable per item
@@ -136,6 +136,7 @@ C_TradeSkillUI = {
 ProfessionsFrame = mock("ProfessionsFrame"); ProfessionsFrame._shown = true
 ProfessionsFrame.CraftingPage = mock("CraftingPage"); ProfessionsFrame.CraftingPage.RankBar = mock("RankBar")
 PROF = nil
+function hooksecurefunc() end
 Professions = { GetProfessionInfo = function() return PROF end }
 -- Encore core's UI kit, loaded for real
 EncoreEssentials = { modules = {}, RegisterModule = function(self, n, m) self.modules[n] = m end }
@@ -177,6 +178,7 @@ def ui_check():
                 print("UI error for", prof, tab, e)
     errors += select_check(lua, ns)
     errors += selling_check(lua, ns)
+    errors += chef_check(lua, ns)
     return errors
 
 
@@ -206,6 +208,79 @@ def select_check(lua, ns):
         return 0 if n > 0 else 1
     except Exception as e:  # noqa: BLE001
         print("Route step selection error:", e)
+        return 1
+
+
+def chef_check(lua, ns):
+    """Master Chef 5/5 adds half an item to every Cooking craft and nothing elsewhere; the level range hides the rest."""
+    try:
+        lua.eval("""function(P, ns)
+            TRADE = {}
+            for _, r in ipairs(ns.Recipes.Cooking) do TRADE[#TRADE + 1] = r[1] end
+            PROF = { professionName = "Cooking", skillLevel = 75, maxSkillLevel = 150, skillModifier = 0 }
+            local s = P.SellingDB()
+            local function all()
+                local by = {}
+                local out = P.SellingRows("Cooking", "last")
+                for _, k in ipairs({ "ah", "ven" }) do for _, r in ipairs(out[k]) do by[r.id] = r end end
+                return by, out
+            end
+            assert(P:ExtraItems("Cooking") == 0)
+            local before = all()
+            local route = P:MakeRoute(P:Open())
+            P:SetMasterChef(9)
+            assert(P:MasterChef() == 5 and P:ExtraItems("Cooking") == 0.5 and P:ExtraItems("Tailoring") == 0)
+            assert(P.Stale(route, 1):find("Master Chef"), "old route not flagged")
+            local after, n = all(), 0
+            for id, r in pairs(before) do
+                local gain = 0.5 * r.each * (r.kind == "ah" and 0.95 or 1)
+                assert(math.abs(after[id].net - r.net - gain) < 0.01, id)
+                n = n + 1
+            end
+            assert(n > 0, "no Cooking rows")
+            local info = { recipeID = 2540 }
+            local _, _, p0 = P.RowValues("Cooking", info, 1, 0, {}, 0)
+            local _, _, p5 = P.RowValues("Cooking", info, 1, 0, {}, 0.5)
+            assert(math.abs(p5 - p0 - 0.5 * P.Worth(2681)) < 0.01)
+            for _, st in ipairs(P:MakeRoute(P:Open()).steps) do
+                if st.back then assert(math.abs(st.back - st.count * P.SellBack(st.makes)) < 0.01 and st.count % 1 == 0.5) end
+            end
+            local range = P.SellingLevels("Cooking")
+            range.lo, range.hi = 45, 50
+            assert(P.SellingLevels("Tailoring").lo == nil and not P.SellingLevels("Mining") and not P.SellingLevels("Fishing"))
+            local _, out = all()
+            local shown = 0
+            for _, k in ipairs({ "ah", "ven", "crate", "writ" }) do
+                for _, r in ipairs(out[k]) do
+                    assert(r.item % 61 >= 45 and r.item % 61 <= 50, r.name)
+                    shown = shown + 1
+                end
+            end
+            assert(shown > 0, "level range hid everything")
+            s.open = { ah = true, ven = true, crate = true, writ = true }
+            for _, tab in ipairs({ "sell", "level" }) do P:DB().tab = tab; P:Refresh() end
+            -- the boxes show each profession's own range, and typing saves it for that profession
+            local boxes = EncoreProfessionsPanel.levels
+            local function open(name) PROF.professionName = name; P:Refresh(); P:DB().tab = "sell"; P:Refresh() end
+            open("Tailoring")
+            assert(boxes.lo:GetText() == "")
+            boxes.lo:SetText("30"); boxes.lo._OnTextChanged(boxes.lo, true)
+            open("Cooking")
+            assert(boxes.lo:GetText() == "45" and boxes.hi:GetText() == "50")
+            assert(P.SellingLevels("Tailoring").lo == 30 and range.lo == 45)
+            open("Mining")
+            assert(not boxes:IsShown())
+            open("Cooking")
+            for _, r in ipairs(P.sellingView.rows) do if r.data then r._OnClick(r) end end
+            range.lo, range.hi = nil, nil
+            P.SellingLevels("Tailoring").lo = nil
+            P:SetMasterChef(0)
+            assert(P:Char().chef == nil, "the tree's own number should not be saved")
+            print(("Master Chef: %d rows gain, %d rows for levels 45-50"):format(n, shown))
+        end""")(ns.P, ns)
+        return 0
+    except Exception as e:  # noqa: BLE001
+        print("Master Chef check error:", e)
         return 1
 
 
