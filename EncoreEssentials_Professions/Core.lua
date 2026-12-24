@@ -83,6 +83,7 @@ function P:Open()
     local shown = info.parentProfessionName or info.professionName
     local name = englishName(shown)
     if not name or not info.skillLevel then return nil end
+    if P.SyncReagents then P.SyncReagents(name) end -- live reagent amounts over the bundled ones (RecipeList.lua)
     local modifier = info.skillModifier or 0
     return { name = name, shown = shown, base = info.skillLevel, skill = info.skillLevel + modifier,
         max = (info.maxSkillLevel and info.maxSkillLevel > 0) and info.maxSkillLevel or 75 }
