@@ -20,6 +20,8 @@ P.ROUTE_OLD_DAYS = 3
 P.PRICE_DRIFT = 0.15
 P.WO_PER_POINT = 0.04
 P.WO_MAX = 5
+P.CHEF_PER_POINT = 0.1
+P.CHEF_MAX = 5
 
 ---------------------------------------------------------------------------
 -- Saved data
@@ -100,15 +102,15 @@ end
 -- How the server adds it is not confirmed; this is the additive estimate SkillUp Forever uses (its #741).
 -- Reading the rank follows SkillUp Forever's Core.lua (cjber, GPL-3.0-or-later).
 ---------------------------------------------------------------------------
-local WO_NODE, WO_TREE = 110290, 1187
+local WO_NODE, CHEF_NODE, WO_TREE = 110290, 110289, 1187
 
-function P.TalentPoints()
+function P.TalentPoints(node)
     if type(C_Traits) ~= "table" or not C_Traits.GetConfigIDByTreeID then return 0 end
     local legacy = Constants and Constants.LegacyConsts
     local tree = legacy and legacy.LEGACY_TREE_PROFESSIONS_ID or WO_TREE
     local ok, configID = pcall(C_Traits.GetConfigIDByTreeID, tree)
     if not ok or not configID then return 0 end
-    local ok2, info = pcall(C_Traits.GetNodeInfo, configID, WO_NODE)
+    local ok2, info = pcall(C_Traits.GetNodeInfo, configID, node or WO_NODE)
     if not ok2 or type(info) ~= "table" then return 0 end
     local rank = tonumber(info.activeRank) or tonumber(info.currentRank) or 0
     local max = tonumber(info.maxRanks) or 0
@@ -135,6 +137,24 @@ end
 function P:Bonus()
     local use, points = self:WorkingOvertime()
     return use and points * P.WO_PER_POINT or 0
+end
+
+-- Master Chef (Legacy talent node 110289, same tree): +10% chance per point that a cooking recipe makes an extra
+-- result. Counted as one more item, also for recipes that make several. points, and what the tree has; the points
+-- follow the tree until you pick another number.
+function P:MasterChef()
+    local talent = P.TalentPoints(CHEF_NODE)
+    return self:Char().chef or talent, talent
+end
+
+function P:SetMasterChef(points)
+    points = math.max(0, math.min(P.CHEF_MAX, points))
+    self:Char().chef = points ~= P.TalentPoints(CHEF_NODE) and points or nil
+end
+
+-- Extra items to expect from one craft of this profession, on average (0.5 at 5/5 in Cooking).
+function P:ExtraItems(prof)
+    return prof == "Cooking" and self:MasterChef() * P.CHEF_PER_POINT or 0
 end
 
 ---------------------------------------------------------------------------

@@ -477,6 +477,65 @@ local function build()
         tt:AddLine("7-day average: Encore-Stonks' average of the last 7 days, steadier when one scan is odd.", 1, 1, 1, true)
         tt:AddLine("Either falls back to the other when it has no price. Vendor materials always count at the vendor's price.", 0.64, 0.57, 0.47, true)
     end)
+
+    -- Selling guide: only items for characters of these levels, remembered for each profession
+    local levels = CreateFrame("Frame", nil, panel)
+    levels:SetSize(150, 22)
+    levels:SetPoint("RIGHT", panel.basis, "LEFT", -14, 0)
+    panel.levels = levels
+    local function levelBox(key)
+        local e = CreateFrame("EditBox", nil, levels, "InputBoxTemplate")
+        e:SetSize(26, 18)
+        e:SetAutoFocus(false)
+        e:SetNumeric(true)
+        e:SetMaxLetters(2)
+        e:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+        e:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+        e:SetScript("OnTextChanged", function(self, typed)
+            if not typed then return end
+            P.SellingLevels(levels.prof)[key] = tonumber(self:GetText())
+            P:Refresh()
+        end)
+        tip(e, function(_, tt)
+            tt:SetText("Item levels", 1, 0.82, 0)
+            tt:AddLine("Shows only recipes whose item needs a character level in this range. Type 45 in the first box for items used from level 45 up. Leave a box empty for no limit. Encore remembers the range for each profession.", 1, 1, 1, true)
+        end)
+        return e
+    end
+    levels.hi = levelBox("hi")
+    levels.hi:SetPoint("RIGHT")
+    levels.to = UI().Text(levels, "GameFontHighlightSmall", "to")
+    levels.to:SetPoint("RIGHT", levels.hi, "LEFT", -9, 0)
+    levels.lo = levelBox("lo")
+    levels.lo:SetPoint("RIGHT", levels.to, "LEFT", -5, 0)
+    levels.label = UI().Text(levels, "GameFontHighlightSmall", "For level")
+    levels.label:SetPoint("RIGHT", levels.lo, "LEFT", -9, 0)
+
+    -- Cooking, both guides: Master Chef points
+    local chef = CreateFrame("Frame", nil, panel)
+    chef:SetSize(150, 20)
+    panel.chef = chef
+    local function chefButton(text, by)
+        return smallButton(chef, text, 22, function() P:SetMasterChef(P:MasterChef() + by); P:Recalculate(); P.RefreshRecipeRows() end, "dark")
+    end
+    chef.plus = chefButton("+", 1)
+    chef.plus:SetPoint("RIGHT")
+    chef.points = UI().Text(chef, "GameFontHighlightSmall", "0/5")
+    chef.points:SetPoint("RIGHT", chef.plus, "LEFT", -4, 0)
+    chef.minus = chefButton("-", -1)
+    chef.minus:SetPoint("RIGHT", chef.points, "LEFT", -4, 0)
+    chef.label = UI().Text(chef, "GameFontHighlightSmall", "Master Chef")
+    chef.label:SetPoint("RIGHT", chef.minus, "LEFT", -8, 0)
+    local function chefTip(_, tt)
+        local _, talent = P:MasterChef()
+        tt:SetText("Master Chef", 1, 0.82, 0)
+        tt:AddLine("Legacy talent: cooking recipes have a 10% chance per point to make an extra result, 50% at 5/5.", 1, 1, 1, true)
+        tt:AddLine(("Your Legacy tree has %d/5. Change the number to see profits with points you haven't spent yet. Changing it recalculates the route."):format(talent), 1, 1, 1, true)
+        tt:AddLine("Profits count the extra food as an average over many crafts, one item each time.", 0.64, 0.57, 0.47, true)
+    end
+    tip(chef, chefTip)
+    tip(chef.minus, chefTip)
+    tip(chef.plus, chefTip)
 end
 
 ---------------------------------------------------------------------------
@@ -964,7 +1023,7 @@ function P:Route(o)
 end
 
 function P:MakeRoute(o)
-    local r = P.Plan(o.name, o.base, { mode = self:DB().mode, bonus = self:Bonus(), cap = o.max })
+    local r = P.Plan(o.name, o.base, { mode = self:DB().mode, bonus = self:Bonus(), extra = self:ExtraItems(o.name), cap = o.max })
     r.version = 4 -- 2: steps carry what their items sell back for; 3: the reagents they craft (st.made); 4: what
     -- they keep for later steps (st.keep, st.uses)
     self:Char().routes[o.name] = r
@@ -1007,6 +1066,26 @@ function P:Refresh()
     local selling = self:DB().tab == "sell"
     tabs:Select(tabs.order[1] == (selling and "sell" or "level") and 1 or 2)
     panel.basis:SetShown(selling)
+    local levels, range = panel.levels, o and P.SellingLevels(o.name)
+    levels:SetShown(selling and range ~= nil)
+    if range and levels.prof ~= o.name then
+        levels.prof = o.name
+        for _, key in ipairs({ "lo", "hi" }) do
+            levels[key]:ClearFocus()
+            levels[key]:SetText(tostring(range[key] or ""))
+        end
+    end
+    local chef = panel.chef
+    chef:SetShown(o ~= nil and o.name == "Cooking")
+    if chef:IsShown() then
+        local points = self:MasterChef()
+        chef.points:SetText(points .. "/5")
+        chef.minus:SetEnabled(points > 0)
+        chef.plus:SetEnabled(points < P.CHEF_MAX)
+        -- Left of the level boxes on the Selling guide, of the route buttons on the levelling guide
+        chef:ClearAllPoints()
+        chef:SetPoint("TOPRIGHT", selling and -350 or -202, -32)
+    end
     if not o then
         panel.title:SetText(selling and "Selling guide" or "Levelling guide")
         view.empty:Show()

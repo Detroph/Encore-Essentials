@@ -7,7 +7,7 @@
 --     auction house: crafting cost against the price after the 5% cut.
 --   Craftsman's Writs: items you can craft that other players buy for their Craftsman's Writs, the same way.
 -- Along the top, the best profit of each section (click one to open its section on that row). Each section folds
--- (remembered), sorts on every column, and shows the clicked row's breakdown in the pane on the right.
+-- (remembered), can be narrowed to items for a range of character levels, sorts on every column, and shows the clicked row's breakdown in the pane on the right.
 local _, ns = ...
 local P = ns.P
 local Encore = _G.EncoreEssentials
@@ -55,9 +55,19 @@ local function sdb()
     for _, sec in ipairs(SECTIONS) do
         if type(s.sort[sec.key]) ~= "table" then s.sort[sec.key] = { key = "net", desc = true } end
     end
+    if type(s.levels) ~= "table" then s.levels = {} end
     return s
 end
 P.SellingDB = sdb
+
+-- The level range typed in for a profession, { lo, hi } (nil: no limit), remembered. nil for the professions that
+-- gather, which have no such items.
+function P.SellingLevels(prof)
+    if not ns.Recipes[prof] or P.GATHERING[prof] or prof == "Fishing" then return nil end
+    local all = sdb().levels
+    if type(all[prof]) ~= "table" then all[prof] = {} end
+    return all[prof]
+end
 
 ---------------------------------------------------------------------------
 -- Prices and crafting costs
@@ -82,7 +92,7 @@ local function unitCost(item, ctx, depth)
     local made = ctx.madeBy[item]
     if not p and made and (depth or 0) < 2 then
         local total = recipeCost(made.r, ctx, (depth or 0) + 1)
-        if total then p, s = total / math.max(1, made.r[8] or 1), "craft" end
+        if total then p, s = total / (math.max(1, made.r[8] or 1) + ctx.extra), "craft" end
     end
     c.p, c.s = p, s
     return p, s
@@ -137,9 +147,17 @@ local function materials(r, crafts, ctx)
     return lines
 end
 
+-- Whether using the item takes a level inside the range typed in (an empty box is no limit).
+local function inLevels(item, range)
+    if not (range and (range.lo or range.hi)) then return true end
+    local level = P.NeedLevel(item)
+    return level ~= nil and level >= (range.lo or 0) and level <= (range.hi or math.huge)
+end
+
 -- Every row of the four sections for this profession and basis.
 function P.SellingRows(prof, basis)
-    local ctx = { basis = basis, cache = {}, madeBy = {} }
+    local ctx = { basis = basis, cache = {}, madeBy = {}, extra = P:ExtraItems(prof) }
+    local range = P.SellingLevels(prof)
     local known = learnedRecipes(prof)
     for _, L in ipairs(known) do
         local item = L.r[7]
@@ -150,23 +168,24 @@ function P.SellingRows(prof, basis)
     for _, L in ipairs(known) do
         local r = L.r
         local item, count = r[7], math.max(1, r[8] or 1)
-        local cost = recipeCost(r, ctx)
+        local made = count + ctx.extra
+        local cost = inLevels(item, range) and recipeCost(r, ctx)
         if cost then
             local price = not P.VendorPrice(item) and P.MarketPrice(item, basis)
             if price then
-                local net = price * count * CUT - cost
+                local net = price * made * CUT - cost
                 if net > 0 then
                     out.ah[#out.ah + 1] = { kind = "ah", id = "ah" .. L.id, name = L.name, item = item, count = count,
-                        L = L, cost = cost, price = price * count, each = price, net = net, trend = P.Trend(item),
+                        L = L, cost = cost, price = price * made, each = price, net = net, trend = P.Trend(item),
                         margin = cost > 0 and math.floor(net / cost * 100 + 0.5) or nil }
                 end
             end
             local sell = P.SellPrice(item)
             if sell and sell > 0 then
-                local net = sell * count - cost
+                local net = sell * made - cost
                 if net > 0 then
                     out.ven[#out.ven + 1] = { kind = "ven", id = "ven" .. L.id, name = L.name, item = item, count = count,
-                        L = L, cost = cost, sell = sell * count, each = sell, net = net,
+                        L = L, cost = cost, sell = sell * made, each = sell, net = net,
                         margin = cost > 0 and math.floor(net / cost * 100 + 0.5) or nil }
                 end
             end
@@ -176,10 +195,11 @@ function P.SellingRows(prof, basis)
     -- Items other players buy for their own turn-ins, sold to them on the auction house: one row an item.
     local function forTurnIn(list, L, use)
         local item = L.r[7]
+        if not inLevels(item, range) then return end
         local row = list.byItem[item]
         if not row then
             local per = recipeCost(L.r, ctx)
-            local cost = per and per / math.max(1, L.r[8] or 1)
+            local cost = per and per / (math.max(1, L.r[8] or 1) + ctx.extra)
             local price = P.MarketPrice(item, basis)
             row = { kind = list.kind, id = list.kind .. item, name = itemName(item), item = item, L = L, uses = {},
                 cost = cost, price = price, net = cost and price and (price * CUT - cost) or nil }
@@ -278,22 +298,28 @@ local function breakdown(row, basis, ctx)
                 m.total and coins(m.total) or "no price", not m.total and { 1, 0.5, 0.25 } or nil)
         end
     end
+    -- Master Chef's extra item, on average, as its own line under what the craft itself sells for
+    local function sold(label, total)
+        local bonus = ctx.extra * row.each
+        add(label, signed(total - bonus), netColour(1))
+        if bonus > 0 then add(("Master Chef, %d%% chance of one more"):format(ctx.extra * 100 + 0.5), signed(bonus), netColour(1)) end
+    end
     local basisName = basis == "avg" and "7-day average" or "last scan"
     if row.kind == "ah" then
         mats(1)
         add("Crafting cost", signed(-row.cost), netColour(-1))
-        add(("Auction house, %s"):format(basisName), signed(row.price), netColour(1))
+        sold(("Auction house, %s"):format(basisName), row.price)
         add("Auction house cut 5%", signed(-row.price * (1 - CUT)), netColour(-1))
         add("Profit", signed(row.net), netColour(row.net), true)
     elseif row.kind == "ven" then
         mats(1)
         add("Crafting cost", signed(-row.cost), netColour(-1))
-        add("A vendor pays", signed(row.sell), netColour(1))
+        sold("A vendor pays", row.sell)
         add("Profit", signed(row.net), netColour(row.net), true)
     elseif row.kind == "crate" or row.kind == "writ" then
         mats(1)
-        local count = math.max(1, row.L.r[8] or 1)
-        add(count > 1 and ("Crafting cost (one of %d)"):format(count) or "Crafting cost",
+        local count = math.max(1, row.L.r[8] or 1) + ctx.extra
+        add(count > 1 and ("Crafting cost (one of %g)"):format(count) or "Crafting cost",
             row.cost and signed(-row.cost) or "no price", netColour(row.cost and -1))
         add(("Auction house, %s"):format(basisName), row.price and signed(row.price) or "no price", netColour(row.price and 1))
         if row.price then add("Auction house cut 5%", signed(-row.price * (1 - CUT)), netColour(-1)) end
@@ -562,6 +588,7 @@ layout = function()
     local v = view
     if not (v and v.data) then return end
     local s = sdb()
+    local range = P.SellingLevels(v.prof)
     local W = v.width
     local child = v.child
     local y = 0
@@ -590,7 +617,7 @@ layout = function()
                 m:SetWidth(W - 16)
                 m:ClearAllPoints()
                 m:SetPoint("TOPLEFT", 8, y - 3)
-                m:SetText(sec.empty)
+                m:SetText(range and (range.lo or range.hi) and "Nothing here for these levels." or sec.empty)
                 y = y - math.max(18, (m:GetStringHeight() or 12) + 8)
             else
                 local cols = COLS[sec.key]
