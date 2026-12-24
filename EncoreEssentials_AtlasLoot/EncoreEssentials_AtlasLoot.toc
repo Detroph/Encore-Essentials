@@ -1,0 +1,12 @@
+## Interface: 16001
+## Title: |cffeb9339Encore|r-AtlasLoot
+## Notes: AtlasLoot's loot tables and recipes in an Encore window. Needs AtlasLoot Continued. AtlasLoot's minimap button, /al and /eal open it.
+## Author: Encore
+## X-License: GPL-3.0
+## Version: @project-version@
+## IconTexture: Interface\AddOns\EncoreEssentials_AtlasLoot\Media\encore-atlasloot-icon
+## Dependencies: EncoreEssentials, AtlasLootContinued
+## OptionalDeps: EncoreEssentials_Professions
+## SavedVariables: EncoreAtlasLootDB
+
+Window.lua

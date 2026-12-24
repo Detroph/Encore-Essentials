@@ -25,6 +25,14 @@ local function recipeFor(prof, spell)
     return map[spell]
 end
 
+-- How a recipe is learned, for other Encore modules (Encore-Reskin's AtlasLoot pages): "t" trainer, "a" known from
+-- the start, or the recipe item a vendor sells; then the fee in copper. Nothing when the recipe is not in Encore's
+-- trainer and vendor list (drops, quests, reputation).
+function P.RecipeSource(prof, spell)
+    local r = recipeFor(prof, spell)
+    if r then return r[10], r[11] end
+end
+
 function P:RowTextOn()
     return self:DB().rowText ~= false
 end

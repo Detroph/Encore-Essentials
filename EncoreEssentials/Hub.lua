@@ -24,7 +24,8 @@ end
 -- buttons: { label, onClick, tooltip }, the first is the main one and runs on a click anywhere on the row;
 -- switch: { label, tip, get, set } an on/off setting shown in place of a main button (the row then has no click);
 -- options: returns its options page (the cog); color: its accent colour; text: the Setup window's tooltip
--- (slashText: what Setup says about its command); auctionator / uses: what Setup says it works with.
+-- (slashText: what Setup says about its command); auctionator / uses: what Setup says it works with; needs: the addon
+-- the game won't load it without (needsText: its status line while that one is missing or off).
 Encore.MODULE_LIST = {
     {
         name = "Encore-Stonks",
@@ -153,6 +154,25 @@ Encore.MODULE_LIST = {
         end,
     },
     {
+        name = "Encore-AtlasLoot",
+        color = { 0.38, 0.58, 0.88 }, -- its colour in the minimap fan
+        folder = "EncoreEssentials_AtlasLoot",
+        icon = "Interface\\AddOns\\EncoreEssentials_AtlasLoot\\Media\\encore-atlasloot-icon",
+        desc = L.MODULE_ATLASLOOT_DESC,
+        short = L.SETUP_ATLASLOOT_SHORT,
+        text = L.SETUP_ATLASLOOT_TEXT,
+        slashText = L.SETUP_SLASH_ATLASLOOT,
+        uses = "AtlasLootContinued",
+        needs = "AtlasLootContinued",
+        needsText = L.HUB_NEEDS_ATLASLOOT,
+        slash = "/eal",
+        missing = L.ATLASLOOT_MISSING,
+        buttons = { { L.HUB_OPEN, function()
+            local a = Encore.modules.AtlasLoot
+            if a then a.Toggle() else Encore:Print(L.ATLASLOOT_MISSING) end
+        end } },
+    },
+    {
         name = "Encore-Reskin",
         color = { 0.65, 0.49, 0.86 }, -- its colour in the minimap fan
         folder = "EncoreEssentials_Reskin",
@@ -190,8 +210,13 @@ local function rowsH() return #Encore.MODULE_LIST * (ROW_H + GAP) - GAP end
 local frame
 local wanted = {} -- folder -> on/off as picked in this window; it applies after a reload
 
+-- A module whose needed addon is missing or off counts as not installed: no reload would load it.
+local function needMissing(module)
+    return module.needs and not Encore:IsModuleEnabled(module.needs)
+end
+
 local function isInstalled(module)
-    return not module.folder or C_AddOns.DoesAddOnExist(module.folder)
+    return C_AddOns.DoesAddOnExist(module.folder) and not needMissing(module)
 end
 
 -- Running now: modules load with the game, so a loaded module is on until the next reload.
@@ -225,7 +250,7 @@ end
 
 -- What a module is doing: text and tone ("good", "bad" or nil) for its status line.
 local function statusOf(module)
-    if not isInstalled(module) then return L.HUB_NOT_INSTALLED end
+    if not isInstalled(module) then return needMissing(module) and module.needsText or L.HUB_NOT_INSTALLED end
     local running, want = isRunning(module), isWanted(module)
     if want and not running then return L.HUB_AFTER_RELOAD, "good" end
     if running and not want then return L.HUB_OFF_AFTER_RELOAD, "bad" end
