@@ -25,6 +25,14 @@ local function recipeFor(prof, spell)
     return map[spell]
 end
 
+-- How a recipe is learned, for other Encore modules (Encore-AtlasLoot): "t" trainer, "a" known from
+-- the start, or the recipe item a vendor sells; then the fee in copper. Nothing when the recipe is not in Encore's
+-- trainer and vendor list (drops, quests, reputation).
+function P.RecipeSource(prof, spell)
+    local r = recipeFor(prof, spell)
+    if r then return r[10], r[11] end
+end
+
 function P:RowTextOn()
     return self:DB().rowText ~= false
 end
@@ -51,8 +59,58 @@ end
 P.RecipeFor = recipeFor
 P.RecipeFromClient = fromClient
 
--- chance (0..1 or nil), colour key, profit (copper or nil) for one recipe at this skill.
-function P.RowValues(prof, recipeInfo, skill, bonus, cache)
+-- Blizzard changes reagent amounts in hotfixes (the December 2026 Alchemy cuts), and the bundled list only knows
+-- them at the next Encore build. So once per session and profession, the reagents of every recipe in Encore's list
+-- are read from the client, learned or not, and replace the bundled ones where they differ. A recipe the client
+-- gives nothing for keeps the bundled reagents. Only the basic reagent slots count (no optional ones).
+local synced = {}
+local function liveReagents(spell)
+    local s = C_TradeSkillUI.GetRecipeSchematic(spell, false)
+    if type(s) ~= "table" or (s.recipeID and s.recipeID ~= spell) then return nil end
+    local out = {}
+    for _, slot in ipairs(s.reagentSlotSchematics or {}) do
+        local basic = slot.reagentType == nil or slot.reagentType == 1 -- Enum.CraftingReagentType.Basic
+        local first = slot.reagents and slot.reagents[1]
+        if basic and slot.required ~= false and first and first.itemID then
+            out[#out + 1] = first.itemID
+            out[#out + 1] = slot.quantityRequired or 1
+        end
+    end
+    if #out == 0 then return nil end
+    return out
+end
+
+local function same(a, b)
+    if #a ~= #b then return false end
+    -- Same items and amounts, in any order.
+    local want = {}
+    for i = 1, #a, 2 do want[a[i]] = a[i + 1] end
+    for i = 1, #b, 2 do if want[b[i]] ~= b[i + 1] then return false end end
+    return true
+end
+
+-- Returns how many recipes changed (nil when this profession was already read this session).
+function P.SyncReagents(prof)
+    if not prof or synced[prof] then return nil end
+    if not (C_TradeSkillUI and C_TradeSkillUI.GetRecipeSchematic) then synced[prof] = true return 0 end
+    local changed, read = 0, 0
+    for _, r in ipairs(ns.Recipes[prof] or {}) do
+        local ok, live = pcall(liveReagents, r[1])
+        if ok and live then
+            read = read + 1
+            if not same(live, r[9] or {}) then
+                r[9] = live
+                changed = changed + 1
+            end
+        end
+    end
+    -- Nothing read at all: the client may not have the data yet, so try again next time the window asks.
+    if read > 0 then synced[prof] = true end
+    return changed
+end
+
+-- chance (0..1 or nil), colour key, profit (copper or nil) for one recipe at this skill. extra: P:ExtraItems(prof).
+function P.RowValues(prof, recipeInfo, skill, bonus, cache, extra)
     local r = recipeFor(prof, recipeInfo.recipeID)
     local chance, colour
     if r then
@@ -69,7 +127,7 @@ function P.RowValues(prof, recipeInfo, skill, bonus, cache)
             local worth = 0
             if r[7] then
                 local each = P.Worth(r[7])
-                if each then worth = each * (r[8] or 1) else cost = nil end
+                if each then worth = each * ((r[8] or 1) + (extra or 0)) else cost = nil end
             end
             if cost then profit = worth - cost end
         end
@@ -90,7 +148,7 @@ end
 local function context()
     local o = P:Open()
     if not o or not ns.Recipes[o.name] then return nil end
-    return { prof = o.name, skill = o.base, bonus = P:Bonus(), cache = {} }
+    return { prof = o.name, skill = o.base, bonus = P:Bonus(), extra = P:ExtraItems(o.name), cache = {} }
 end
 
 local function decorate(row, elementData, ctx)
@@ -108,7 +166,7 @@ local function decorate(row, elementData, ctx)
         text:SetWordWrap(false)
         texts[row] = text
     end
-    local chance, colour, profit = P.RowValues(ctx.prof, info, ctx.skill, ctx.bonus, ctx.cache)
+    local chance, colour, profit = P.RowValues(ctx.prof, info, ctx.skill, ctx.bonus, ctx.cache, ctx.extra)
     local s = P.RowText(chance, profit)
     if s == "" then text:Hide() return end
     text:ClearAllPoints()

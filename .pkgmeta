@@ -9,6 +9,7 @@ move-folders:
   EncoreEssentials/EncoreEssentials_Professions: EncoreEssentials_Professions
   EncoreEssentials/EncoreEssentials_Farm: EncoreEssentials_Farm
   EncoreEssentials/EncoreEssentials_Reskin: EncoreEssentials_Reskin
+  EncoreEssentials/EncoreEssentials_AtlasLoot: EncoreEssentials_AtlasLoot
 
 # Encore-Professions reads the QuestieDB addon (QuestieDB's advice: depend on
 # it, don't bundle a copy). CurseForge then lists it under Relations and its app installs it with Encore.

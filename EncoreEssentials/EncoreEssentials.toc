@@ -23,5 +23,6 @@ Services.lua
 Share.lua
 Questie.lua
 Hub.lua
+Fan.lua
 Minimap.lua
 Options.lua

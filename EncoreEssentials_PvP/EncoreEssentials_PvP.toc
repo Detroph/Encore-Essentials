@@ -16,3 +16,4 @@ ResTimer.lua
 Enemies.lua
 Helpers.lua
 PvP.lua
+Options.lua

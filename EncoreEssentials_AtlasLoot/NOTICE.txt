@@ -1,0 +1,14 @@
+Encore-AtlasLoot - credits and licences
+=======================================
+
+Encore-AtlasLoot is part of Encore Essentials, Copyright (C) 2026 the Encore Essentials
+authors, licensed under GPL-3.0 (see LICENSE in the repository).
+
+AtlasLoot Continued
+  The loot tables, drop chances, recipes and sets shown come from AtlasLoot Continued
+  (by Okrah, Lag and many others, with a WoW Forever port), which has to be installed.
+  They are read from the running AtlasLoot through what it offers other addons.
+  AtlasLoot is GPL v2 only, so none of its code, data or art is copied into Encore.
+
+Boss portraits
+  Drawn by the game from each creature's display ID.

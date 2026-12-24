@@ -34,8 +34,11 @@ local function newClient(name)
         t[k] = function(...) local r = { orig(...) }; fn(...); return unpack(r) end
     end
     env.CreateFrame = function()
-        local f = { scripts = {}, events = {} }
+        local f = { scripts = {}, events = {}, shown = true }
         function f:SetScript(k, fn) self.scripts[k] = fn end
+        function f:Show() self.shown = true end
+        function f:Hide() self.shown = false end
+        function f:IsShown() return self.shown end
         function f:RegisterEvent(e) self.events[e] = true end
         function f:UnregisterEvent(e) self.events[e] = nil end
         c.frames[#c.frames + 1] = f
@@ -95,7 +98,7 @@ local function newClient(name)
         end,
     }
     env.ChatEdit_GetActiveWindow = function() return nil end
-    env.EncoreEssentials = { RegisterModule = function(_, _, m) return m end, Print = function() end }
+    env.EncoreEssentials = { RegisterModule = function(_, _, m) return m end, Print = function() end, FullName = function() return name end, On = function() end, Fire = function() end }
     function c:event(e, ...)
         if not self.online then return end
         for _, f in ipairs(self.frames) do
@@ -103,7 +106,7 @@ local function newClient(name)
         end
     end
     function c:update()
-        for _, f in ipairs(self.frames) do if f.scripts.OnUpdate then f.scripts.OnUpdate(f, 0.1) end end
+        for _, f in ipairs(self.frames) do if f.shown and f.scripts.OnUpdate then f.scripts.OnUpdate(f, 0.1) end end
     end
     local ns = {}
     for _, file in ipairs(FILES) do

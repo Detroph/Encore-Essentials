@@ -18,14 +18,14 @@ globals = {
     "EncoreStonksDB", "SLASH_ENCOREESSENTIALS1",
     "SLASH_ENCOREPROFESSIONS1", "SLASH_ENCOREPROFESSIONS2", "SLASH_ENCOREPVP1", "SLASH_ENCOREPVP2", "EncoreFarmDB", "SLASH_ENCOREFARM1", "SLASH_ENCOREFARM2",
     "SLASH_ENCOREQOL1", "SLASH_ENCOREQOL2", "SLASH_ENCORESTONKS1", "SLASH_ENCORESTONKSSYNC1",
-    "EncoreEssentials_OnAddonCompartmentClick", "EncoreReskinDB", "SLASH_ENCORERESKIN1",
+    "EncoreEssentials_OnAddonCompartmentClick", "EncoreReskinDB", "SLASH_ENCORERESKIN1", "EncoreAtlasLootDB", "SLASH_ENCOREATLASLOOT1",
 }
 
 read_globals = {
     StaticPopupDialogs = { other_fields = true, read_only = false },
     SlashCmdList = { other_fields = true, read_only = false },
     ColorPickerFrame = { other_fields = true, read_only = false },
-    "Baganator", "IsLoggedIn", "PanelTemplates_DeselectTab", "PanelTemplates_SelectTab",
+    "Baganator", "AuctionHouseFrame", "IsLoggedIn", "PanelTemplates_DeselectTab", "PanelTemplates_SelectTab",
     "ATTACHMENTS_MAX_RECEIVE", "AcceptGroup", "AcceptQuest", "AcceptResurrect", "AcknowledgeAutoAcceptQuest",
     "Ambiguate", "Auctionator", "AuraUtil", "BANK_CONTAINER", "BossBanner", "BreakUpLargeNumbers",
     "BuyMerchantItem", "BuyTrainerService", "CANCEL", "CHAT_FRAMES", "CLASS_ICON_TCOORDS", "CUSTOM_CLASS_COLORS",
@@ -69,7 +69,7 @@ read_globals = {
     "IsMounted", "IsMouseButtonDown", "IsPlayerSpell", "IsQuestCompletable", "IsQuestFlaggedCompleted",
     "IsResting", "IsShiftKeyDown", "IsSpellKnown", "IsUsableAction", "Item", "ItemLocation", "ItemRefTooltip",
     "LATER", "LE_PARTY_CATEGORY_INSTANCE", "LOCALIZED_CLASS_NAMES_MALE", "LibStub", "LootSlot", "MAX_PLAYER_LEVEL",
-    "MenuUtil", "MerchantFrame", "Minimap", "MinimapCluster", "MuteSoundFile", "NO", "NUM_BAG_SLOTS",
+    "MenuUtil", "MerchantFrame", "Minimap", "MinimapCluster", "MouseIsOver", "MuteSoundFile", "NO", "NUM_BAG_SLOTS",
     "NUM_BANKBAGSLOTS", "NUM_CHAT_WINDOWS", "NUM_GROUP_LOOT_FRAMES", "NumTaxiNodes", "OpenWorldMap",
     "PVPMatchScoreboard", "PixelUtil", "PlaySound", "PlayerFrame", "PowerBarColor", "Professions",
     "ProfessionsFrame", "QUESTS_DISPLAYED", "QuestGetAutoAccept", "QuestLogFrame", "QuestLogListScrollFrame",

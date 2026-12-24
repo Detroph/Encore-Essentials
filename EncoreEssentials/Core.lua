@@ -19,6 +19,8 @@ local CHAT_PREFIX = "|cffeb9339Encore|r: "
 _G.BINDING_HEADER_ENCORE = L.BIND_HEADER
 _G.BINDING_NAME_ENCORE_TOGGLE_HUB = L.BIND_HUB
 _G.BINDING_NAME_ENCORE_TOGGLE_STONKS = L.BIND_STONKS
+_G.BINDING_NAME_ENCORE_TOGGLE_FARM = L.BIND_FARM
+_G.BINDING_NAME_ENCORE_FARM_STARTPAUSE = L.BIND_FARM_STARTPAUSE
 _G.BINDING_NAME_ENCORE_TOGGLE_PVP = L.BIND_PVP
 _G.BINDING_NAME_ENCORE_PVP_HISTORY = L.BIND_PVP_HISTORY
 ---------------------------------------------------------------------------
@@ -61,14 +63,13 @@ end
 local DEFAULTS = {
     schema = Encore.SCHEMA,
     settings = {
-        showLoginMessage = false,
+        -- minimapClick = "window": a left-click on the minimap button opens the Encore window, not the module fan
         look = "encore", -- the look of every Encore window: "encore" or "modern" (shown as Soft; Kit.lua); applies on reload
         minimap = {
             hide = false,
             detached = false, -- false: on the minimap below the day/night indicator; true: free on screen
             locked = false,   -- detached only: can't be dragged
             square = false,   -- detached only: larger rounded-square button
-            size = 40,        -- square button size in UI units (24 to 72)
             -- point = { "CENTER", "BOTTOMLEFT", x, y }, saved when a detached button is dropped
         },
     },
@@ -94,11 +95,14 @@ local function migrate(db)
     local s = type(db.settings) == "table" and db.settings
     if s then
         if s.look == "blizz" then s.look = "encore" end
-        if s.widgetLook == "blizz" then s.widgetLook = "encore" end
+        s.widgetLook = nil -- the Setup "Battleground widgets" look was never read by anything
+        -- The login message and the square button's resize knob were removed (Dec 2026 options audit).
+        s.showLoginMessage = nil
+        if type(s.minimap) == "table" then s.minimap.size = nil end
         -- The wishlist was removed (Dec 2026): its list and settings go with it.
         s.wishAlerts, s.wishAlertOff = nil, nil
-        -- Encore-Loot was removed (Dec 2026): its window settings go with it.
-        s.lootWindow = nil
+        -- Encore-Loot and the Encore-DB window were removed (Dec 2026): their window settings go with them.
+        s.lootWindow, s.dbWindow = nil, nil
     end
     db.wishlist = nil
     db.questRewards = nil -- noted quest rewards only fed Encore-Loot
@@ -138,17 +142,11 @@ function Encore:SetLook(key)
     StaticPopup_Show("ENCORE_RELOAD_LOOK")
 end
 
--- Settings only. What Encore has learned is kept: login count
--- and Encore-DB's boss portrait cache.
+-- Settings only; the login count is kept.
 function Encore:ResetDB()
     local db = EncoreEssentialsDB
     if type(db) ~= "table" then db = {} end
-    local old = type(db.settings) == "table" and db.settings or {}
-    local dbWindow = type(old.dbWindow) == "table" and old.dbWindow or nil
     db.settings = {}
-    if dbWindow and type(dbWindow.displays) == "table" then
-        db.settings.dbWindow = { displays = dbWindow.displays, displaysBuild = dbWindow.displaysBuild }
-    end
     EncoreEssentialsDB = db
     self:InitDB()
     if self.RefreshMinimapButton then self:RefreshMinimapButton() end
@@ -211,21 +209,18 @@ end
 ---------------------------------------------------------------------------
 local function showHelp()
     Encore:Print(L.HELP_HEADER)
-    DEFAULT_CHAT_FRAME:AddMessage(L.HELP_STONKS)
-    DEFAULT_CHAT_FRAME:AddMessage(L.HELP_MINIMAP)
-    DEFAULT_CHAT_FRAME:AddMessage(L.HELP_OPTIONS)
-    DEFAULT_CHAT_FRAME:AddMessage(L.HELP_LOOK)
-    DEFAULT_CHAT_FRAME:AddMessage(L.HELP_INFO)
-    DEFAULT_CHAT_FRAME:AddMessage(L.HELP_RESET)
-    DEFAULT_CHAT_FRAME:AddMessage(L.HELP_WHATSNEW)
-    DEFAULT_CHAT_FRAME:AddMessage(L.HELP_SETUP)
-    DEFAULT_CHAT_FRAME:AddMessage(L.HELP_SELFTEST)
-    DEFAULT_CHAT_FRAME:AddMessage(L.HELP_SHARE)
-    DEFAULT_CHAT_FRAME:AddMessage(L.HELP_MODULES)
+    for _, line in ipairs({ L.HELP_HUB, L.HELP_MODULE, L.HELP_OPTIONS, L.HELP_SETUP, L.HELP_LOOK, L.HELP_MINIMAP,
+        L.HELP_SHARE, L.HELP_WHATSNEW, L.HELP_INFO, L.HELP_SELFTEST, L.HELP_RESET, L.HELP_MODULES }) do
+        DEFAULT_CHAT_FRAME:AddMessage(line)
+    end
 end
 
+-- /encore <module> [command]: the module's own slash command, so every module opens the same way.
+local ROUTES = { farm = "ENCOREFARM", pvp = "ENCOREPVP", prof = "ENCOREPROFESSIONS", professions = "ENCOREPROFESSIONS",
+    reskin = "ENCORERESKIN" }
+
 local COMMANDS = {
-    [""] = showHelp,
+    [""] = function() Encore:ToggleHub() end,
     help = showHelp,
     info = function() Encore:ShowInfo() end,
     reset = function()
@@ -257,7 +252,13 @@ SLASH_ENCOREESSENTIALS1 = "/encore"
 SlashCmdList.ENCOREESSENTIALS = function(input)
     local cmd, rest = strtrim(input or ""):lower():match("^(%S*)%s*(.-)$")
     local handler = COMMANDS[cmd]
-    if handler then handler(rest or "") else Encore:Print(L.UNKNOWN, cmd) end
+    if handler then return handler(rest or "") end
+    if ROUTES[cmd] then
+        local route = SlashCmdList[ROUTES[cmd]]
+        if route then route(rest or "") else Encore:Print(L.MODULE_MISSING, cmd) end
+        return
+    end
+    Encore:Print(L.UNKNOWN, cmd)
 end
 
 ---------------------------------------------------------------------------
@@ -271,9 +272,6 @@ frame:SetScript("OnEvent", function(self, event, arg1)
     elseif event == "PLAYER_LOGIN" then
         Encore.db.stats.logins = Encore.db.stats.logins + 1
         Encore:RefreshMinimapButton()
-        if Encore.db.settings.showLoginMessage then
-            Encore:Print(L.LOADED, "Encore Essentials " .. Encore.version, "/encore")
-        end
         C_Timer.After(4, function() Encore:CheckWhatsNew() end)
     end
 end)

@@ -39,8 +39,6 @@ function U.gradient(tex, orientation, r1, g1, b1, a1, r2, g2, b2, a2)
     tex:SetGradient(orientation, CreateColor(r1, g1, b1, a1), CreateColor(r2, g2, b2, a2))
 end
 
--- The corner gem and the dark inset pane come from the shared Encore kit (EncoreEssentials/UI/Kit.lua).
-function U.gem(parent, point, x, y) return _G.EncoreEssentials.UI.Gem(parent, point, x, y) end
 function U.well(parent) return _G.EncoreEssentials.UI.Well(parent) end
 
 function U.tooltip(owner, build)

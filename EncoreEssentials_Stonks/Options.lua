@@ -3,9 +3,15 @@
 local _, ns = ...
 local Encore = _G.EncoreEssentials
 local Stonks = ns.Stonks
+
+-- The cogs in the Stonks windows open this page.
+function Stonks:OpenOptions()
+    if Encore and Encore.OpenOptions then Encore:OpenOptions(self.optionsCategory) end
+end
 if not (Encore and Encore.AddOptionsPage) then return end
 
 local function s() return Stonks:Settings() end
+local function watch() return Stonks.Watch and Stonks.Watch.Settings() or {} end
 local function sync() return Stonks.Sync and Stonks.Sync.Settings and Stonks.Sync.Settings() or {} end
 
 -- Prices are worked out again with the new rule, and open windows and tooltips redraw.
@@ -40,6 +46,18 @@ Stonks.optionsCategory = Encore:AddOptionsPage("Encore-Stonks", {
         tooltip = "Add the date and time of the scan to Auctionator's Auction line in item tooltips, e.g. (22 Nov 14:05). Only the date when the price is from before Encore-Stonks saw it.",
         get = function() return s().auctionatorTime ~= false end,
         set = function(v) s().auctionatorTime = v end },
+    { kind = "header", text = "Watchlist" },
+    { kind = "checkbox", key = "StonksWatchGuild", name = "Alerts from guild members' scans", default = true,
+        tooltip = "Also alert when a guild member's hourly scan finds a watched item under your price.",
+        get = function() return watch().guild ~= false end,
+        set = function(v) watch().guild = v end },
+    { kind = "checkbox", key = "StonksWatchSound", name = "Play a sound with alerts", default = true,
+        get = function() return watch().sound ~= false end,
+        set = function(v) watch().sound = v end },
+    { kind = "checkbox", key = "StonksWatchAlt", name = "Alt-click an item to watch it", default = true,
+        tooltip = "Alt-click an item in your bags or a chat link, while the auction house is closed, to add it to the Watchlist.",
+        get = function() return watch().altClick ~= false end,
+        set = function(v) watch().altClick = v end },
     { kind = "header", text = "Guild sharing" },
     { kind = "dropdown", key = "StonksSyncMode", name = "Guild sharing", default = "share", varType = "string",
         options = { { "share", "Share and receive" }, { "receive", "Receive only" }, { "off", "Off" } },

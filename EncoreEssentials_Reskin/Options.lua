@@ -26,6 +26,8 @@ end
 if #list == 1 then
     list[#list + 1] = { kind = "header", text = "None of the addons Encore-Reskin dresses is installed." }
 end
+list[#list + 1] = { kind = "button", text = "Encore-Reskin window", tooltip = "Every skin with what it does, also for addons you don't have yet (/ereskin).",
+    onClick = function() HideUIPanel(SettingsPanel); R.Show() end }
 
 if Encore and Encore.AddOptionsPage then
     R.optionsCategory = Encore:AddOptionsPage("Encore-Reskin", list)

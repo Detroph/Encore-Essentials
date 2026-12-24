@@ -871,7 +871,7 @@ local previewAt
 
 f = Q.PvPScoped({
     id = "resTimer", tab = "pvp", section = "Battleground timers", name = "Resurrection timer",
-    desc = "Each graveyard's spirit healer brings the dead back every 30 seconds on its own clock. The graveyard you'd come back at (the nearest) leads, dead or alive, with your side's other graveyards listed under it. Three styles: a medallion (the resurrection icon lights up clockwise as the wave comes), cast bars (each graveyard's bar fills up toward its wave) or a dial (one mark per second goes out). Red in the last 3 seconds with a \"Die now\" box underneath. Clocks are learned at the spirit healer and shared with your battleground group; a graveyard nobody has waited at yet stays dark and shows \"?\". Follows the Look setting (Encore, Modern or Blizzlike).",
+    desc = "Each graveyard's spirit healer brings the dead back every 30 seconds on its own clock. The graveyard you'd come back at (the nearest) leads, dead or alive, with your side's other graveyards listed under it. Three styles: a medallion (the resurrection icon lights up clockwise as the wave comes), cast bars (each graveyard's bar fills up toward its wave) or a dial (one mark per second goes out). Red in the last 3 seconds with a \"Die now\" box underneath. Clocks are learned at the spirit healer and shared with your battleground group; a graveyard nobody has waited at yet stays dark and shows \"?\". Follows the Look setting (Encore or Soft).",
     defaults = { style = "medallion", scale = 100, dieNow = true, onlyDead = false, wsgRing = true, locked = false },
     detect = { { addon = "HighGround" } },
     options = {
