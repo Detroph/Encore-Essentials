@@ -1,5 +1,39 @@
 # Encore Essentials
 
+## 1.3.0
+
+New:
+
+- Encore-AtlasLoot, a new module: AtlasLoot's loot tables and recipes in an Encore window, with boss portraits, drop chances, recipes coloured for your skill and a pane for the picked item. It reads the installed AtlasLoot Continued, which it needs. AtlasLoot's minimap button, `/al` and `/eal` open it; the button at its top right opens AtlasLoot's own window.
+- Minimap fan: a left-click on the Encore minimap button fans the modules out round the minimap. Point at one for its status and buttons, click it to open it. The gear at the end opens the Encore window. Options can make the click open the Encore window instead.
+- The Encore window is a list with one row per module. Modules... turns modules on or off, and the changes wait in a bar until you press Reload now.
+- Encore-Professions: Cooking counts the Master Chef talent. "Master Chef - n/5" at the top of the guide starts at the points in your Legacy tree, and each point adds a 10% chance of one more item to the profits. Recalculate a saved Cooking route to use it.
+- Encore-Professions: type a character level or a range in the Selling guide to see only items used at those levels. Each crafting profession remembers its own range.
+- Encore-Professions: a round Encore-Professions button on the profession window that lights up while the guide is on. From skill 300 the Selling guide is the first tab, and its item header shows the item's tooltip.
+- Encore-Stonks: a Stonks button on the auction house opens and closes the graph. The graph starts closed, and Stonks remembers your choice.
+
+Options and commands:
+
+- Encore-PvP and Encore-Professions have their own pages under Options > AddOns > Encore Essentials, and the Watchlist settings moved to the Encore-Stonks page.
+- One slider sets the minimap button's size, and the fan follows it. The square button's resize knob is gone. Lock, square and detach are in Options.
+- `/encore` opens the Encore window and `/encore help` lists the commands. `/encore farm`, `pvp`, `prof` and `reskin` open that module.
+- New key bindings: open Encore-Farm, and start or pause its clock.
+- The settings export also carries Encore-Farm, the Professions guide, Encore-Reskin and the Watchlist settings. It no longer includes your Watchlist items.
+- Encore-Farm's own minimap button is off on new installs, since the fan has Farm. If you already use it, it stays.
+
+Removed:
+
+- The Encore-Stonks Deals tab. The Watchlist stays.
+- Search all and the Overview in the feature settings window. Each tab keeps its own search box.
+- The login message setting.
+
+Fixed:
+
+- Encore-Professions: reagent amounts are read from the game, so Blizzard's hotfixes show up without an Encore update. The three trainer and vendor potions changed on 11 December (Elixir of Shadow Power, Superior Mana Potion, Major Mana Potion) are also corrected in Encore's own list. Press Recalculate to update a saved route.
+- Encore-Stonks: fixed an error from the chat box while Blizzard's chat code runs.
+- Encore-PvP: guarded addon messages and battleground scoreboard names against values WoW Forever hides from addons, which could cause errors.
+- Encore-Farm: other minimap art no longer covers its minimap button.
+
 ## 1.2.1
 
 Hotfix:

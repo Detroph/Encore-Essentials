@@ -2,7 +2,7 @@
 
 **A dungeon journal, hourly auction price graphs with guild sharing, a gold per hour tracker, a profession levelling guide and battleground tools, built for World of Warcraft: Forever.**
 
-Encore Essentials is the addon suite of **Encore**, a Horde guild on the EU PvP realms. Six addons ship together:
+Encore Essentials is the addon suite of **Encore**, a Horde guild on the EU PvP realms. Seven addons ship together:
 
 | Folder | In-game name | What it does |
 |---|---|---|

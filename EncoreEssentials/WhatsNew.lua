@@ -7,6 +7,13 @@ local L = ns.L
 -- Newest first. A version here is the tag without the leading v ("0.2.6.1-beta" is written "0.2.6.1").
 -- A full release (three numbers) sums up its betas: players updating to it see only that entry.
 local NOTES = {
+    { version = "1.3.0", lines = {
+        "New module Encore-AtlasLoot: AtlasLoot's loot and recipes in an Encore window. Needs AtlasLoot Continued (/eal).",
+        "A left-click on the minimap button fans out your modules, and the gear opens the Encore window, now a list.",
+        "Encore-Professions: Cooking profits count Master Chef, the Selling guide filters by character level, and reagent amounts come from the game. Press Recalculate to update a saved route.",
+        "Encore-Stonks: a button on the auction house opens the graph, which now starts closed. The Deals tab is removed; the Watchlist stays.",
+        "Encore-PvP and Encore-Professions have their own Options pages. /encore opens the Encore window; /encore help lists the commands.",
+    } },
     { version = "1.2.1", lines = {
         "Encore-Stonks: fixed \"constant table overflow\" on big realms; the price history is now saved packed.",
         "Encore-Stonks: a saved file that fails to load is no longer overwritten. Follow the chat warning to restore the .bak copy.",

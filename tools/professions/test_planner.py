@@ -130,7 +130,7 @@ TRADE = {}
 C_TradeSkillUI = {
   GetAllRecipeIDs = function() return TRADE end,
   GetRecipeInfo = function(id) return { recipeID = id, learned = true, name = "Recipe " .. id } end,
-  GetRecipeSchematic = function(id) return { outputItemID = 2840, quantityMin = 1,
+  GetRecipeSchematic = function() return { recipeID = 999001, outputItemID = 2840, quantityMin = 1,
     reagentSlotSchematics = { { reagents = { { itemID = 2770 } }, quantityRequired = 1 } } } end,
 }
 ProfessionsFrame = mock("ProfessionsFrame"); ProfessionsFrame._shown = true
@@ -139,7 +139,7 @@ PROF = nil
 function hooksecurefunc() end
 Professions = { GetProfessionInfo = function() return PROF end }
 -- Encore core's UI kit, loaded for real
-EncoreEssentials = { modules = {}, RegisterModule = function(self, n, m) self.modules[n] = m end }
+EncoreEssentials = { modules = {}, FullName = UnitName, RegisterModule = function(self, n, m) self.modules[n] = m end }
 """
 
 
