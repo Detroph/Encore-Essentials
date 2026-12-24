@@ -35,8 +35,9 @@ local function myScore()
     local full = Q.FullName and Q.FullName("player") or first
     for i = 1, (GetNumBattlefieldScores and GetNumBattlefieldScores() or 0) do
         local name, kb, hk, deaths, honor = GetBattlefieldScore(i)
-        local short = name and Ambiguate(name, "short")
-        if name and (name == full or short == full or name == first or short == first) then
+        if _G.issecretvalue and _G.issecretvalue(name) then name = nil end -- secret names can't be compared
+        local short = type(name) == "string" and Ambiguate(name, "short")
+        if short and (name == full or short == full or name == first or short == first) then
             return kb, hk, deaths, honor
         end
     end
@@ -241,6 +242,8 @@ function P.RefreshHistory()
 end
 
 function P:ShowHistory()
+    local f = Q.features.bgHistory
+    if f and not f:Saved().on then Q:Print("Battleground history is off, so new games aren't kept. Turn it on in /epvp.") end
     if not win then buildWindow() end
     win:Show()
     P.TrimHistory(Q:Get("bgHistory", "keep"))

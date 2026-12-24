@@ -24,7 +24,8 @@ ns.UI = {
 
 -- EncoreFarmDB = { settings = {...}, sessions = { [GUID] = session }, history = { saved sessions, newest first } }
 function G.DB()
-    if type(_G.EncoreFarmDB) ~= "table" then _G.EncoreFarmDB = {} end
+    -- A new install starts without the Farm minimap button: the Encore button's fan already has Encore-Farm.
+    if type(_G.EncoreFarmDB) ~= "table" then _G.EncoreFarmDB = { settings = { minimap = { hidden = true } } } end
     local d = _G.EncoreFarmDB
     if type(d.settings) ~= "table" then d.settings = {} end
     if type(d.sessions) ~= "table" then d.sessions = {} end
@@ -42,7 +43,7 @@ SlashCmdList.ENCOREFARM = function(input)
     elseif cmd == "button" then G.SetMinimapButtonShown(not G.MinimapButtonShown())
     elseif cmd == "start" or cmd == "pause" then G.StartPause()
     elseif cmd == "save" then if not G.SaveAndStop() then G:Print("the session is empty, nothing to save.") end
-    elseif cmd == "options" then if G.optionsCategory then Encore:OpenOptions(G.optionsCategory) end
+    elseif cmd == "options" then Encore:OpenOptions(G.optionsCategory)
     elseif cmd == "help" then
         G:Print("/efarm opens the tracker; /efarm history, start, save (save and stop), button (minimap button), options.")
     else G.Toggle() end

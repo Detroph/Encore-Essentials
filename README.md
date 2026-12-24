@@ -2,7 +2,7 @@
 
 **A dungeon journal, hourly auction price graphs with guild sharing, a gold per hour tracker, a profession levelling guide and battleground tools, built for World of Warcraft: Forever.**
 
-Encore Essentials is the addon suite of **Encore**, a Horde guild on the EU PvP realms. Seven addons ship together:
+Encore Essentials is the addon suite of **Encore**, a Horde guild on the EU PvP realms. Six addons ship together:
 
 | Folder | In-game name | What it does |
 |---|---|---|
@@ -27,12 +27,12 @@ Open everything from the Encore crest on the minimap, the game's addon list butt
 - **Guild price sharing:** one claimed scan per hour, a login summary of what changed while you were away (AFK players send first), and *Share item* / *Share scan* chat links that guildmates import only after clicking and confirming. At most 400 bytes a second, nothing in combat or instances, only item, price, quantity and hour leave your client. See [`docs/stonks-guild-sharing.md`](docs/stonks-guild-sharing.md).
 
 ### Encore-Farm
-- **Gold per hour:** `/efarm` or its own minimap button opens a small, resizable tracker: Raw profit (looted money + vendoring everything) and Potential profit (the item categories you pick at auction price, never soulbound items), per hour and in total, with a History or Total loot list below, left or right.
+- **Gold per hour:** `/efarm`, the Encore fan or its own minimap button (off on new installs, Options > Encore-Farm) opens a small, resizable tracker: Raw profit (looted money + vendoring everything) and Potential profit (the item categories you pick at auction price, never soulbound items), per hour and in total, with a History or Total loot list below, left or right.
 - **Crafting counts:** materials you looted this session come off when you craft with them, and what you make is added.
 - **Farm history:** Save and stop keeps a session in its own window (`/efarm history`): when, where, how long and both rates, all columns sortable; Clear history asks first.
 
 ### Encore-PvP
-- **Everything starts off.** Turn on only what you want in its settings window (`/epvp`): a tree of sections on the left, a search box and an Overview. When another addon (Capping and others) already does something, its switch is locked and names that addon.
+- **Everything starts off.** Turn on only what you want in its settings window (`/epvp`): a tree of sections on the left with a search box. When another addon (Capping and others) already does something, its switch is locked and names that addon.
 - **Battlegrounds:** Alterac Valley and Arathi Basin frames in four styles each, with win prediction, capture timers, generals' health and officers, and a tooltip on every icon and bar. Right-click to lock or scale, Preview outside a battleground, timers shared with your group and with Capping users. A resurrection timer for every battleground with a "Die now" warning, and enemy bars sorted by kill priority (left-click target, right-click focus, also in combat), each customizable per battleground.
 
 ### Encore-Professions
@@ -63,7 +63,9 @@ Encore Essentials is in English only. The core's text is in `EncoreEssentials/Lo
 
 | Command | What it does |
 |---|---|
-| `/encore` | List the commands |
+| `/encore` | Open the Encore window |
+| `/encore help` | List the commands |
+| `/encore farm`, `pvp`, `prof`, `reskin` | Open that module; add its own command, e.g. `/encore farm history` |
 | `/encore stonks` | Open Encore-Stonks |
 | `/efarm` | Encore-Farm gold per hour tracker (`/efarm history` the Farm history) |
 | `/ereskin` | Encore-Reskin window (`/ereskin options` its options page) |
@@ -113,11 +115,11 @@ The script finds your `_forever_` folder (or asks for it), creates `Interface\Ad
 
 In game:
 
-- `/encore` lists the commands.
+- `/encore` opens the Encore window; `/encore help` lists the commands.
 - `/encore info` shows the addon version and the game's Interface number. If it reports a mismatch, change `## Interface:` in all three `.toc` files to the number shown, then **fully restart the game** (`/reload` does not re-read `.toc` files).
 - `/encore stonks` opens the Encore-Stonks browser.
-- The Encore crest button sits on the minimap ring just below the day/night indicator, at the same size, and keeps that size at any resolution or UI scale. Left-click it to open the **Encore Essentials window** in the middle of the screen, which lists the modules. Right-click it for options: addon info, the login-message setting and *Hide minimap button*. `/encore minimap` shows or hides it. The game's addon list button on the minimap (Addon Compartment) also opens the window.
-- Right-click the button and choose *Unlock button* to drag it anywhere on screen, or *Use large square button* for a larger rounded-square version. While it's unlocked, the square button has a resize knob at its bottom-right corner (up to 72 px, the width of two standard icons). Right-click again to *Lock button position*, switch between round and square, or *Reattach to minimap*. These settings are saved account-wide.
+- The Encore crest button sits on the minimap ring just below the day/night indicator, at the same size, and keeps that size at any resolution or UI scale. Left-click it to fan the module medallions out round the minimap (Options can make it open the **Encore window** instead). Right-click it for a short menu: Encore window, Options and *Hide minimap button*. `/encore minimap` shows or hides it. The game's addon list button on the minimap (Addon Compartment) also opens the window.
+- In Options > AddOns > Encore Essentials the button can be made up to twice as large, detached to drag it anywhere on screen, locked there, or drawn as a larger rounded square. These settings are saved account-wide.
 - The button is not a LibDBIcon button and is not attached to the minimap frame, so minimap button collectors (EnhanceQoL's button sink, MinimapButtonBag) do not pick it up.
 
 After changing Lua files, `/reload` is enough. After changing `.toc` files, restart the game.
@@ -132,12 +134,12 @@ After changing Lua files, `/reload` is enough. After changing `.toc` files, rest
 
 Auctionator keeps **one price per item per day** (the day's lowest buyout, the highest "lowest buyout" and the most units seen) for **21 days** (its `price_history_days` setting), with no time of day. That is enough for a rough weekday chart but not for hours.
 
-Encore-Stonks therefore hooks `Auctionator.Database:SetPrice`, which every Auctionator full scan and search goes through, and keeps its own copy: per item per hour, the lowest unit buyout and the most units on sale. Auctionator's data is read live and never copied. Hourly samples are kept for 7 days (14 or 30 in the cogwheel menu); older ones are folded into 31 running totals per item (7 weekdays, 24 hours, each a count and a sum of log(price / normal)), so the weekday and hour charts keep learning for months while the saved data stays bounded. For 7,000 items: about 0.6 MB of totals plus about 0.55 MB of hourly detail per daily full scan (1.2 MB at one scan a day, 2.3 MB at three). Auctionator's own daily history fills in days Stonks has no sample for (switchable in the cogwheel menu).
+Encore-Stonks therefore hooks `Auctionator.Database:SetPrice`, which every Auctionator full scan and search goes through, and keeps its own copy: per item per hour, the lowest unit buyout and the most units on sale. Auctionator's data is read live and never copied. Hourly samples are kept for 7 days (14 or 30 in Options > Encore-Stonks); older ones are folded into 31 running totals per item (7 weekdays, 24 hours, each a count and a sum of log(price / normal)), so the weekday and hour charts keep learning for months while the saved data stays bounded. For 7,000 items: about 0.6 MB of totals plus about 0.55 MB of hourly detail per daily full scan (1.2 MB at one scan a day, 2.3 MB at three). Auctionator's own daily history fills in days Stonks has no sample for (switchable in Options > Encore-Stonks).
 
 - **Statistics** (like Auctioneer's Stat-Simple, Stat-StdDev and Stat-Histogram, kept as running numbers rather than raw scans, about 50 bytes per item): 3, 7 and 14-day moving averages, median and middle-50% range from a price histogram in 4% steps, mean and standard deviation weighted towards the last month. Each day counts once with its lowest buyout; prices more than 5x off the 14-day average are ignored.
 - **Two windows.** `/encore stonks` opens a browser laid out like the auction house: a name search on top, the auction house categories on the left (Weapons, Armor with Plate/Mail/Leather/Cloth, Containers, Consumables, Trade Goods, Ammo, Recipes, Quest Items, Miscellaneous; the game's own list once the auction house has been opened, item classes before that) followed by your Auctionator shopping lists, and the items with price history on the right (last price, 7-day average, trend). The graph opens in its own panel to the right, which says "Select an item or a shopping list to display historic data." until something is picked.
-- **Follows your selection.** At the auction house the graph panel docks to its right and shows whatever item you select: in the auction house's Browse, Bids and Auctions tabs (and the sell slot), in Auctionator's Shopping and Selling tabs, or in the Stonks browser. Searching an Auctionator shopping list shows the whole list with each item's trend; click an item to see its graph. The panel closes with the auction house (cogwheel menu to turn docking off).
-- **Item tooltips:** every item tooltip with Stonks prices (bags, auction house, chat links) shows the 3, 7 and 14-day averages and the last price's % against each (cogwheel menu to turn off).
+- **Follows your selection.** At the auction house the graph panel docks to its right and shows whatever item you select: in the auction house's Browse, Bids and Auctions tabs (and the sell slot), in Auctionator's Shopping and Selling tabs, or in the Stonks browser. Searching an Auctionator shopping list shows the whole list with each item's trend; click an item to see its graph. The panel closes with the auction house (Options > Encore-Stonks to turn docking off).
+- **Item tooltips:** every item tooltip with Stonks prices (bags, auction house, chat links) shows the 3, 7 and 14-day averages and the last price's % against each (Options > Encore-Stonks to turn off).
 - **Trend:** price line (teal: Stonks samples with the hour, copper: Auctionator's daily lows) with a gold 3, 7 or 14-day moving average (buttons under the graph), the normal price (median) and the units on sale.
 - **By weekday / By hour:** the typical price at each weekday or hour on a gold axis, each bar labelled with its % above or below the item's normal price, averaged on a log scale so one odd listing can't skew a bar. Thin data is drawn fainter, and the tooltip gives the sample count.
 - **Whole market:** every item's weekday and hour profile averaged, each item counted once: when is the auction house as a whole cheap or expensive.
@@ -148,42 +150,25 @@ Weekdays and hours use the computer's time zone. Only hours you actually scan in
 
 ```
 EncoreEssentials/        core addon (TOC, Lua, Media/*.tga textures)
-EncoreEssentials_DB/     Encore-DB data (loot, quests, recipes, portraits), the input of Encore-Professions' recipe build; not released
+EncoreEssentials_DB/     recipe data (Data/Recipes.lua), the input of Encore-Professions' recipe build; not released
 EncoreEssentials_Stonks/ Encore-Stonks module (auction price graphs, records Auctionator scans)
 EncoreEssentials_Farm/   Encore-Farm module (gold per hour tracker and Farm history)
 EncoreEssentials_PvP/    Encore-PvP module (battleground timers, enemy bars, battleground history)
 EncoreEssentials_Reskin/ Encore-Reskin module (Encore look for other addons, every skin off by default)
-docs/                    guild sharing design notes and the Encore-DB window mock-up
+docs/                    guild sharing design notes
 assets/                  Encore crest and icons (SVG sources and PNG exports)
 EncoreEssentials_Professions/ Encore-Professions module (levelling guide beside the profession window)
-tools/                   data-extraction scripts for the Encore-DB database (tools/professions/ for Encore-Professions)
+tools/                   checks (check.py) and the data scripts for Encore-Professions
 ```
 
-## Data sources for Encore-DB
+## Recipe data
 
-The Encore-DB window was removed in December 2026. Its data stays in `EncoreEssentials_DB/`; Encore-Professions' recipes are built from it.
+`EncoreEssentials_DB/Data/Recipes.lua` is the input of Encore-Professions' recipe build and is not released. **Data from ForeverDB.net (https://foreverdb.net):** it is built from the data files of ForeverDB's addon (GPL-3.0 with an attribution term; see [`EncoreEssentials_DB/NOTICE.txt`](EncoreEssentials_DB/NOTICE.txt)), with recipe sources filled in from [foreverchanges.pro](https://foreverchanges.pro) and every recipe checked against [Wowhead Forever](https://www.wowhead.com/forever). Recipes ForeverDB marks as speculation and its Classic data are left out. WoW Forever is its own game: no Vanilla server or emulator databases are used.
 
-**Data from ForeverDB.net (https://foreverdb.net).** ForeverDB.net is the main source. Encore-DB is built from the data files of its addon, which are GPL-3.0 with an attribution term. The generated files keep ForeverDB's credit line, and [`EncoreEssentials_DB/NOTICE.txt`](EncoreEssentials_DB/NOTICE.txt) gives the terms.
+The removed Encore-DB window showed boss portraits from Dungeon Journal (ForeverDungeonJournal) by Exehn. Thank you, Exehn.
 
-- **Bosses, loot and drop rates:** ForeverDB's loot data. It covers instances and bosses in the game client's order, with NPC IDs. Encore-DB keeps only the drops that players' ForeverDB addons saw in WoW Forever, with drop rates per looted kill. ForeverDB's Classic data and its unconfirmed client clues are left out. Random world drops seen from a boss go in a separate list.
-- **Reputation and PvP vendors:** ForeverDB's vendor lists, only for vendors that players saw in Forever. Warsong Gulch, Alterac Valley, honor rewards and reputation rewards ForeverDB has not seen come from Wowhead Forever.
-- **Collections, item sets and rogue poisons:** Wowhead Forever. AtlasLoot Continued's lists are read only to know which items to look up; an item is listed only when Wowhead Forever shows a source for it, and none of AtlasLoot's data is included. World events are left out until they run in Forever.
-- **Recipes:** ForeverDB's recipe data, taken from the Forever client. Each recipe has its reagents, crafted item and skill colours, and how it is learned: trainer, recipe item or automatic. Trainer costs are included where they were seen at Forever trainers, and so are Merchant's Favor costs. Recipes ForeverDB marks as speculation (Season of Discovery leftovers) are left out.
-- **Recipe item sources:** the vendors, drops and quests that ForeverDB players saw in Forever, plus the reputation the item needs. Sources ForeverDB labels as Classic are left out. Vendor positions come only from vendors seen in Forever.
-- **Filling the gaps:**
-  - The dungeon pages of [foreverchanges.pro](https://foreverchanges.pro/dungeons) add bosses, items and instances that ForeverDB has no Forever drops for yet.
-  - The item pages of foreverchanges.pro add recipe sources that ForeverDB lacks.
-  - Its Classic drop chances and "in Classic" entries are not used.
-  - [Wowhead Forever](https://www.wowhead.com/forever) gives item details (name, quality, icon, slot and levels), boss drops and drop chances ForeverDB has not seen, reputation rewards, world drops (rare and epic only) and quest details QuestieDB leaves blank. Every recipe is also checked against it.
-  - AtlasLoot Continued (by Okrah, Lag and many others, with a WoW Forever port) decides which drops each boss it covers shows: the build looks up each of its drops on Wowhead Forever and lists the ones Wowhead confirms. Everything else (drop chances, recipes, other bosses and instances) comes from the sources above. None of AtlasLoot's data is included, since it is GPL v2 only and Encore-DB is GPL-3.0.
-- **Boss levels:** read in the game from the [QuestieDB](https://github.com/Questie/QuestieDB) addon (GPL-3.0), its WoW Forever NPC data, for the level on each boss portrait; Wowhead Forever's levels where QuestieDB has none. Bosses without a known level show none.
-- **Recipe data from the client:** the WoW Forever client's own data tables (product `wowf` on [wago.tools](https://wago.tools/)), compared with the Classic Era client, for the profession tools in `tools/`.
-- **Boss portraits:** pictures from Dungeon Journal (ForeverDungeonJournal) by Exehn, photographed from the game's own portraits. They are renamed to each boss's NPC ID by `tools/import-dj-portraits.mjs`. Bosses without a picture get the game's live portrait.
-- **Dungeon quests:** read in the game from the [QuestieDB](https://github.com/Questie/QuestieDB) addon by the Questie team (GPL-3.0), its WoW Forever database, through its public API. Nothing of QuestieDB is bundled: it is a required dependency on CurseForge, and without it Encore-DB's other pages still work and the Quests rows say how to get it. That is Questie's Classic quest data, originally built from CMaNGOS/VMaNGOS data, converted to Forever's maps and corrected with Forever layers: QuestieTrace recordings made in Forever and hand-written Forever fixes.
-- WoW Forever is its own game. No Vanilla server or emulator databases (CMaNGOS, VMaNGOS, AzerothCore, TrinityCore) are used, and that includes the CMaNGOS-derived parts of ForeverDB's files. The one exception is QuestieDB: its Forever data starts from Questie's Classic data, which is built from CMaNGOS, with Forever corrections on top, and Encore-DB takes quests and boss levels from it.
-
-See [`tools/README.md`](tools/README.md) for how the data is extracted. Encore-Professions' data and credits are in [`EncoreEssentials_Professions/NOTICE.txt`](EncoreEssentials_Professions/NOTICE.txt).
+See [`tools/README.md`](tools/README.md) for how the data is built. Encore-Professions' data and credits are in [`EncoreEssentials_Professions/NOTICE.txt`](EncoreEssentials_Professions/NOTICE.txt).
 
 ## License
 
-Copyright (C) 2026 the Encore Essentials authors. Licensed under GPL-3.0: see [`LICENSE`](LICENSE). Encore-DB reads its quest data from the QuestieDB addon (GPL-3.0), and its data files carry ForeverDB.net's attribution term (GPL-3.0 section 7(b)): see [`EncoreEssentials_DB/NOTICE.txt`](EncoreEssentials_DB/NOTICE.txt). World of Warcraft and its content are trademarks and copyrights of Blizzard Entertainment.
+Copyright (C) 2026 the Encore Essentials authors. Licensed under GPL-3.0: see [`LICENSE`](LICENSE). Encore-Professions reads the QuestieDB addon (GPL-3.0) in the game, and the recipe data carries ForeverDB.net's attribution term (GPL-3.0 section 7(b)): see [`EncoreEssentials_DB/NOTICE.txt`](EncoreEssentials_DB/NOTICE.txt). World of Warcraft and its content are trademarks and copyrights of Blizzard Entertainment.

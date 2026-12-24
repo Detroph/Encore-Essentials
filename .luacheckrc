@@ -69,7 +69,7 @@ read_globals = {
     "IsMounted", "IsMouseButtonDown", "IsPlayerSpell", "IsQuestCompletable", "IsQuestFlaggedCompleted",
     "IsResting", "IsShiftKeyDown", "IsSpellKnown", "IsUsableAction", "Item", "ItemLocation", "ItemRefTooltip",
     "LATER", "LE_PARTY_CATEGORY_INSTANCE", "LOCALIZED_CLASS_NAMES_MALE", "LibStub", "LootSlot", "MAX_PLAYER_LEVEL",
-    "MenuUtil", "MerchantFrame", "Minimap", "MinimapCluster", "MuteSoundFile", "NO", "NUM_BAG_SLOTS",
+    "MenuUtil", "MerchantFrame", "Minimap", "MinimapCluster", "MouseIsOver", "MuteSoundFile", "NO", "NUM_BAG_SLOTS",
     "NUM_BANKBAGSLOTS", "NUM_CHAT_WINDOWS", "NUM_GROUP_LOOT_FRAMES", "NumTaxiNodes", "OpenWorldMap",
     "PVPMatchScoreboard", "PixelUtil", "PlaySound", "PlayerFrame", "PowerBarColor", "Professions",
     "ProfessionsFrame", "QUESTS_DISPLAYED", "QuestGetAutoAccept", "QuestLogFrame", "QuestLogListScrollFrame",
