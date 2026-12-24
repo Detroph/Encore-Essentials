@@ -28,8 +28,8 @@ local function place()
     local r = (mm:GetWidth() or 140) / 2 + 8
     button:ClearAllPoints()
     button:SetPoint("CENTER", mm, "CENTER", math.cos(a) * r, math.sin(a) * r)
-    button:SetFrameStrata(mm:GetFrameStrata() or "MEDIUM")
-    button:SetFrameLevel((mm:GetFrameLevel() or 1) + 8)
+    -- HIGH strata keeps it above the minimap and its cluster art.
+    button:SetFrameStrata("HIGH")
 end
 
 local function shownWanted()
