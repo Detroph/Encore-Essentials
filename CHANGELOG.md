@@ -1,5 +1,11 @@
 # Encore Essentials
 
+## 1.3.1
+
+Hotfix:
+
+- Minimap fan: fixed a Lua error that repeated on every frame while a module's card was open.
+
 ## 1.3.0
 
 New:
