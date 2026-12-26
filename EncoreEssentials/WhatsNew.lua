@@ -7,6 +7,9 @@ local L = ns.L
 -- Newest first. A version here is the tag without the leading v ("0.2.6.1-beta" is written "0.2.6.1").
 -- A full release (three numbers) sums up its betas: players updating to it see only that entry.
 local NOTES = {
+    { version = "1.3.1", lines = {
+        "Minimap fan: fixed a Lua error that repeated while a module's card was open.",
+    } },
     { version = "1.3.0", lines = {
         "New module Encore-AtlasLoot: AtlasLoot's loot and recipes in an Encore window. Needs AtlasLoot Continued (/eal).",
         "A left-click on the minimap button fans out your modules, and the gear opens the Encore window, now a list.",
