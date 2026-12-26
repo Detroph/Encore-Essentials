@@ -327,7 +327,7 @@ local function build()
         -- the card goes once the mouse has left both it and the medallions for a moment
         local card = self.card
         if card and card:IsShown() and not self.closing then
-            if MouseIsOver(card) or (hovered and hovered.module == card.module) then
+            if card:IsMouseOver() or (hovered and hovered.module == card.module) then
                 self.idle = 0
             else
                 self.idle = (self.idle or 0) + elapsed
@@ -344,9 +344,9 @@ local function build()
     pcall(fan.RegisterEvent, fan, "GLOBAL_MOUSE_DOWN")
     fan:SetScript("OnEvent", function(self)
         if not self:IsShown() or self.closing then return end
-        if owner and MouseIsOver(owner) then return end
-        for _, item in ipairs(items) do if MouseIsOver(item) then return end end
-        if self.card and self.card:IsShown() and MouseIsOver(self.card) then return end
+        if owner and owner:IsMouseOver() then return end
+        for _, item in ipairs(items) do if item:IsMouseOver() then return end end
+        if self.card and self.card:IsShown() and self.card:IsMouseOver() then return end
         fold()
     end)
 end
