@@ -5,7 +5,7 @@
 -- What it checks: Lua errors and blocked actions from any Encore addon since the game loaded (and later in the
 -- session), that every installed Encore addon loaded and all are the same version, that every feature is
 -- registered correctly and none failed to start, that every option's text and choices can be worked out, that
--- the feature window (Encore-PvP, Encore-Professions) and every feature's settings can be built, and that saved data looks right.
+-- the feature window (Encore-Professions) and every feature's settings can be built, and that saved data looks right.
 local Q = _G.EncoreQoL -- the shared feature engine (Features/Engine.lua)
 local T = { errors = {}, order = {} }
 Q.SelfTest = T
@@ -172,7 +172,6 @@ local function checkSaved()
     if type(db) ~= "table" then return { "The feature engine's saved data is missing." }, nil end
     local roots = {}
     if C_AddOns.IsAddOnLoaded("EncoreEssentials_Professions") then roots[#roots + 1] = { "EncoreProfessionsDB.engine", Q.profDB } end
-    if C_AddOns.IsAddOnLoaded("EncoreEssentials_PvP") then roots[#roots + 1] = { "EncorePvPDB", Q.pvpDB } end
     if C_AddOns.IsAddOnLoaded("EncoreEssentials_QoL") then
         problems[#problems + 1] = "The old Encore-QoL folder is still loaded: it was removed in 1.0.0. Delete Interface\\AddOns\\EncoreEssentials_QoL."
     end

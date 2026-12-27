@@ -1,5 +1,9 @@
 # Encore Essentials
 
+## 1.3.2-beta
+
+- Encore-PvP is removed, with `/epvp`, its key bindings, its row in the Encore window and its Setup entry. Delete the old EncoreEssentials_PvP folder if it is still there.
+
 ## 1.3.1
 
 Hotfix:

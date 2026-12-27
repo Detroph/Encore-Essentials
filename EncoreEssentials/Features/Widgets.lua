@@ -7,9 +7,6 @@ Q.W = W
 -- Colours, edges, panels, text and tooltips come from the shared Encore look (EncoreEssentials/UI/Kit.lua).
 local UI = _G.EncoreEssentials.UI
 W.COPPER, W.GOLD, W.INK, W.DIM, W.RED, W.TEAL = UI.COPPER, UI.GOLD, UI.INK, UI.DIM, UI.RED, UI.TEAL
-W.HORDE = { 1, 0.62, 0.56 }
-W.ALLIANCE = { 0.56, 0.78, 1 }
-W.FONT_TITLE = UI.FONT_TITLE
 W.Color = UI.Color
 W.Border = UI.Border
 W.Text = UI.Text

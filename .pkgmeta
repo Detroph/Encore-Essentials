@@ -5,7 +5,6 @@ package-as: EncoreEssentials
 move-folders:
   EncoreEssentials/EncoreEssentials: EncoreEssentials
   EncoreEssentials/EncoreEssentials_Stonks: EncoreEssentials_Stonks
-  EncoreEssentials/EncoreEssentials_PvP: EncoreEssentials_PvP
   EncoreEssentials/EncoreEssentials_Professions: EncoreEssentials_Professions
   EncoreEssentials/EncoreEssentials_Farm: EncoreEssentials_Farm
   EncoreEssentials/EncoreEssentials_Reskin: EncoreEssentials_Reskin

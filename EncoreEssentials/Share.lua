@@ -1,5 +1,5 @@
 -- Encore Essentials: settings sharing. /encore export shows one text with the settings of every Encore module
--- (core, Encore-Stonks, Encore-Farm, Encore-PvP, Encore-Professions, Encore-Reskin); /encore import takes
+-- (core, Encore-Stonks, Encore-Farm, Encore-Professions, Encore-Reskin); /encore import takes
 -- such a text and applies it after a /reload. Window positions, learned data and price history are not
 -- included. The text is read by a small parser, never run as code. Before anything is saved it is checked against
 -- the settings Encore knows (unknown keys dropped, numbers kept finite and in range, choices kept to their list), and
@@ -129,7 +129,6 @@ local function collect()
     if s.core and s.core.minimap then s.core.minimap.point = nil end
     local prof = profRoot()
     s.prof = prof and copy(prof.features)
-    s.pvp = EncorePvPDB and copy(EncorePvPDB.features)
     s.stonks = EncoreStonksDB and copy(EncoreStonksDB.settings, { watch = true })
     local w = s.stonks and type(EncoreStonksDB.settings) == "table" and EncoreStonksDB.settings.watch
     if type(w) == "table" then s.stonks.watch = { sound = w.sound, guild = w.guild, altClick = w.altClick } end -- never the list
@@ -163,7 +162,7 @@ end
 
 ---------------------------------------------------------------------------
 -- Checking a text before it is applied. A key is accepted when Encore knows it: it is in the lists below, it is a
--- declared option of an Encore-PvP / Encore-Professions feature, or this player's own saved settings already hold it with
+-- declared option of an Encore-Professions feature, or this player's own saved settings already hold it with
 -- the same type. Numbers must be finite (no inf or nan) and are clamped where a range is known.
 ---------------------------------------------------------------------------
 local MAX_STRING = 500
@@ -256,7 +255,7 @@ local RESKIN_FIELDS = { skins = { T, each = B }, pallyStyle = { S, enum = enumOf
 -- Window places and open tabs stay with each player.
 local SKIP_STONKS = { window = true, tab = true }
 
--- Rules for one Encore-PvP / Encore-Professions feature: "on" plus each declared option, with its range or choices.
+-- Rules for one Encore-Professions feature: "on" plus each declared option, with its range or choices.
 local function featureFields(f)
     local fields = { on = B }
     for _, o in ipairs(f.options or {}) do
@@ -273,22 +272,17 @@ local function featureFields(f)
     for k, v in pairs(f.defaults or {}) do
         if fields[k] == nil and type(v) ~= "table" then fields[k] = type(v) end
     end
-    -- Per-battleground copies (Encore-PvP) use the same rules.
-    local per = {}
-    for k, r in pairs(fields) do if k ~= "on" then per[k] = r end end
-    fields.bg = { T, each = { T, fields = per } }
     return fields
 end
 
--- The Professions and PvP feature tables in the text, checked. Features of modules that aren't loaded keep the
--- player's own settings (they can't be checked, so they aren't imported).
-local function partOf(f) return f.tab == "professions" and "prof" or f.tab == "pvp" and "pvp" or nil end
-local function cleanFeatures(src, root, part)
+-- The Professions feature table in the text, checked. When the module isn't loaded, the player's own settings stay
+-- (the text's can't be checked, so they aren't imported).
+local function cleanFeatures(src, root)
     local Q = _G.EncoreQoL
     if type(src) ~= "table" or not (Q and Q.features) or type(root) ~= "table" then return nil end
     local out = {}
     for id, f in pairs(Q.features) do
-        if partOf(f) == part then
+        if f.tab == "professions" then
             local t = src[id]
             local mine = type(root.features) == "table" and root.features[id] or nil
             out[id] = type(t) == "table" and cleanSection(t, featureFields(f), mine) or {}
@@ -307,18 +301,15 @@ function Encore:CheckSettings(s)
     out.farm = type(EncoreFarmDB) == "table" and cleanSection(s.farm, FARM_FIELDS, EncoreFarmDB.settings) or nil
     out.guide = type(EncoreProfessionsDB) == "table" and cleanSection(s.guide, GUIDE_FIELDS, EncoreProfessionsDB) or nil
     out.reskin = type(EncoreReskinDB) == "table" and cleanSection(s.reskin, RESKIN_FIELDS, EncoreReskinDB) or nil
-    out.prof = cleanFeatures(s.prof, profRoot(), "prof")
-    out.pvp = cleanFeatures(s.pvp, EncorePvPDB, "pvp")
+    out.prof = cleanFeatures(s.prof, profRoot())
 
     local turnsOn = {}
     local Q = _G.EncoreQoL
-    for _, part in ipairs({ { out.prof, profRoot() }, { out.pvp, EncorePvPDB } }) do
-        local new, root = part[1], part[2]
-        for id, t in pairs(new or {}) do
-            local before = type(root) == "table" and type(root.features) == "table" and root.features[id]
-            if t.on == true and not (type(before) == "table" and before.on == true) then
-                turnsOn[#turnsOn + 1] = Q.features[id].name or id
-            end
+    local root = profRoot()
+    for id, t in pairs(out.prof or {}) do
+        local before = type(root) == "table" and type(root.features) == "table" and root.features[id]
+        if t.on == true and not (type(before) == "table" and before.on == true) then
+            turnsOn[#turnsOn + 1] = Q.features[id].name or id
         end
     end
     table.sort(turnsOn)
@@ -353,12 +344,10 @@ function Encore:ImportSettings(text)
     if not raw then return false, err end
     local s = self:CheckSettings(raw)
     if s.core then merge(EncoreEssentialsDB.settings, s.core) end -- keeps your own minimap button position
-    for _, part in ipairs({ { s.prof, profRoot() }, { s.pvp, EncorePvPDB } }) do
-        local new, root = part[1], part[2]
-        if new and type(root) == "table" then
-            if type(root.features) ~= "table" then root.features = {} end
-            for id, t in pairs(new) do root.features[id] = t end
-        end
+    local root = profRoot()
+    if s.prof and root then
+        if type(root.features) ~= "table" then root.features = {} end
+        for id, t in pairs(s.prof) do root.features[id] = t end
     end
     if s.stonks then
         if type(EncoreStonksDB.settings) ~= "table" then EncoreStonksDB.settings = {} end
