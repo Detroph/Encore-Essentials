@@ -21,8 +21,6 @@ _G.BINDING_NAME_ENCORE_TOGGLE_HUB = L.BIND_HUB
 _G.BINDING_NAME_ENCORE_TOGGLE_STONKS = L.BIND_STONKS
 _G.BINDING_NAME_ENCORE_TOGGLE_FARM = L.BIND_FARM
 _G.BINDING_NAME_ENCORE_FARM_STARTPAUSE = L.BIND_FARM_STARTPAUSE
-_G.BINDING_NAME_ENCORE_TOGGLE_PVP = L.BIND_PVP
-_G.BINDING_NAME_ENCORE_PVP_HISTORY = L.BIND_PVP_HISTORY
 ---------------------------------------------------------------------------
 -- Messages between Encore modules: one module fires, any module listens. Used instead of hooking another
 -- module's functions, so who listens to what is written down and a listener can be removed again.
@@ -216,7 +214,7 @@ local function showHelp()
 end
 
 -- /encore <module> [command]: the module's own slash command, so every module opens the same way.
-local ROUTES = { farm = "ENCOREFARM", pvp = "ENCOREPVP", prof = "ENCOREPROFESSIONS", professions = "ENCOREPROFESSIONS",
+local ROUTES = { farm = "ENCOREFARM", prof = "ENCOREPROFESSIONS", professions = "ENCOREPROFESSIONS",
     reskin = "ENCORERESKIN" }
 
 local COMMANDS = {

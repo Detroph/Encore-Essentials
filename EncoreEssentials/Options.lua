@@ -81,7 +81,7 @@ function Encore:AddOptionsPage(name, list)
     return result
 end
 
--- Option rows for the feature-window features of one tab ("pvp" or "professions"): a header per section and an on/off
+-- Option rows for the feature-window features of one tab ("professions"): a header per section and an on/off
 -- switch per feature. Their settings stay in the feature window; each module's page adds a button that opens it.
 function Encore.FeatureRows(tab)
     local Q, rows, section = _G.EncoreQoL, {}, nil

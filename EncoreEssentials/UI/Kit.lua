@@ -49,56 +49,6 @@ function UI.IsSoft() return UI.look == "modern" end
 -- portrait (tabs, header text); PaneTop: the top of a full-width pane under the title.
 function UI.TitleInset(encore, soft) return UI.look == "modern" and (soft or UI.SOFT_LEFT) or (encore or 64) end
 function UI.PaneTop(encore, soft) return UI.look == "modern" and (soft or -UI.SOFT_TOP) or (encore or -62) end
----------------------------------------------------------------------------
--- Small on-screen widgets (Encore-PvP's resurrection timer and the like): every look decision for them lives here,
--- so widget code reads UI.Widget() instead of checking UI.look. Colours are the kit's own tables (changed in place
--- by UI.SetLook), so a widget keeps the chosen look's colours.
----------------------------------------------------------------------------
-local WIDGET_EDGE_SOFT = { 0.23, 0.19, 0.16 }
-local widgetStyles = {}
-function UI.Widget()
-    local key = UI.look == "modern" and "modern" or "encore"
-    if widgetStyles[key] then return widgetStyles[key] end
-    local soft = key == "modern"
-    local w = {
-        soft = soft,
-        titleFont = soft and UI.FONT_MODERN or UI.FONT_TITLE,
-        caps = soft,                                    -- graveyard names in capitals
-        rim = soft and { light = WIDGET_EDGE_SOFT, dark = WIDGET_EDGE_SOFT }
-            or { light = { 0.98, 0.70, 0.34 }, dark = { 0.33, 0.19, 0.07 } },
-        edge = soft and WIDGET_EDGE_SOFT or UI.COPPER,  -- edges of small parts
-        accent = soft and UI.COPPER or UI.GOLD,         -- the leading bar, lit dial marks
-        num = soft and UI.INK or UI.GOLD,               -- big numbers
-        name = soft and UI.INK or UI.GOLD,              -- the leading graveyard's name
-        other = soft and { 0.44, 0.39, 0.35 } or { 0.69, 0.54, 0.29 }, -- the other graveyards' fill
-        pipOff = soft and { 1, 1, 1, 0.08 } or { 0.35, 0.23, 0.11, 0.75 },
-        sep = soft and { 0.16, 0.14, 0.13 } or UI.COPPER,
-        sepAlpha = soft and 1 or 0.5,
-        sepFade = not soft,                             -- Encore: a separator brightest in the middle
-        plateLine = soft,                               -- Soft: a sand underline on the name plate
-        flatBars = soft,                                -- Soft: flat bar fill and a thin spark
-        flatDial = soft,                                -- Soft: a flat dial edge instead of the bevelled ring
-        disc = soft and { 0.07, 0.063, 0.066 } or nil,  -- Soft: flat dial face (Encore shades it)
-        dieFilled = soft,                               -- Soft: "DIE NOW" on red; Encore: red edge and text
-        numScale = soft and 0.36 or 0.33, dialNumScale = soft and 0.36 or 0.31, pipWidth = soft and 2 or 3,
-        plateSize = soft and 11 or 12, plateY = soft and 1 or 0, nameSize = soft and 12 or 13, dieSize = soft and 12 or 14,
-        sec = soft and "SEC" or "sec",
-    }
-    widgetStyles[key] = w
-    return w
-end
--- A widget's heading ("Resurrection" over a list): the look's title font; capitals in sand for Soft.
-function UI.WidgetTitle(fs, text)
-    if UI.look == "modern" then
-        if not fs:SetFont(UI.FONT_MODERN, 11, "OUTLINE") then fs:SetFontObject(GameFontNormalSmall) end
-        fs:SetText(text:upper())
-        UI.Color(fs, UI.COPPER)
-    else
-        UI.TitleFont(fs, 13)
-        fs:SetText(text)
-    end
-end
-
 -- Fills a texture as a picked row or tile: Encore red, a sand wash in Soft.
 function UI.PaintPicked(tex)
     if UI.look == "modern" then
@@ -968,7 +918,7 @@ end
 -- UI.Window{ name = "GlobalName", title = "Title", width = 400, height = 300, icon = texture path }
 -- A movable Encore window with a close button and Escape to close. Put things in window.content; window.header is
 -- the strip beside the portrait, under the title.
--- The big module windows (Encore-DB, Encore-Stonks, the Encore-PvP / Encore-Professions feature window) pass more:
+-- The big module windows (Encore-DB, Encore-Stonks, the Encore-Professions feature window) pass more:
 --   saved = table        keeps size = { w, h } and point = { point, relPoint, x, y } there
 --   minW, minH           resizable down to this size, with the shared grip (UI.ResizeGrip)
 --   bare = true          no well/content pane: the module lays out its own panes

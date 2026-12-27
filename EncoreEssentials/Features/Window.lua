@@ -1,4 +1,4 @@
--- Settings window for the shared feature engine: Encore-PvP (PvP tab) and Encore-Professions (Professions tab:
+-- Settings window for the shared feature engine: Encore-Professions (Professions tab:
 -- one-button fishing, Train all), in the Encore-DB style (redesign approved by Det 2026-12-01).
 -- 1100 x 680 by default (drag the corner to resize). Square icon tabs down the outside of the left edge, one per
 -- tab. A tab shows a tree of its sections and features on the left (each feature with a small
@@ -21,7 +21,6 @@ local PANE_TOP, PANE_BOTTOM = -62, 34 -- PANE_TOP sits under the medallion in th
 
 -- Side tabs, top to bottom, with each module's own Encore icon.
 local SIDE = {
-    { key = "pvp", icon = Q.MODULES.pvp.icon },
     { key = "professions", icon = Q.MODULES.professions.icon },
 }
 local TAB_NAME = {}
@@ -641,8 +640,7 @@ local function openTab()
     return s.tab
 end
 
--- Places the side tabs; a tab without features (PvP when Encore-PvP isn't installed, Professions when
--- Encore-Professions isn't) isn't shown.
+-- Places the side tabs; a tab without features (Professions when Encore-Professions isn't installed) isn't shown.
 local function layoutSideTabs()
     local y = 76
     local cur = saved().tab
@@ -723,8 +721,6 @@ function Q:ShowPage(tab, section)
     if not frame then self:ToggleWindow() else frame:Show() end
     if frame then selectTab(tab) end
 end
-
-function Q:ShowTab(id) self:ShowPage(id) end
 
 ---------------------------------------------------------------------------
 -- Frame

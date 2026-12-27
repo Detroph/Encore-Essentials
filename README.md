@@ -1,15 +1,14 @@
 # Encore Essentials
 
-**A dungeon journal, hourly auction price graphs with guild sharing, a gold per hour tracker, a profession levelling guide and battleground tools, built for World of Warcraft: Forever.**
+**A dungeon journal, hourly auction price graphs with guild sharing, a gold per hour tracker and a profession levelling guide, built for World of Warcraft: Forever.**
 
-Encore Essentials is the addon suite of **Encore**, a Horde guild on the EU PvP realms. Seven addons ship together:
+Encore Essentials is the addon suite of **Encore**, a Horde guild on the EU PvP realms. Six addons ship together:
 
 | Folder | In-game name | What it does |
 |---|---|---|
 | `EncoreEssentials/` | Encore Essentials | Core: settings, the `/encore` command, the minimap crest button and the Encore Essentials window that opens the modules. Always loaded. |
 | `EncoreEssentials_Stonks/` | Encore-Stonks | Auction price history by date, weekday and hour from Auctionator scans, shared with your guild. |
 | `EncoreEssentials_Farm/` | Encore-Farm | Gold per hour while you farm (Raw profit and Potential profit at auction prices from Auctionator or Encore-Stonks), crafting included, and a Farm history of the sessions you keep. `/efarm`. |
-| `EncoreEssentials_PvP/` | Encore-PvP | Battleground timers for Alterac Valley and Arathi Basin, a resurrection timer, enemy bars and battleground history. `/epvp` opens its settings. |
 | `EncoreEssentials_Professions/` | Encore-Professions | A levelling guide beside the profession window: the cheapest or fastest route of trainer and vendor recipes with where to learn them, an Auctionator shopping list, where to farm for Mining, Herbalism, Skinning and Fishing (`/eprof`), plus one-button fishing and Train all (`/eprof fishing`). |
 | `EncoreEssentials_AtlasLoot/` | Encore-AtlasLoot | AtlasLoot's loot tables and recipes in an Encore window, read live from AtlasLoot Continued (needed). AtlasLoot's minimap button, `/al` and `/eal` open it. |
 | `EncoreEssentials_Reskin/` | Encore-Reskin | Gives other popular addons (Baganator, RestedXP Guides, Layer-Swap, LFG Forever, Journalator, PallyPower) Encore's look. Every skin is off until you turn it on (`/ereskin`). |
@@ -31,10 +30,6 @@ Open everything from the Encore crest on the minimap, the game's addon list butt
 - **Gold per hour:** `/efarm`, the Encore fan or its own minimap button (off on new installs, Options > Encore-Farm) opens a small, resizable tracker: Raw profit (looted money + vendoring everything) and Potential profit (the item categories you pick at auction price, never soulbound items), per hour and in total, with a History or Total loot list below, left or right.
 - **Crafting counts:** materials you looted this session come off when you craft with them, and what you make is added.
 - **Farm history:** Save and stop keeps a session in its own window (`/efarm history`): when, where, how long and both rates, all columns sortable; Clear history asks first.
-
-### Encore-PvP
-- **Everything starts off.** Turn on only what you want in its settings window (`/epvp`): a tree of sections on the left with a search box. When another addon (Capping and others) already does something, its switch is locked and names that addon.
-- **Battlegrounds:** Alterac Valley and Arathi Basin frames in four styles each, with win prediction, capture timers, generals' health and officers, and a tooltip on every icon and bar. Right-click to lock or scale, Preview outside a battleground, timers shared with your group and with Capping users. A resurrection timer for every battleground with a "Die now" warning, and enemy bars sorted by kill priority (left-click target, right-click focus, also in combat), each customizable per battleground.
 
 ### Encore-Professions
 - **A guide beside the profession window.** The round Encore button by the skill bar turns it on or off (remembered). While it is on, the guide opens with your professions: *Select a profession*, then that profession's route.
@@ -61,7 +56,7 @@ The Encore crest sits under the day and night indicator at the same size at any 
 
 ## Install
 
-From CurseForge: install **Encore Essentials** with the CurseForge app, or download the zip and unzip it into your WoW Forever folder's `Interface\AddOns`, so that `Interface\AddOns\EncoreEssentials`, `EncoreEssentials_Stonks`, `EncoreEssentials_Farm`, `EncoreEssentials_PvP`, `EncoreEssentials_Professions`, `EncoreEssentials_AtlasLoot` and `EncoreEssentials_Reskin` exist. Encore-AtlasLoot needs AtlasLoot Continued. Encore-Stonks needs [Auctionator](https://www.curseforge.com/wow/addons/auctionator) for scanning.
+From CurseForge: install **Encore Essentials** with the CurseForge app, or download the zip and unzip it into your WoW Forever folder's `Interface\AddOns`, so that `Interface\AddOns\EncoreEssentials`, `EncoreEssentials_Stonks`, `EncoreEssentials_Farm`, `EncoreEssentials_Professions`, `EncoreEssentials_AtlasLoot` and `EncoreEssentials_Reskin` exist. Encore-AtlasLoot needs AtlasLoot Continued. Encore-Stonks needs [Auctionator](https://www.curseforge.com/wow/addons/auctionator) for scanning.
 
 Encore Essentials is in English only. The core's text is in `EncoreEssentials/Locales/enUS.lua`; the modules' text is written in their own files.
 
@@ -71,12 +66,11 @@ Encore Essentials is in English only. The core's text is in `EncoreEssentials/Lo
 |---|---|
 | `/encore` | Open the Encore window |
 | `/encore help` | List the commands |
-| `/encore farm`, `pvp`, `prof`, `reskin` | Open that module; add its own command, e.g. `/encore farm history` |
+| `/encore farm`, `prof`, `reskin` | Open that module; add its own command, e.g. `/encore farm history` |
 | `/encore stonks` | Open Encore-Stonks |
 | `/efarm` | Encore-Farm gold per hour tracker (`/efarm history` the Farm history) |
 | `/eal` | Encore-AtlasLoot window |
 | `/ereskin` | Encore-Reskin window (`/ereskin options` its options page) |
-| `/epvp` | Encore-PvP settings (`/epvp preview` shows the battleground frames, `/epvp history` the battleground history) |
 | `/eprof` | Encore-Professions guide on or off (`/eprof fishing` one-button fishing and Train all settings, `/eprof log` catch log, `/eprof check` checks your other addons again) |
 | `/encore selftest` | Check every Encore addon for errors (runs by itself in betas) |
 | `/encore minimap` | Show or hide the minimap button |
@@ -112,7 +106,6 @@ The script finds your `_forever_` folder (or asks for it), creates `Interface\Ad
    mklink /J "<FOREVER>\Interface\AddOns\EncoreEssentials" "C:\dev\Encore-Essentials\EncoreEssentials"
    mklink /J "<FOREVER>\Interface\AddOns\EncoreEssentials_DB" "C:\dev\Encore-Essentials\EncoreEssentials_DB"
    mklink /J "<FOREVER>\Interface\AddOns\EncoreEssentials_Stonks" "C:\dev\Encore-Essentials\EncoreEssentials_Stonks"
-   mklink /J "<FOREVER>\Interface\AddOns\EncoreEssentials_PvP" "C:\dev\Encore-Essentials\EncoreEssentials_PvP"
    mklink /J "<FOREVER>\Interface\AddOns\EncoreEssentials_Professions" "C:\dev\Encore-Essentials\EncoreEssentials_Professions"
    ```
    If `Interface\AddOns` does not exist yet, create it first. Junctions (`/J`) need no administrator rights.
@@ -160,7 +153,6 @@ EncoreEssentials/        core addon (TOC, Lua, Media/*.tga textures)
 EncoreEssentials_DB/     recipe data (Data/Recipes.lua), the input of Encore-Professions' recipe build; not released
 EncoreEssentials_Stonks/ Encore-Stonks module (auction price graphs, records Auctionator scans)
 EncoreEssentials_Farm/   Encore-Farm module (gold per hour tracker and Farm history)
-EncoreEssentials_PvP/    Encore-PvP module (battleground timers, enemy bars, battleground history)
 EncoreEssentials_AtlasLoot/ Encore-AtlasLoot module (AtlasLoot's loot tables in an Encore window, read live)
 EncoreEssentials_Reskin/ Encore-Reskin module (Encore look for other addons, every skin off by default)
 docs/                    guild sharing design notes
