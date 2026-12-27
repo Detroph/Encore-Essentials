@@ -50,8 +50,8 @@ local flagCarrier    -- key of the enemy carrying our flag (Warsong Gulch)
 -- One key per player however the game writes the name: "First Last", "First Last-Realm" or "First" with the
 -- surname apart (UnitName on Forever). Realms are dropped: Forever names are unique per region.
 local function keyOf(name)
-    if type(name) ~= "string" or name == "" then return nil end
     if _G.issecretvalue and _G.issecretvalue(name) then return nil end
+    if type(name) ~= "string" or name == "" then return nil end
     return (name:gsub("%-[^%-]*$", "")):lower()
 end
 
@@ -124,7 +124,8 @@ local function readScores()
                     seen[keyOf(short)] = true
                     e.target = short
                     e.class = token or e.class
-                    if spec and spec ~= "" then e.spec = spec end
+                    -- The spec is secret while the match runs.
+                    if not (_G.issecretvalue and _G.issecretvalue(spec)) and spec and spec ~= "" then e.spec = spec end
                 end
             end
         end
@@ -139,7 +140,7 @@ end
 local function unitEnemy(unit)
     local name, second = UnitName(unit)
     if type(name) ~= "string" or (_G.issecretvalue and _G.issecretvalue(name)) then return nil end
-    if type(second) == "string" and second ~= "" and not (_G.issecretvalue and _G.issecretvalue(second)) then
+    if not (_G.issecretvalue and _G.issecretvalue(second)) and type(second) == "string" and second ~= "" then
         local e = enemyFor(name .. " " .. second) or enemyFor(name .. "-" .. second)
         if e then return e end
         if RegionalUniqueNamesEnabled and RegionalUniqueNamesEnabled() then return addEnemy(name .. " " .. second) end

@@ -1,5 +1,11 @@
 # Encore Essentials
 
+## 1.3.2
+
+Fixed:
+
+- Encore-PvP: fixed the Lua errors in battlegrounds from player specs and unit IDs the game hides during a match.
+
 ## 1.3.1
 
 Hotfix:

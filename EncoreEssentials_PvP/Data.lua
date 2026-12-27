@@ -361,6 +361,7 @@ end
 -- Boss and officer health
 ---------------------------------------------------------------------------
 local function npcID(guid)
+    if _G.issecretvalue and _G.issecretvalue(guid) then return nil end -- battlegrounds hide unit GUIDs
     local kind, _, _, _, _, id = strsplit("-", guid or "")
     if kind == "Creature" or kind == "Vehicle" then return tonumber(id) end
 end

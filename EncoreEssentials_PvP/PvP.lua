@@ -30,6 +30,12 @@ local KEEP = 300 -- default for "Games kept"
 local match -- the battleground being played: { map, start }
 local saved -- true once this match was written
 
+-- Score numbers are secret while the match runs; they can't be rounded or saved then.
+local function readable(v)
+    if _G.issecretvalue and _G.issecretvalue(v) then return nil end
+    return v
+end
+
 local function myScore()
     local first = UnitName("player")
     local full = Q.FullName and Q.FullName("player") or first
@@ -38,7 +44,7 @@ local function myScore()
         if _G.issecretvalue and _G.issecretvalue(name) then name = nil end -- secret names can't be compared
         local short = type(name) == "string" and Ambiguate(name, "short")
         if short and (name == full or short == full or name == first or short == first) then
-            return kb, hk, deaths, honor
+            return readable(kb), readable(hk), readable(deaths), readable(honor)
         end
     end
 end
