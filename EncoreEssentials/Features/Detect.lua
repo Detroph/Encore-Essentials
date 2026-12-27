@@ -1,8 +1,8 @@
 -- Encore feature engine: conflict detection. Answers "does another addon already do this, and which one?"
 --
 -- A feature lists checks in f.detect, tried in order; the first that finds an owner wins:
---   { eqol = "autoLoot" }                        Enhance QoL setting on in the character's profile
---   { leatrix = "FasterLooting" }                Leatrix Plus setting set to "On"
+--   { eqol = "showTrainAllButton" }              Enhance QoL setting on in the character's profile
+--   { leatrix = "ShowTrainAllButton" }           Leatrix Plus setting set to "On"
 --   { addon = "BetterFishing", var = "BetterFishingDB", key = "autoLoot" }   another addon's saved value is truthy
 --   { addon = "BetterFishing" }                  the addon being loaded is enough
 -- Only saved settings are read; Encore never changes them.
