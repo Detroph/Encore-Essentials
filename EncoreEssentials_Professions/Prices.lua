@@ -106,12 +106,13 @@ end
 -- What you get back for one crafted item on a levelling route: what a vendor pays, or the auction price after
 -- the 5% cut when players buy it for Waylaid Crates and it sells steadily, whichever is more. The auction price is
 -- the lower of the last scan and the 7-day average, so one high scan doesn't count. Other auction prices are not
--- counted, because those items might not sell. copper, "vendor" or "ah"; nil when neither.
-function P.SellBack(item)
+-- counted, because those items might not sell. vendorOnly leaves the auction house out.
+-- copper, "vendor" or "ah"; nil when neither.
+function P.SellBack(item, vendorOnly)
     local ven = P.SellPrice(item)
     ven = ven and ven > 0 and ven or nil
     local ah
-    if P.CrateItem(item) and P.Steady(item) then
+    if not vendorOnly and P.CrateItem(item) and P.Steady(item) then
         local last, avg = P.MarketPrice(item, "last"), P.MarketPrice(item, "avg")
         local p = (last and avg) and math.min(last, avg) or last or avg
         ah = p and math.floor(p * 0.95)

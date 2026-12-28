@@ -52,18 +52,21 @@ def run(profs):
     bad = 0
     for prof in profs:
         if prof not in ("Mining", "Herbalism", "Skinning", "Fishing"):
-            for mode in ("cheap", "fast"):
+            for mode in ("cheap", "vendor", "fast"):
                 for bonus in (0, 0.2):
                     r = lua.eval("""function(P, prof, mode, bonus)
                         return P.Plan(prof, 1, { mode = mode, bonus = bonus, cap = 75, known = function() return false end }) end""")(P, prof, mode, bonus)
                     steps = [r.steps[i] for i in range(1, len(r.steps) + 1)]
                     crafts = [s for s in steps if s.kind == "craft"]
-                    print("%-14s %-5s WO %2d%%: %3d steps, %4d crafts, %8.2fg, %7.2fg back, ends %s" % (
+                    print("%-14s %-6s WO %2d%%: %3d steps, %4d crafts, %8.2fg, %7.2fg back, ends %s" % (
                         prof, mode, bonus * 100, len(steps), r.crafts, r.total / 10000, (r.back or 0) / 10000,
                         steps[-1].kind + " " + str(steps[-1]["from"] or steps[-1].at)))
                     if not crafts:
                         bad += 1
                         print("  no crafts")
+                    if mode == "vendor" and any(s.sellTo == "ah" for s in crafts):
+                        bad += 1
+                        print("  vendor route sells on the auction house")
                     last = 0
                     for s in crafts:
                         if s["from"] < last:
@@ -334,6 +337,25 @@ def subcraft_check():
         end
         return uses, covered, bought, kept
     end""")(ns.P)
+    # Test Dear costs less per point but its training costs more than it saves: the vendor route never pays for it, and it
+    # vendors a crate item that the AH route sells.
+    ok = lua.eval("""function(P, ns)
+        ns.Recipes.Testcraft = {
+          { 9004, "Test Known", 1, 75, 75, 80, 90003, 1, { 90011, 1 }, "a", 0 },
+          { 9005, "Test Dear", 1, 75, 75, 80, 90004, 1, { 90010, 1 }, "t", 1000 },
+        }
+        P.CrateItem = function(item) return item == 90003 end
+        P.Steady = function() return true end
+        P.MarketPrice = function() return 8 end
+        P.SellPrice = function() return 2 end
+        local function plan(mode) return P.Plan("Testcraft", 1, { mode = mode, bonus = 0, cap = 75, known = function() return false end }) end
+        local v, a = plan("vendor"), plan("cheap")
+        return #v.steps == 1 and v.steps[1].spell == 9004 and v.steps[1].sellTo == "vendor" and v.back == 2 * v.crafts
+            and a.steps[1].sellTo == "ah" and a.back == 7 * a.crafts
+    end""")(ns.P, ns)
+    print("Vendor and AH resale:", "ok" if ok else "failed")
+    if not ok:
+        return 1
     print("Crafted reagents: %d dynamite steps, %d get all their powder made or kept, %d shopping lists buy powder, %d steps keep items"
           % (uses, covered, bought, kept))
     return 0 if uses > 0 and covered == uses and bought == 0 and kept > 0 else 1

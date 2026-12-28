@@ -1,5 +1,10 @@
 # Encore Essentials
 
+## 1.3.3-beta
+
+- Encore-Professions: a new levelling route, Vendor resale. It is the cheapest route with no auction house sales: crafted items a later step needs are kept, and the rest go to a vendor.
+- Encore-Professions: the Cheapest route is now called AH resale. It and Vendor resale compare more routes before picking one, so a recalculated route can cost less than before. Saved routes stay as they are until you press Recalculate.
+
 ## 1.3.2-beta
 
 - Encore-PvP is removed, with `/epvp`, its key bindings, its row in the Encore window and its Setup entry. Delete the old EncoreEssentials_PvP folder if it is still there.

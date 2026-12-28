@@ -1,5 +1,5 @@
 -- Encore-Professions: a levelling guide beside the profession window. Crafting professions get a route of trainer
--- and vendor recipes (cheapest, or fewest crafts), planned once and kept until you press Recalculate. Gathering
+-- and vendor recipes (cheapest with or without auction house sales, or fewest crafts), planned once and kept until you press Recalculate. Gathering
 -- professions and fishing get where to farm. Saved in EncoreProfessionsDB (account-wide, routes per character).
 -- Ideas from What's Training? (Fusionpit, MIT) and SkillUp Forever (cjber, GPL-3.0-or-later); see NOTICE.txt.
 local addonName, ns = ...
@@ -32,7 +32,7 @@ function P:DB()
     if type(EncoreProfessionsDB) ~= "table" then EncoreProfessionsDB = {} end
     local db = EncoreProfessionsDB
     if db.on == nil then db.on = true end
-    db.mode = db.mode == "fast" and "fast" or "cheap"
+    if db.mode ~= "fast" and db.mode ~= "vendor" then db.mode = "cheap" end
     if db.shopping == nil then db.shopping = true end
     if type(db.chars) ~= "table" then db.chars = {} end
     if type(db.vendor) ~= "table" then db.vendor = {} end

@@ -2,8 +2,9 @@
 -- vendors that sell them for gold (no drops, quests, reputation or Merchant's Favor), as What's Training? lists
 -- them. For every skill point the planner takes the recipe with the lowest expected cost: reagents less what the
 -- crafted items sell back for (P.SellBack: vendor, or the auction house for Waylaid Crate items that sell steadily),
--- divided by the skill-up chance, plus a third of the price of learning it. Fewest crafts takes the highest chance
--- first.
+-- divided by the skill-up chance, plus a share of the price of learning it; then it tries other shares and leaving
+-- recipes out, and keeps the lowest total. Vendor resale (mode "vendor") does the same with no auction house sales.
+-- Fewest crafts takes the highest chance first.
 -- Reagents the same profession makes (Blasting Powder for Dynamite, Bronze Tubes, Mithril Casings) are bought or
 -- crafted, whichever levels cheaper: crafting them costs their own reagents but their crafts give skill-ups too, so a
 -- step can be "make the powder, then the dynamite". Two levels deep at most (a trigger's powder).
@@ -158,7 +159,7 @@ function P.StepLearns(st)
     return list
 end
 
--- Plan from `start` to the last rank's cap. o = { mode = "cheap"|"fast", bonus, cap (current), known(spell),
+-- Plan from `start` to the last rank's cap. o = { mode = "cheap"|"vendor"|"fast", bonus, cap (current), known(spell),
 -- extra (items to expect on top of each craft, from Master Chef) }.
 function P.Plan(prof, start, o)
     local recipes = ns.Recipes[prof] or {}
@@ -175,7 +176,7 @@ function P.Plan(prof, start, o)
         cost[r], unknown[r] = reagentCost(r, madeBy, cache)
         local b, how
         if r[7] and P.SellBack then
-            b, how = P.SellBack(r[7])
+            b, how = P.SellBack(r[7], mode == "vendor")
             if not b and not P.SellPrice(r[7]) then sellMissing = sellMissing + 1 end
         end
         back[r] = b and b * (math.max(1, r[8] or 1) + extra) or 0
@@ -187,6 +188,8 @@ function P.Plan(prof, start, o)
         if #flat > 0 then flatOf[r], kidsOf[r] = flat, kids end
     end
     local planned, credit, produced = {}, nil, {}
+    -- learnShare: the part of a recipe's price counted against one skill point. banned: recipes left out.
+    local learnShare, banned = 1 / 3, {}
 
     -- Items later steps need from earlier ones (credit: item -> units) are worth what they save there: the price
     -- of buying one, or what crafting one costs, whichever is less. Until that many are made, a step making them
@@ -244,9 +247,9 @@ function P.Plan(prof, start, o)
         for _, node in ipairs(flat) do counted[node.q] = nil end
         return mat, miss, points, crafts, learn
     end
-    -- The expected cost of one skill point (cheap) or the crafts for one (fast), and the other as a tie-break.
+    -- The expected cost of one skill point (cheap, vendor) or the crafts for one (fast), and the other as a tie-break.
     local function keys(r, m, p, k, l)
-        local exp = (m - backNow(r)) / p + l / 3
+        local exp = (m - backNow(r)) / p + l * learnShare
         if mode == "fast" then return k / p, exp end
         return exp, 0
     end
@@ -258,14 +261,14 @@ function P.Plan(prof, start, o)
         local key, key2 = keys(r, m, p, k, l)
         local bestP, any = p, false
         for _, node in ipairs(flat) do
-            if node.q[3] <= s and (not node.parent or choice[node.parent]) then
+            if node.q[3] <= s and not banned[node.q] and (not node.parent or choice[node.parent]) then
                 choice[node] = true
                 local m2, _, p2, k2, l2 = bundle(r, s, c, kids, flat)
                 local key3, key4 = keys(r, m2, p2, k2, l2)
                 -- Cheaper with at least as many skill-ups always wins (recipes to learn counted as the key counts
-                -- them, a third for each skill point); a cost per point can't judge that when the step sells back
+                -- them); a cost per point can't judge that when the step sells back
                 -- for more than it costs.
-                local e, e2 = m + l / 3 * p, m2 + l2 / 3 * p2
+                local e, e2 = m + l * learnShare * p, m2 + l2 * learnShare * p2
                 local dominates = mode ~= "fast" and e2 <= e and p2 >= p and (e2 < e or p2 > p)
                 if dominates or key3 < key or (key3 == key and key4 < key2) then
                     m, p, l = m2, p2, l2
@@ -316,7 +319,7 @@ function P.Plan(prof, start, o)
             if s >= cap then break end
             local best, bestKey, bestKey2, bestPoints, bestChosen
             for _, r in ipairs(recipes) do
-                if r[3] <= s then
+                if r[3] <= s and not banned[r] then
                     local c = chance(r, s, bonus)
                     if c > 0 then
                         local key, key2, p, chosen
@@ -471,15 +474,19 @@ function P.Plan(prof, start, o)
     -- later steps take from earlier ones counted; keep the best. The greedy choice of one skill point at a time can
     -- miss a cheaper whole, so the plain route stays a candidate and the result is never worse than it.
     local best
-    for pass = 0, 3 do
-        local steps = run(pass > 0)
+    local function consider(steps) -- true when this route is the best so far
         local total, allCrafts, prices, returned = account(steps)
         local score, score2 = total - returned, allCrafts
         if mode == "fast" then score, score2 = allCrafts, total - returned end
         if not best or score < best.score or (score == best.score and score2 < best.score2) then
             best = { steps = steps, total = total, crafts = allCrafts, prices = prices, back = returned,
                 score = score, score2 = score2 }
+            return true
         end
+    end
+    for pass = 0, 3 do
+        local steps = run(pass > 0)
+        consider(steps)
         local d = pass > 0 and demandOf(steps)
         if pass > 0 and not d then break end
         local same = credit ~= nil
@@ -489,6 +496,31 @@ function P.Plan(prof, start, o)
         end
         if same then break end
         credit = d or nil
+    end
+    -- One skill point at a time can't tell whether a recipe pays for its training over the whole route. Try other
+    -- shares of that price, then drop each recipe in turn, as long as the total falls.
+    -- shortcut: not a proof of the lowest total. A 20 times slower search found at most 1.5% less, on made-up prices.
+    if mode ~= "fast" then
+        for _, share in ipairs({ 1, 1 / 10, 1 / 30, 0 }) do
+            local old = learnShare
+            learnShare = share
+            if not consider(run(true)) then learnShare = old end
+        end
+        local better = true
+        while better do
+            better = false
+            local used = {}
+            for _, st in ipairs(best.steps) do
+                if st.spell then used[st.spell] = true end
+                for _, m in ipairs(st.made or {}) do used[m.spell] = true end
+            end
+            for _, r in ipairs(recipes) do
+                if used[r[1]] then
+                    banned[r] = true
+                    if consider(run(true)) then better = true else banned[r] = nil end
+                end
+            end
+        end
     end
     return { made = time(), prof = prof, mode = mode, bonus = bonus, extra = extra, start = start, top = top, steps = best.steps,
         total = best.total, crafts = best.crafts, prices = best.prices, back = best.back, sellMissing = sellMissing }
