@@ -3,7 +3,7 @@
 -- them. For every skill point the planner takes the recipe with the lowest expected cost: reagents less what the
 -- crafted items sell back for (P.SellBack: vendor, or the auction house for Waylaid Crate items that sell steadily),
 -- divided by the skill-up chance, plus a share of the price of learning it; then it tries other shares and leaving
--- recipes out, and keeps the lowest total. Vendor resale (mode "vendor") does the same with no auction house sales.
+-- recipes out, and keeps the lowest total. Cheapest possible (mode "vendor") does the same with no auction house sales.
 -- Fewest crafts takes the highest chance first.
 -- Reagents the same profession makes (Blasting Powder for Dynamite, Bronze Tubes, Mithril Casings) are bought or
 -- crafted, whichever levels cheaper: crafting them costs their own reagents but their crafts give skill-ups too, so a

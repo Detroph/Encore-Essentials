@@ -16,8 +16,8 @@ local TALLER = 44 -- how far the guide reaches below the profession window
 local ICON = "Interface\\AddOns\\EncoreEssentials\\Media\\encore-professions-icon"
 local COLOUR = { o = { 1, 0.5, 0.25 }, y = { 1, 1, 0 }, g = { 0.25, 0.75, 0.25 }, x = { 0.5, 0.5, 0.5 } }
 local COLOUR_NAME = { o = "Orange", y = "Yellow", g = "Green", x = "Grey" }
-local MODE_NAME = { cheap = "AH resale", vendor = "Vendor resale", fast = "Fewest crafts" }
-local MODE_WIDTH = { cheap = 76, vendor = 96, fast = 92 }
+local MODE_NAME = { cheap = "AH resale", vendor = "Cheapest possible", fast = "Fewest crafts" }
+local MODE_WIDTH = { cheap = 76, vendor = 120, fast = 92 }
 local MODE_TIP = {
     cheap = "The cheapest route when you sell on the auction house: crafted items players buy for Waylaid Crates count at their auction price, the rest at what a vendor pays. Items a later step needs are kept.",
     vendor = "The cheapest route with no auction house sales: items a later step needs are kept, and the rest go to a vendor. Reagents may still come from the auction house.",
@@ -437,7 +437,7 @@ local function build()
     panel.cog:Hide()
     panel.modes = {}
     local prev
-    for _, m in ipairs({ "fast", "vendor", "cheap" }) do
+    for _, m in ipairs({ "fast", "cheap", "vendor" }) do
         local b = smallButton(panel, MODE_NAME[m], MODE_WIDTH[m], function()
             P:DB().mode = m
             P:Recalculate()
@@ -1089,7 +1089,7 @@ function P:Refresh()
         chef.plus:SetEnabled(points < P.CHEF_MAX)
         -- Left of the level boxes on the Selling guide, of the route buttons on the levelling guide
         chef:ClearAllPoints()
-        chef:SetPoint("TOPRIGHT", selling and -350 or -308, -32)
+        chef:SetPoint("TOPRIGHT", selling and -350 or -332, -32)
     end
     if not o then
         panel.title:SetText(selling and "Selling guide" or "Levelling guide")
