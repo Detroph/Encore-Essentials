@@ -16,7 +16,13 @@ local TALLER = 44 -- how far the guide reaches below the profession window
 local ICON = "Interface\\AddOns\\EncoreEssentials\\Media\\encore-professions-icon"
 local COLOUR = { o = { 1, 0.5, 0.25 }, y = { 1, 1, 0 }, g = { 0.25, 0.75, 0.25 }, x = { 0.5, 0.5, 0.5 } }
 local COLOUR_NAME = { o = "Orange", y = "Yellow", g = "Green", x = "Grey" }
-local MODE_NAME = { cheap = "Cheapest", fast = "Fewest crafts" }
+local MODE_NAME = { cheap = "AH resale", vendor = "Cheapest possible", fast = "Fewest crafts" }
+local MODE_WIDTH = { cheap = 76, vendor = 120, fast = 92 }
+local MODE_TIP = {
+    cheap = "The cheapest route when you sell on the auction house: crafted items players buy for Waylaid Crates count at their auction price, the rest at what a vendor pays. Items a later step needs are kept.",
+    vendor = "The cheapest route with no auction house sales: items a later step needs are kept, and the rest go to a vendor. Reagents may still come from the auction house.",
+    fast = "The route with the fewest crafts: orange recipes first, then the cheapest of those.",
+}
 local MAXED_SKILL = 300 -- from this skill on, the Selling guide is the first tab and the one a profession opens on
 local TAB_ORDER = { normal = { "level", "sell" }, maxed = { "sell", "level" } }
 local TAB_NAME = { level = "Levelling guide", sell = "Selling guide" }
@@ -431,16 +437,15 @@ local function build()
     panel.cog:Hide()
     panel.modes = {}
     local prev
-    for _, m in ipairs({ "fast", "cheap" }) do
-        local b = smallButton(panel, MODE_NAME[m], m == "fast" and 92 or 70, function()
+    for _, m in ipairs({ "fast", "cheap", "vendor" }) do
+        local b = smallButton(panel, MODE_NAME[m], MODE_WIDTH[m], function()
             P:DB().mode = m
             P:Recalculate()
         end)
         if prev then b:SetPoint("RIGHT", prev, "LEFT", -4, 0) else b:SetPoint("TOPRIGHT", -12, -32) end
         tip(b, function(_, tt)
             tt:SetText(MODE_NAME[m], 1, 0.82, 0)
-            tt:AddLine(m == "cheap" and "The route with the lowest cost: reagents, recipes and training."
-                or "The route with the fewest crafts: orange recipes first, then the cheapest of those.", 1, 1, 1, true)
+            tt:AddLine(MODE_TIP[m], 1, 1, 1, true)
             tt:AddLine("Changing it recalculates the route.", 0.64, 0.57, 0.47, true)
         end)
         panel.modes[m] = b
@@ -597,7 +602,7 @@ function P.ThenTooltip(tt, st)
     end
     if not st.sellTo then
         tt:SetText("Nothing to sell back", 1, 0.82, 0)
-        tt:AddLine("No vendor price is known for this item, and players don't buy it for Waylaid Crates. Reagents only.", 1, 1, 1, true)
+        tt:AddLine("No vendor price is known for this item, so the route counts nothing back for it.", 1, 1, 1, true)
         return
     end
     if st.sellTo == "ah" then
@@ -605,7 +610,7 @@ function P.ThenTooltip(tt, st)
         tt:AddLine("Players buy this to fill Waylaid Crates and it shows up in your recent scans, so it should sell. Counted at the lower of its last scan and 7-day average, after the 5% cut, which beats a vendor. If they don't sell, vendor them.", 1, 1, 1, true)
     else
         tt:SetText("Vendor it", 1, 0.82, 0)
-        tt:AddLine("A vendor pays the most you can count on. Auction prices of items nobody needs for Waylaid Crates are not counted, because they might not sell.", 1, 1, 1, true)
+        tt:AddLine("The route counts what a vendor pays. Only the AH resale route counts auction house sales, and only for items players buy for Waylaid Crates.", 1, 1, 1, true)
     end
     tt:AddDoubleLine("Back for each craft", P.Coins(st.back or 0), 0.64, 0.57, 0.47, 1, 1, 1)
     tt:AddDoubleLine("Back for the step", P.Coins(st.backTotal or 0), 0.64, 0.57, 0.47, 1, 1, 1)
@@ -1084,7 +1089,7 @@ function P:Refresh()
         chef.plus:SetEnabled(points < P.CHEF_MAX)
         -- Left of the level boxes on the Selling guide, of the route buttons on the levelling guide
         chef:ClearAllPoints()
-        chef:SetPoint("TOPRIGHT", selling and -350 or -202, -32)
+        chef:SetPoint("TOPRIGHT", selling and -350 or -332, -32)
     end
     if not o then
         panel.title:SetText(selling and "Selling guide" or "Levelling guide")
