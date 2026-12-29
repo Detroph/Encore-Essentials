@@ -9,6 +9,7 @@
 ## OptionalDeps: Auctionator
 ## SavedVariables: EncoreStonksDB
 
+Data\Crafts.lua
 Recorder.lua
 Stats.lua
 Summary.lua
@@ -20,6 +21,7 @@ Browser.lua
 Hooks.lua
 AuctionatorTip.lua
 Watch.lua
+Craft.lua
 WatchView.lua
 Sync\Codec.lua
 Sync\Comm.lua

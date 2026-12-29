@@ -2,7 +2,7 @@
 -- Stonks window (Browser.lua), it takes the place of the item list: every watched item with your price, the lowest
 -- price Stonks last saw, how far that is from yours, the 7-day average and when it was seen, in two groups (under
 -- your price first). Click an item for its graph (Panel.lua draws your price on it as a dashed line); right-click to
--- change or stop watching.
+-- change or stop watching. The crafts you track (Craft.lua) are a group below them, with their own columns.
 local _, ns = ...
 local Stonks = ns.Stonks
 local U = ns.UI
@@ -20,6 +20,12 @@ local function sortState()
     local s = Stonks:Settings()
     if type(s.watchSort) ~= "table" or not s.watchSort.id then s.watchSort = { id = "vs", desc = false } end
     return s.watchSort
+end
+
+local function craftSort()
+    local s = Stonks:Settings()
+    if type(s.craftSort) ~= "table" or not s.craftSort.id then s.craftSort = { id = "profit", desc = true } end
+    return s.craftSort
 end
 
 -- "now", "25m ago", "3h ago", "2d ago"
@@ -46,9 +52,14 @@ local function rowMenu(owner, d)
     local W = Stonks.Watch
     MenuUtil.CreateContextMenu(owner, function(_, root)
         root:CreateTitle(d.name or itemName(d.key))
-        root:CreateButton("Change your price...", function() W.Edit(d.id) end)
-        root:CreateButton("Stop watching", function() W.Remove(d.id) end)
-        root:CreateButton("Show its graph", function() Stonks:ShowItem(d.key) end)
+        if d.craft then
+            root:CreateButton("Stop tracking", function() Stonks.Craft.Track(d.key, false) end)
+            root:CreateButton("Show its materials", function() Stonks:ShowItem(d.key, { tab = "craft" }) end)
+        else
+            root:CreateButton("Change your price...", function() W.Edit(d.id) end)
+            root:CreateButton("Stop watching", function() W.Remove(d.id) end)
+            root:CreateButton("Show its graph", function() Stonks:ShowItem(d.key) end)
+        end
         root:CreateButton("Link in chat", function()
             local link = linkFor(d.key)
             if link and ChatEdit_InsertLink then ChatEdit_InsertLink(link) end
@@ -101,13 +112,17 @@ local function initRow(row)
             if link and ChatEdit_InsertLink then ChatEdit_InsertLink(link) end
             return
         end
-        Stonks:ShowItem(d.key)
+        Stonks:ShowItem(d.key, d.craft and { tab = "craft" } or nil)
     end)
     U.tooltip(row, function(tt, self)
         local d = self.data
         if not d or d.heading then return tt:SetText(d and d.tip or "") end
         local link = linkFor(d.key)
         if link then tt:SetHyperlink(link) else tt:SetText(d.name or itemName(d.key)) end
+        if d.craft then
+            tt:AddLine("Click: materials and their cost. Right-click: stop tracking.", DIM[1], DIM[2], DIM[3])
+            return
+        end
         local W = Stonks.Watch
         local w = W.Get(d.id) or {}
         tt:AddLine(" ")
@@ -141,6 +156,20 @@ local function fillRow(row, d, selectedKey)
     row.data = d
     local isHead = d.heading and true or false
     row.head:SetShown(isHead)
+    if d.craftHead and not row.crafts then
+        row.crafts = CreateFrame("Frame", nil, row)
+        row.crafts:SetAllPoints()
+        row.crafts.refresh = U.SortHeader(row.crafts, {
+            { id = "cost", label = "Materials", point = "RIGHT", x = -326, width = 78, desc = true, tip = "What the materials for one craft cost, at each one's lowest buyout on the last day seen." },
+            { id = "sale", label = "Sells for", point = "RIGHT", x = -246, width = 78, desc = true, tip = "What one craft sells for, after the 5% auction house cut." },
+            { id = "profit", label = "Profit", point = "RIGHT", x = -106, width = 78, desc = true, tip = "Sells for, less the materials." },
+            { id = "profit7", label = "7-day profit", point = "RIGHT", x = -6, width = 96, desc = true, tip = "The same with the averages of the last 7 days." },
+        }, craftSort(), function() d.render() end)
+    end
+    if row.crafts then
+        row.crafts:SetShown(d.craftHead == true)
+        row.crafts.refresh()
+    end
     for _, k in ipairs({ "icon", "name", "target", "low", "vs", "avg", "seen" }) do row[k]:SetShown(not isHead) end
     row.edge:SetShown(not isHead and d.hit)
     if isHead then
@@ -157,6 +186,14 @@ local function fillRow(row, d, selectedKey)
     row.icon:SetTexture(itemIcon(d.key))
     row.name:SetText(d.name)
     row.name:SetTextColor(itemQualityColor(d.key))
+    if d.craft then
+        row.target:SetText(coinShort(d.cost))
+        row.low:SetText(coinShort(d.sale))
+        row.vs:SetText("")
+        row.avg:SetText(U.coinSigned(d.profit))
+        row.seen:SetText(U.coinSigned(d.profit7))
+        return
+    end
     row.target:SetText(d.target and coinShort(d.target) or "|cff888888?|r")
     row.low:SetText(d.low and coinShort(d.low) or "")
     if d.vs then
@@ -179,7 +216,7 @@ local function value(d, id)
 end
 
 -- Rows for the list and the counts: total watched, under your price, shown after the search.
-local function buildRows(search)
+local function buildRows(search, render)
     local W = Stonks.Watch
     local under, other, total = {}, {}, 0
     search = (search or ""):lower()
@@ -215,13 +252,29 @@ local function buildRows(search)
     end
     group(under, "Under your price", "The last price Stonks saw for these is under yours.", true)
     group(other, "Watching", "Not seen under your price since you added them, or seen above it last.", false)
+
+    local crafts = {}
+    for id in pairs(W.Settings().crafts) do
+        total = total + 1
+        local key = tostring(id)
+        local c = Stonks.Craft.Numbers(key) or { cost = {}, sale = {}, profit = {} }
+        local d = { id = id, key = key, name = itemName(key), craft = true, cost = c.cost.last, sale = c.sale.last,
+            profit = c.profit.last, profit7 = c.profit.avg7 }
+        if search == "" or d.name:lower():find(search, 1, true) then crafts[#crafts + 1] = d end
+    end
+    U.SortRows(crafts, craftSort(), value)
+    group(crafts, "Tracked crafts", "Crafted items you track, with what their materials cost. Add one with Track craft on its Materials graph.", false)
+    if #crafts > 0 then
+        local heading = rows[#rows - #crafts]
+        heading.craftHead, heading.render = true, render
+    end
     return rows, total, #under
 end
 
 ---------------------------------------------------------------------------
 -- The page: a sortable list in a well, an empty-list note, and a footer with Add item and the counts.
 ---------------------------------------------------------------------------
-function View.Create(frame, createList)
+function View.Create(frame)
     local pane = U.well(frame)
     local head = CreateFrame("Frame", nil, pane)
     head:SetPoint("TOPLEFT", 3, -3)
@@ -241,7 +294,7 @@ function View.Create(frame, createList)
     local holder = CreateFrame("Frame", nil, pane)
     holder:SetPoint("TOPLEFT", 0, -21)
     holder:SetPoint("BOTTOMRIGHT")
-    local list = createList(holder, "EncoreStonksWatchRowTemplate", ROW_H, function(row, d)
+    local list = U.CreateList(holder, "EncoreStonksWatchRowTemplate", ROW_H, function(row, d)
         fillRow(row, d, Stonks:PanelKey())
     end)
     if list.GetView and list:GetView() and list:GetView().SetElementExtentCalculator then
@@ -274,10 +327,10 @@ function View.Create(frame, createList)
     -- Returns the text for the window's count line.
     function pane:Render(search)
         if search ~= nil then self.search = search end
-        local rows, total, under = buildRows(self.search)
+        local rows, total, under = buildRows(self.search, function() pane:Render() end)
         list:SetDataProvider(CreateDataProvider(rows), ScrollBoxConstants.RetainScrollPosition)
         if total == 0 then
-            empty:SetText("Your watchlist is empty.\n\nAlt-click an item in your bags or a chat link, or use Add item below. Stonks tells you when one is seen under your price, in your scans or a guild member's.")
+            empty:SetText("Your watchlist is empty.\n\nAlt-click an item in your bags or a chat link, or use Add item below. Stonks tells you when one is seen under your price, in your scans or a guild member's.\n\nTo follow what a craft costs, open a crafted item's graph, pick Materials and press Track craft.")
             empty:Show()
         elseif #rows == 0 then
             empty:SetText("No watched item matches the search.")

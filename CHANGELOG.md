@@ -1,5 +1,10 @@
 # Encore Essentials
 
+## 1.3.3-beta
+
+- Encore-Stonks: crafted items have a Materials graph beside Trend, By weekday and By hour. It lists what one craft takes and what that costs, and draws the cost against what the item sells for after the 5% auction house cut. Click a material for its own price history.
+- Encore-Stonks: Track craft on that graph adds the item to a Tracked crafts group on the Watchlist page, with its cost, sale price and profit.
+
 ## 1.3.2-beta
 
 - Encore-PvP is removed, with `/epvp`, its key bindings, its row in the Encore window and its Setup entry. Delete the old EncoreEssentials_PvP folder if it is still there.

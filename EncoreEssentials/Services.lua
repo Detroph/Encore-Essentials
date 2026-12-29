@@ -2,6 +2,7 @@
 --   Encore.CompareVersions(a, b) -> -1, 0 or 1 ("0.2.6.1-beta" < "0.2.6" < "0.2.7.1-beta")
 --   Encore.IsFullVersion(v)      -> true for a full release (three numbers)
 --   Encore.newerVersion           -> a newer Encore version a guild member has, once one is seen
+--   Encore.RecipeReagents(spell)  -> { item, amount, ... } as the client has them now, or nil
 -- Guild version check: at login each player tells the guild which version they have (one short addon message);
 -- a player with a newer version answers once. Only full releases are announced, unless you run a beta yourself.
 local _, ns = ...
@@ -27,6 +28,24 @@ function Encore.CompareVersions(a, b)
 end
 
 function Encore.IsFullVersion(v) return parse(v)[4] == math.huge end
+
+-- Only the basic reagent slots count (no optional ones). Blizzard changes the amounts in hotfixes.
+function Encore.RecipeReagents(spell)
+    if not (C_TradeSkillUI and C_TradeSkillUI.GetRecipeSchematic) then return nil end
+    local s = C_TradeSkillUI.GetRecipeSchematic(spell, false)
+    if type(s) ~= "table" or (s.recipeID and s.recipeID ~= spell) then return nil end
+    local out = {}
+    for _, slot in ipairs(s.reagentSlotSchematics or {}) do
+        local basic = slot.reagentType == nil or slot.reagentType == 1 -- Enum.CraftingReagentType.Basic
+        local first = slot.reagents and slot.reagents[1]
+        if basic and slot.required ~= false and first and first.itemID then
+            out[#out + 1] = first.itemID
+            out[#out + 1] = slot.quantityRequired or 1
+        end
+    end
+    if #out == 0 then return nil end
+    return out
+end
 
 local function valid(v) return type(v) == "string" and v:match("^%d+%.%d+%.%d+[%.%d]*%-?%a*%d*$") ~= nil end
 

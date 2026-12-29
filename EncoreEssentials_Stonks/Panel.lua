@@ -2,7 +2,8 @@
 -- It docks to the right of the auction house (or of the Stonks browser) and follows the item selected in the
 -- auction house (Browse and Auctions tabs), Auctionator (Shopping and Selling) or the Stonks browser.
 -- Modes: Trend (price over time with a 3/7/14-day average line), By weekday, By hour; a shopping list shows
--- its items with their trend.
+-- its items with their trend. A crafted item also has Materials: what one craft takes, what that costs and what the
+-- item sells for, now and over time (Craft.lua).
 local _, ns = ...
 local Stonks = ns.Stonks
 local U = ns.UI
@@ -13,12 +14,12 @@ local itemName, itemIcon, itemQualityColor, linkFor = U.itemName, U.itemIcon, U.
 
 local WEEKDAYS = { "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday" }
 local WEEKDAYS_SHORT = { "Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun" }
-local MODES = { { "time", "Trend", 62 }, { "week", "By weekday", 84 }, { "hour", "By hour", 66 } }
+local MODES = { { "time", "Trend", 62 }, { "week", "By weekday", 84 }, { "hour", "By hour", 66 }, { "craft", "Materials", 74 } }
 local AVERAGES = { 3, 7, 14 }
 local RANGE_OPTIONS = { { 7, "Last 7 days" }, { 14, "Last 14 days" }, { 30, "Last 30 days" }, { 0, "Everything" } }
 local EMPTY_TEXT = "Select an item or a shopping list to display historic data."
 
-local frame, chart, header, listBox, listHead, backButton
+local frame, chart, header, listBox, listHead, backButton, materials, trackButton
 local modeButtons, avgButtons = {}, {}
 local render, applyPage, createTabs
 local PAGES = {
@@ -32,6 +33,7 @@ local state = {
     key = nil,     -- item key
     list = nil,    -- shopping list name
     fromList = nil,
+    fromItem = nil, -- crafted item whose material is shown
     tab = "time",
     page = "graphs", -- title-bar tab: "graphs" or "history"
     avg = 7,       -- average line shown on the trend (3, 7, 14 or nil)
@@ -49,6 +51,18 @@ local function listSort()
     local p = settings()
     if type(p.listSort) ~= "table" or not p.listSort.id then p.listSort = { id = "name", desc = false } end
     return p.listSort
+end
+
+local function materialSort()
+    local p = settings()
+    if type(p.matSort) ~= "table" or not p.matSort.id then p.matSort = { id = "total", desc = true } end
+    return p.matSort
+end
+
+-- The mode on show. Materials stays picked while you look at items nothing crafts; those show their trend.
+local function shownTab()
+    if state.tab ~= "craft" or (state.view == "item" and Stonks.Craft.Of(state.key)) then return state.tab end
+    return state.view == "market" and "week" or "time"
 end
 
 local pools = { tex = {}, line = {}, text = {} }
@@ -218,6 +232,30 @@ local function niceSteps(lo, hi, count)
     return first, last, step
 end
 
+-- Grid, price labels and day labels
+local function drawAxes(p, tMin, tMax, lo, hi, step, X, Y)
+    for v = lo, hi + step / 2, step do
+        local y = Y(v)
+        line(p.left, y, p.right, y, GRID, 1, "BACKGROUND")
+        text(coinShort(v), p.left - 6, y, "RIGHT")
+    end
+    -- Day labels: about one per 90 px
+    local days = math.max(1, (tMax - tMin) / 86400)
+    local every = math.max(1, math.ceil(days / math.max(1, p.w / 90)))
+    local d0 = date("*t", tMin)
+    local t = time({ year = d0.year, month = d0.month, day = d0.day, hour = 0 }) + 86400
+    local n = 0
+    while t < tMax do
+        if n % every == 0 then
+            local x = X(t)
+            line(x, p.bottom, x, p.top, GRID, 1, "BACKGROUND")
+            text(WEEKDAYS_SHORT[Stonks.WeekdayIndex(t)] .. " " .. date("%d", t), x, p.bottom - 12, "CENTER")
+        end
+        n = n + 1
+        t = t + 86400
+    end
+end
+
 local function drawTimeline(points, profile, history)
     local p = plotArea()
     if #points == 0 then
@@ -244,27 +282,7 @@ local function drawTimeline(points, profile, history)
     local function X(t) return p.left + (t - tMin) / (tMax - tMin) * p.w end
     local function Y(v) return p.bottom + (v - lo) / (hi - lo) * p.h end
 
-    -- Grid and price labels
-    for v = lo, hi + step / 2, step do
-        local y = Y(v)
-        line(p.left, y, p.right, y, GRID, 1, "BACKGROUND")
-        text(coinShort(v), p.left - 6, y, "RIGHT")
-    end
-    -- Day labels: about one per 90 px
-    local days = math.max(1, (tMax - tMin) / 86400)
-    local every = math.max(1, math.ceil(days / math.max(1, p.w / 90)))
-    local d0 = date("*t", tMin)
-    local t = time({ year = d0.year, month = d0.month, day = d0.day, hour = 0 }) + 86400
-    local n = 0
-    while t < tMax do
-        if n % every == 0 then
-            local x = X(t)
-            line(x, p.bottom, x, p.top, GRID, 1, "BACKGROUND")
-            text(WEEKDAYS_SHORT[Stonks.WeekdayIndex(t)] .. " " .. date("%d", t), x, p.bottom - 12, "CENTER")
-        end
-        n = n + 1
-        t = t + 86400
-    end
+    drawAxes(p, tMin, tMax, lo, hi, step, X, Y)
 
     -- Units on sale: faint bars along the bottom fifth
     if qMax > 0 then
@@ -358,6 +376,120 @@ local function drawTimeline(points, profile, history)
         }
     end
     setHits(h)
+end
+
+---------------------------------------------------------------------------
+-- Materials: the rows, and the crafting cost against the sale price over time
+---------------------------------------------------------------------------
+local function drawCraft(points)
+    local p = plotArea()
+    local pMin, pMax = math.huge, 0
+    for _, pt in ipairs(points) do
+        for _, v in pairs({ pt.cost or pt.sale, pt.sale or pt.cost }) do pMin, pMax = math.min(pMin, v), math.max(pMax, v) end
+    end
+    if pMax == 0 then
+        return message("No prices in this range yet. Scan the auction house with Auctionator and they appear here.")
+    end
+    local tMin, tMax = points[1].t, points[#points].t
+    if tMax - tMin < 6 * 3600 then tMin, tMax = tMin - 3 * 3600, tMax + 3 * 3600 end
+    local lo, hi, step = niceSteps(pMin * 0.95, pMax * 1.05, 4)
+    lo = math.max(0, lo)
+    local function X(t) return p.left + (t - tMin) / (tMax - tMin) * p.w end
+    local function Y(v) return p.bottom + (v - lo) / (hi - lo) * p.h end
+    drawAxes(p, tMin, tMax, lo, hi, step, X, Y)
+    for id, c in pairs({ cost = COPPER, sale = TEAL }) do
+        local prev
+        for _, pt in ipairs(points) do
+            if pt[id] then
+                local x, y = X(pt.t), Y(pt[id])
+                if prev then line(prev[1], prev[2], x, y, c, 2) end
+                dot(x, y, 4, c)
+                prev = { x, y }
+            end
+        end
+    end
+    local h = {}
+    for i, pt in ipairs(points) do
+        local x = X(pt.t)
+        h[i] = {
+            x1 = i > 1 and (X(points[i - 1].t) + x) / 2 or p.left,
+            x2 = i < #points and (X(points[i + 1].t) + x) / 2 or p.right,
+            cx = x, my = Y(pt.cost or pt.sale),
+            tooltip = function(tt)
+                tt:SetText(WEEKDAYS[Stonks.WeekdayIndex(pt.t)] .. date(" %d %b %Y, %H:00", pt.t))
+                tt:AddDoubleLine("Materials", pt.cost and coin(pt.cost) or "no price yet", COPPER[1], COPPER[2], COPPER[3], 1, 1, 1)
+                tt:AddDoubleLine("Sells for, after the cut", pt.sale and coin(pt.sale) or "no price yet", TEAL[1], TEAL[2], TEAL[3], 1, 1, 1)
+                if pt.cost and pt.sale then tt:AddDoubleLine("Profit", U.coinSigned(pt.sale - pt.cost), 1, 1, 1, 1, 1, 1) end
+            end,
+        }
+    end
+    setHits(h)
+end
+
+local MAT_ROW, MAT_ROWS = 24, 5 -- row height, and the most rows before the list scrolls
+-- Makes room for n material rows above the chart (0: the chart has the whole well).
+local function materialRoom(n)
+    materials:SetShown(n > 0)
+    if chart.matRows == n then return end
+    chart.matRows = n
+    local h = n > 0 and 27 + math.min(n, MAT_ROWS) * MAT_ROW or 0
+    materials:SetHeight(math.max(1, h))
+    chart.canvas:SetPoint("TOPLEFT", 4, -4 - h)
+end
+
+local function fillMaterialRow(row, d)
+    if not row.built then
+        row.built = true
+        row:SetHeight(MAT_ROW)
+        local hl = row:CreateTexture(nil, "HIGHLIGHT")
+        hl:SetAllPoints()
+        hl:SetColorTexture(1, 0.9, 0.6, 0.08)
+        row.icon = row:CreateTexture(nil, "ARTWORK")
+        row.icon:SetSize(18, 18)
+        row.icon:SetPoint("LEFT", 4, 0)
+        row.name = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        row.name:SetPoint("LEFT", row.icon, "RIGHT", 6, 0)
+        row.name:SetPoint("RIGHT", -290, 0)
+        row.name:SetJustifyH("LEFT")
+        row.name:SetWordWrap(false)
+        local function col(x)
+            local fs = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+            fs:SetPoint("RIGHT", x, 0)
+            return fs
+        end
+        row.n, row.last, row.total, row.total7 = col(-246), col(-166), col(-86), col(-6)
+        row:SetScript("OnClick", function(self) Stonks:ShowItem(self.data.key, { fromItem = state.key }) end)
+        U.tooltip(row, function(tt, self)
+            local link = linkFor(self.data.key)
+            if link then tt:SetHyperlink(link) else tt:SetText(itemName(self.data.key)) end
+            if self.data.vendor then tt:AddLine("Sold by vendors; this is the vendor's price.", DIM[1], DIM[2], DIM[3]) end
+            tt:AddLine("Click to show its price history.", TEAL_SOFT[1], TEAL_SOFT[2], TEAL_SOFT[3])
+        end)
+    end
+    row.data = d
+    row.icon:SetTexture(itemIcon(d.key))
+    row.name:SetText(itemName(d.key))
+    row.name:SetTextColor(itemQualityColor(d.key))
+    row.n:SetText(d.n)
+    row.last:SetText(coinShort(d.last))
+    row.total:SetText(coinShort(d.total))
+    row.total7:SetText(coinShort(d.total7))
+end
+
+local function renderMaterials(craft)
+    local missing = {}
+    for _, m in ipairs(craft.mats) do
+        m.name = itemName(m.key)
+        if not m.last then missing[#missing + 1] = m.name end
+    end
+    U.SortRows(craft.mats, materialSort(), function(d, id) return d[id] end)
+    materials.list:SetDataProvider(CreateDataProvider(craft.mats))
+    if #missing > 0 then
+        header.extra:SetText("No price yet for " .. table.concat(missing, ", ") .. ". Search for it with Auctionator.")
+    else
+        header.legend.set(nil, true)
+    end
+    drawCraft(filterRange(Stonks.Craft.Series(state.key)))
 end
 
 ---------------------------------------------------------------------------
@@ -559,17 +691,24 @@ end
 -- Header and controls
 ---------------------------------------------------------------------------
 local function updateButtons()
-    local item = state.view == "item"
+    local item, tab = state.view == "item", shownTab()
     for _, b in ipairs(modeButtons) do
-        b:SetShown(item or (state.view == "market" and b.key ~= "time"))
-        b:SetOn(b.key == state.tab)
+        if b.key == "craft" then
+            b:SetShown(item and Stonks.Craft.Of(state.key) ~= nil)
+        else
+            b:SetShown(item or (state.view == "market" and b.key ~= "time"))
+        end
+        b:SetOn(b.key == tab)
     end
     for _, b in ipairs(avgButtons) do
-        b:SetShown(item and state.tab == "time")
+        b:SetShown(item and tab == "time")
         b:SetOn(state.avg == b.days)
     end
-    frame.avgLabel:SetShown(item and state.tab == "time")
-    backButton:SetShown(item and state.fromList ~= nil)
+    frame.avgLabel:SetShown(item and tab == "time")
+    trackButton:SetShown(item and tab == "craft")
+    if item and tab == "craft" then trackButton:SetOn(Stonks.Craft.Tracked(state.key)) end
+    backButton:SetShown(item and (state.fromList or state.fromItem) ~= nil)
+    backButton.text:SetText(state.fromItem and "Back to craft" or "Back to list")
 end
 
 -- The statistics strip: one cell per number, a small label over a larger value (Det, 2026-11-29: easier to read
@@ -578,9 +717,17 @@ local STAT_CELLS = {
     { "Last seen", "last" }, { "3-day average", "avg3" }, { "7-day average", "avg7" }, { "14-day average", "avg14" },
     { "Median", "median" },
 }
-local function setStats(st)
-    header.stats.data = st
-    header.stats:SetShown(st ~= nil)
+local CRAFT_CELLS = { { "Materials" }, { "7-day average" }, { "Sells for" }, { "Profit" }, { "7-day profit" } }
+local function setStats(st, craft)
+    header.stats.data = st or craft
+    header.stats:SetShown(header.stats.data ~= nil)
+    for i, c in ipairs(craft and CRAFT_CELLS or STAT_CELLS) do header.stats.cells[i].label:SetText(c[1]) end
+    if craft then
+        local v = { coinShort(craft.cost.last), coinShort(craft.cost.avg7), coinShort(craft.sale.last),
+            U.coinSigned(craft.profit.last), U.coinSigned(craft.profit.avg7) }
+        for i, cell in ipairs(header.stats.cells) do cell.value:SetText(v[i]) end
+        return
+    end
     if not st then return end
     for i, c in ipairs(STAT_CELLS) do
         local v = st[c[2]]
@@ -616,6 +763,8 @@ function render()
     header.extra:SetText("")
     header.legend:Hide()
     setStats(nil)
+    local craft = shownTab() == "craft" and Stonks.Craft.Numbers(state.key) or nil
+    materialRoom(craft and #craft.mats or 0)
 
     if not state.view then
         header.icon:Hide()
@@ -648,7 +797,7 @@ function render()
             return
         end
         header.sub:SetText(("%d items. Bars: how far the whole market sits above or below normal."):format(m.items))
-        if state.tab == "week" then
+        if shownTab() == "week" then
             header.extra:SetText(extremes(m.week, 1, 7, WEEKDAYS, nil))
             drawBars(m.week, 1, 7, WEEKDAYS_SHORT, {}, true, "week")
         else
@@ -659,6 +808,15 @@ function render()
     end
 
     local key = state.key
+    if craft then
+        setStats(nil, craft)
+        header.icon:SetTexture(itemIcon(key))
+        header.name:SetText(itemName(key))
+        header.name:SetTextColor(itemQualityColor(key))
+        header.sub:SetText(("What one craft takes%s. Sale prices are after the 5%% auction house cut."):format(
+            craft.count > 1 and (" (it makes " .. craft.count .. ")") or ""))
+        return renderMaterials(craft)
+    end
     local all = Stonks:ItemSeries(key)
     setStats(Stonks:ItemStats(key, all))
     local points = filterRange(all)
@@ -673,11 +831,12 @@ function render()
     local stonks = 0
     for _, pt in ipairs(points) do if pt.src == "s" then stonks = stonks + 1 end end
     header.sub:SetText(profile.normal and ("Usual price %s      %d prices, %d with the time of day"):format(coin(profile.normal), #points, stonks) or "No prices in this period.")
-    if state.tab == "time" then
+    local tab = shownTab()
+    if tab == "time" then
         header.extra:SetText("")
         header.legend.set(state.avg)
         drawTimeline(points, profile, all)
-    elseif state.tab == "week" then
+    elseif tab == "week" then
         header.extra:SetText(extremes(profile.week, 1, 7, WEEKDAYS, profile.normal))
         drawBars(profile.week, 1, 7, WEEKDAYS_SHORT, profile, false, "week")
     else
@@ -786,12 +945,12 @@ end
 
 local function createPanel()
     frame = U.CreateWindow({
-        name = "EncoreStonksPanel", title = "Encore-Stonks", width = 560, height = 470, minW = 470, minH = 400,
+        name = "EncoreStonksPanel", title = "Encore-Stonks", width = 560, height = 470, minW = 510, minH = 400,
         settingsKey = "panel", onOptions = openOptions, defaultX = 300,
     })
     local saved = settings()
     if tonumber(saved.range) then state.range = tonumber(saved.range) end
-    if saved.tab == "time" or saved.tab == "week" or saved.tab == "hour" then state.tab = saved.tab end
+    if saved.tab == "time" or saved.tab == "week" or saved.tab == "hour" or saved.tab == "craft" then state.tab = saved.tab end
     if saved.avg == false then state.avg = nil elseif tonumber(saved.avg) then state.avg = tonumber(saved.avg) end
 
     -- Everything below the title bar belongs to a page: Graphs (built here) or History (the sync history,
@@ -836,7 +995,13 @@ local function createPanel()
 
     backButton = U.ToggleButton(graphs, "Back to list", 90)
     backButton:SetPoint("TOPRIGHT", -12, -30)
-    backButton:SetScript("OnClick", function() if state.fromList then Stonks:ShowList(state.fromList) end end)
+    backButton:SetScript("OnClick", function()
+        if state.fromItem then
+            Stonks:ShowItem(state.fromItem, { tab = "craft" })
+        elseif state.fromList then
+            Stonks:ShowList(state.fromList)
+        end
+    end)
 
     -- Statistics line (hover for the full Auctioneer-style breakdown)
     header.stats = CreateFrame("Frame", nil, graphs)
@@ -881,6 +1046,12 @@ local function createPanel()
         local st = self.data
         if not st then return end
         GameTooltip:SetOwner(self, "ANCHOR_CURSOR")
+        if st.mats then
+            GameTooltip:SetText("One craft")
+            GameTooltip:AddLine("Materials, Sells for and Profit use each item's lowest buyout on the last day it was seen. The 7-day numbers use the average of the daily lows over the last 7 days. Vendor materials cost what the vendor asks. The auction house deposit is not counted.", 1, 1, 1, true)
+            GameTooltip:Show()
+            return
+        end
         GameTooltip:SetText("Price statistics")
         local function row(label, v) if v then GameTooltip:AddDoubleLine(label, coin(v), 1, 1, 1, 1, 1, 1) end end
         row("Last seen (lowest that day)", st.last)
@@ -933,6 +1104,15 @@ local function createPanel()
     frame.avgLabel:SetPoint("RIGHT", prev, "LEFT", -6, 0)
     frame.avgLabel:SetText("Average")
 
+    -- Materials: in the place of the average buttons
+    trackButton = U.ToggleButton(graphs, "Track craft", 90)
+    trackButton:SetPoint("TOPRIGHT", -14, -104)
+    trackButton:SetScript("OnClick", function() Stonks.Craft.Track(state.key, not Stonks.Craft.Tracked(state.key)) end)
+    U.tooltip(trackButton, function(tt)
+        tt:SetText("Track craft")
+        tt:AddLine("Keeps this craft on the Watchlist page of the Stonks window, with its cost, sale price and profit. Click again to stop.", 1, 1, 1, true)
+    end)
+
     header.extra = graphs:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     header.extra:SetPoint("TOPLEFT", 14, -130)
     header.extra:SetPoint("TOPRIGHT", -14, -130)
@@ -954,9 +1134,10 @@ local function createPanel()
         setColor(fs, INK)
         return { sw = sw, fs = fs }
     end
-    legend.keys = { key("line", GOLD), key("dot", TEAL_SOFT), key("dot", COPPER) }
-    function legend.set(avg)
+    legend.keys = { key("line", GOLD), key("dot", TEAL_SOFT), key("dot", COPPER), key("line", COPPER), key("line", TEAL) }
+    function legend.set(avg, craft)
         local texts = { avg and ("Average of the last %d days"):format(avg) or nil, "Stonks scans", "Auctionator daily lows" }
+        if craft then texts = { [4] = "Materials for one craft", [5] = "What it sells for, after the cut" } end
         local prevFs
         for i, k in ipairs(legend.keys) do
             local t = texts[i]
@@ -1008,6 +1189,30 @@ local function createPanel()
             render()
         end)
     end)
+
+    -- Material rows (above the chart, in the same well)
+    materials = CreateFrame("Frame", nil, pane)
+    materials:SetPoint("TOPLEFT")
+    materials:SetPoint("TOPRIGHT")
+    local matHead = CreateFrame("Frame", nil, materials)
+    matHead:SetPoint("TOPLEFT", 3, -3)
+    matHead:SetPoint("TOPRIGHT", -17, -3)
+    matHead:SetHeight(18)
+    local matBg = matHead:CreateTexture(nil, "BACKGROUND")
+    matBg:SetAllPoints()
+    gradient(matBg, "VERTICAL", 0.09, 0.06, 0.04, 1, 0.17, 0.13, 0.09, 1)
+    U.SortHeader(matHead, {
+        { id = "name", label = "Material", point = "LEFT", x = 28, width = 150, tip = "Item name." },
+        { id = "n", label = "Amount", point = "RIGHT", x = -246, width = 58, desc = true, tip = "How many one craft takes." },
+        { id = "last", label = "Each", point = "RIGHT", x = -166, width = 70, desc = true, tip = "Lowest buyout on the last day seen, or the vendor's price." },
+        { id = "total", label = "Total", point = "RIGHT", x = -86, width = 70, desc = true, tip = "What the amount for one craft costs." },
+        { id = "total7", label = "7-day avg", point = "RIGHT", x = -6, width = 70, desc = true, tip = "What the amount for one craft costs at the average of the last 7 days." },
+    }, materialSort(), function() render() end)
+    local matRows = CreateFrame("Frame", nil, materials)
+    matRows:SetPoint("TOPLEFT", 0, -21)
+    matRows:SetPoint("BOTTOMRIGHT")
+    materials.list = U.CreateList(matRows, "EncoreStonksMaterialRowTemplate", MAT_ROW, fillMaterialRow)
+    materials:Hide()
 
     -- Shopping list rows (shown in the same well)
     listHead = CreateFrame("Frame", nil, pane)
@@ -1075,12 +1280,15 @@ end
 ---------------------------------------------------------------------------
 -- Public
 ---------------------------------------------------------------------------
--- Show an item's history: key, item ID, link or Auctionator item info. opts.fromList keeps a "Back to list" button.
+-- Show an item's history: key, item ID, link or Auctionator item info. opts.fromList keeps a "Back to list" button,
+-- opts.fromItem one back to that crafted item; opts.tab picks the mode.
 function Stonks:ShowItem(item, opts)
     local key = U.keyFrom(item)
     if not key then return end
     state.view, state.key = "item", key
     state.fromList = opts and opts.fromList or nil
+    state.fromItem = opts and opts.fromItem or nil
+    if opts and opts.tab then state.tab, settings().tab = opts.tab, opts.tab end
     showPanel()
     if not (opts and opts.follow) then setPage("graphs") end
     if self.OnPanelItem then self:OnPanelItem(key) end
