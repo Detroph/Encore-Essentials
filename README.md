@@ -24,6 +24,7 @@ Open everything from the Encore crest on the minimap, the game's addon list butt
 - **Auction-house-style browser** with categories and your Auctionator shopping lists.
 - **Item tooltips** with the 3, 7 and 14-day averages.
 - **Watchlist:** set your own price for items you want; Stonks tells you when your scans or a guildmate's scan finds one under it (also what you missed while logged out), shows them on the Watchlist page of the Stonks window with your price on the graph.
+- **Materials:** the graph of a crafted item can show what one craft takes, what that costs and what it sells for after the auction house cut, now and over time. *Track craft* keeps it on the Watchlist page with its profit. Reagent amounts come from the game when it gives them, else from a bundled list.
 - **Guild price sharing:** one claimed scan per hour, a login summary of what changed while you were away (AFK players send first), and *Share item* / *Share scan* chat links that guildmates import only after clicking and confirming. At most 400 bytes a second, nothing in combat or instances, only item, price, quantity and hour leave your client. See [`docs/stonks-guild-sharing.md`](docs/stonks-guild-sharing.md).
 
 ### Encore-Farm

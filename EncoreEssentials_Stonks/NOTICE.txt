@@ -1,0 +1,13 @@
+Encore-Stonks - credits and licences
+====================================
+
+Encore-Stonks is part of Encore Essentials, Copyright (C) 2026 the Encore Essentials
+authors, licensed under GPL-3.0 (see LICENSE in the repository).
+
+Data/Crafts.lua (crafted items and their materials, built by tools/professions/crafts.py)
+  Recipes: Data from ForeverDB.net (https://foreverdb.net), GPL-3.0 with ForeverDB.net's
+  attribution term under section 7(b): keep this credit when you reuse the data.
+  Current reagent amounts: foreverchanges.pro (https://foreverchanges.pro).
+  Vendor prices: SkillUp Forever (cjber, https://github.com/cjber/skillup-forever,
+  GPL-3.0-or-later: the client's buy prices; the item list comes from
+  LibPeriodicTable-3.1, LGPL-2.1).

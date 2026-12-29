@@ -42,3 +42,7 @@ python3 tools/professions/test_planner.py        # plans every profession outsid
 - Ranks (Journeyman, Expert, Artisan with their book or quest) and a few learn skills ForeverDB lacks: What's Training?'s `Crafting/Recipes/Camelot` (MIT).
 - Not built here: trainers (by title, with the trainer flag), the rank books' vendors' and rank quests' givers' names and places, recipe vendors' places, and each zone's mob levels and skinnable beasts (by name). `EncoreEssentials_Professions/QuestieLive.lua` reads them in the game from the QuestieDB addon (its Forever data) and keeps the trainers and zones in `EncoreProfessionsDB` until QuestieDB updates.
 - Herb and ore skill levels, node places and fish caught per zone: GatherLite (MIT). Vendor reagent prices: SkillUp Forever's `Data/Vendor.lua` (client buy prices).
+
+## Encore-Stonks' materials
+
+`python3 tools/professions/crafts.py` writes `EncoreEssentials_Stonks/Data/Crafts.lua`: every crafted item with its recipe's reagents, from Encore-DB's `Data/Recipes.lua`, with today's amounts from foreverchanges.pro and the vendor prices from Encore-Professions' data. After a hotfix changes recipes, run it with `--refresh` to download those pages again. `python3 tools/professions/test_crafts.py` checks the costs worked out from it.

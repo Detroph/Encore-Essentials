@@ -36,7 +36,7 @@ end
 -- or nil, guild = false to skip guild scans, added = time }; seen[itemID] = { at, price, qty, src ("you"/"guild"),
 -- who }: the latest price Stonks saw for it; hits[itemID] = the last HITS_KEPT times it was seen under the player's
 -- price, newest first: { at, price, qty, who } (who nil = the player's own scan). lastOnline = time the player was
--- last seen online (for the "since you logged out" line).
+-- last seen online (for the "since you logged out" line). crafts: the crafted items you track (Craft.lua).
 local function W()
     local s = Stonks:Settings()
     if type(s.watch) ~= "table" then s.watch = {} end
@@ -47,6 +47,7 @@ local function W()
     if w.guild == nil then w.guild = true end
     if w.altClick == nil then w.altClick = true end
     if type(w.hits) ~= "table" then w.hits = {} end
+    if type(w.crafts) ~= "table" then w.crafts = {} end
     return w
 end
 Watch.Settings = W
@@ -57,6 +58,7 @@ function Watch.Seen(id) id = tonumber(id); return id and W().seen[id] or nil end
 function Watch.Count()
     local n = 0
     for _ in pairs(W().items) do n = n + 1 end
+    for _ in pairs(W().crafts) do n = n + 1 end
     return n
 end
 

@@ -6,4 +6,5 @@
 	<Button name="EncoreStonksResultRowTemplate" virtual="true"/>
 	<Button name="EncoreStonksSyncRowTemplate" virtual="true"/>
 	<Button name="EncoreStonksWatchRowTemplate" virtual="true"/>
+	<Button name="EncoreStonksMaterialRowTemplate" virtual="true"/>
 </Ui>

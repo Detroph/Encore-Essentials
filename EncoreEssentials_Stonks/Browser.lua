@@ -381,21 +381,6 @@ function renderResults(keepScroll)
     if pager then pager:Update(state.page, pages, #found, first + 1, first + #rows) end
 end
 
-local function createList(parent, template, extent, init)
-    local box = CreateFrame("Frame", nil, parent, "WowScrollBoxList")
-    box:SetPoint("TOPLEFT", 3, -3)
-    box:SetPoint("BOTTOMRIGHT", -14, 3)
-    local bar = CreateFrame("EventFrame", nil, parent, "MinimalScrollBar")
-    bar:SetPoint("TOPLEFT", box, "TOPRIGHT", 2, -2)
-    bar:SetPoint("BOTTOMLEFT", box, "BOTTOMRIGHT", 2, 2)
-    bar:SetHideIfUnscrollable(true)
-    local view = CreateScrollBoxListLinearView()
-    view:SetElementExtent(extent)
-    view:SetElementInitializer(template, init)
-    ScrollUtil.InitScrollBoxListWithScrollBar(box, bar, view)
-    return box
-end
-
 ---------------------------------------------------------------------------
 -- Window
 ---------------------------------------------------------------------------
@@ -455,7 +440,7 @@ local function createWindow()
     treePane:SetPoint("TOPLEFT", 12, -62)
     treePane:SetPoint("BOTTOMLEFT", 12, 28)
     treePane:SetWidth(TREE_W)
-    tree = createList(treePane, "EncoreStonksTreeRowTemplate", TREE_ROW_H, fillTreeRow)
+    tree = U.CreateList(treePane, "EncoreStonksTreeRowTemplate", TREE_ROW_H, fillTreeRow)
 
     -- Results with a column header
     resultPane = U.well(frame)
@@ -486,7 +471,7 @@ local function createWindow()
     local listHolder = CreateFrame("Frame", nil, resultPane)
     listHolder:SetPoint("TOPLEFT", 0, -21)
     listHolder:SetPoint("BOTTOMRIGHT")
-    results = createList(listHolder, "EncoreStonksResultRowTemplate", RESULT_ROW_H, fillResultRow)
+    results = U.CreateList(listHolder, "EncoreStonksResultRowTemplate", RESULT_ROW_H, fillResultRow)
     levelButtons = { headButtons[2], headButtons[3] } -- iLvl, Req
     Stonks:Settings().filters = nil -- left over from the Filter dropdown (0.1.3-beta to 0.1.5)
 
@@ -540,7 +525,7 @@ local function createWindow()
 
     -- The Watchlist page, in the same place as the item list
     if ns.WatchView then
-        watchPane = ns.WatchView.Create(frame, createList)
+        watchPane = ns.WatchView.Create(frame)
         watchPane:SetPoint("TOPLEFT", resultPane, "TOPLEFT")
         watchPane:SetPoint("BOTTOMRIGHT", resultPane, "BOTTOMRIGHT")
     end

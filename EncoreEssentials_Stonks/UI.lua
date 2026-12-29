@@ -75,6 +75,12 @@ function U.coinShort(copper)
     return coinParts(copper, true)
 end
 
+-- A profit or loss: "+2g 3s" in green, "-1g 5s" in red.
+function U.coinSigned(copper)
+    if not copper then return "-" end
+    return (copper < 0 and "|cffff6b4f-%s|r" or "|cff66d066+%s|r"):format(coinParts(math.abs(copper), true))
+end
+
 function U.pctText(pct)
     if not pct then return "no data" end
     if math.abs(pct) < 0.5 then return "normal" end
@@ -221,6 +227,22 @@ function U.SortRows(rows, sort, value)
         if a.name and b.name and a.name ~= b.name then return a.name < b.name end
         return tostring(a.key or a.name or "") < tostring(b.key or b.name or "")
     end)
+end
+
+-- A scroll list filling its parent. template: one of Templates.xml's row kinds; init(row, data) fills a row.
+function U.CreateList(parent, template, extent, init)
+    local box = CreateFrame("Frame", nil, parent, "WowScrollBoxList")
+    box:SetPoint("TOPLEFT", 3, -3)
+    box:SetPoint("BOTTOMRIGHT", -14, 3)
+    local bar = CreateFrame("EventFrame", nil, parent, "MinimalScrollBar")
+    bar:SetPoint("TOPLEFT", box, "TOPRIGHT", 2, -2)
+    bar:SetPoint("BOTTOMLEFT", box, "BOTTOMRIGHT", 2, 2)
+    bar:SetHideIfUnscrollable(true)
+    local view = CreateScrollBoxListLinearView()
+    view:SetElementExtent(extent)
+    view:SetElementInitializer(template, init)
+    ScrollUtil.InitScrollBoxListWithScrollBar(box, bar, view)
+    return box
 end
 
 ---------------------------------------------------------------------------

@@ -62,24 +62,8 @@ P.RecipeFromClient = fromClient
 -- Blizzard changes reagent amounts in hotfixes (the December 2026 Alchemy cuts), and the bundled list only knows
 -- them at the next Encore build. So once per session and profession, the reagents of every recipe in Encore's list
 -- are read from the client, learned or not, and replace the bundled ones where they differ. A recipe the client
--- gives nothing for keeps the bundled reagents. Only the basic reagent slots count (no optional ones).
+-- gives nothing for keeps the bundled reagents.
 local synced = {}
-local function liveReagents(spell)
-    local s = C_TradeSkillUI.GetRecipeSchematic(spell, false)
-    if type(s) ~= "table" or (s.recipeID and s.recipeID ~= spell) then return nil end
-    local out = {}
-    for _, slot in ipairs(s.reagentSlotSchematics or {}) do
-        local basic = slot.reagentType == nil or slot.reagentType == 1 -- Enum.CraftingReagentType.Basic
-        local first = slot.reagents and slot.reagents[1]
-        if basic and slot.required ~= false and first and first.itemID then
-            out[#out + 1] = first.itemID
-            out[#out + 1] = slot.quantityRequired or 1
-        end
-    end
-    if #out == 0 then return nil end
-    return out
-end
-
 local function same(a, b)
     if #a ~= #b then return false end
     -- Same items and amounts, in any order.
@@ -95,7 +79,7 @@ function P.SyncReagents(prof)
     if not (C_TradeSkillUI and C_TradeSkillUI.GetRecipeSchematic) then synced[prof] = true return 0 end
     local changed, read = 0, 0
     for _, r in ipairs(ns.Recipes[prof] or {}) do
-        local ok, live = pcall(liveReagents, r[1])
+        local ok, live = pcall(Encore.RecipeReagents, r[1])
         if ok and live then
             read = read + 1
             if not same(live, r[9] or {}) then
