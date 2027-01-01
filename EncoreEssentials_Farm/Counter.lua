@@ -118,7 +118,7 @@ local function syncClock()
 end
 
 -- The clock only ever starts when the player presses Start (Det 2026-12-09: "it should only start when I start it
--- manually"). Nothing starts or resumes it by itself, not loot and not logging in.
+-- manually"). Nothing starts it by itself, not even loot; logging in resumes a running one only with the resume option.
 function G.Start() local s = G.Session(); s.running = true; s.held = nil; syncClock(); listeners() end
 function G.Pause() local s = G.Session(); s.running = false; s.held = nil; syncClock(); listeners() end
 function G.StartPause() if G.Running() then G.Pause() else G.Start() end end
@@ -544,17 +544,23 @@ events:SetScript("OnEvent", function(_, event, ...)
     elseif event == "PLAYER_LOGIN" then
         local s = G.Session()
         G.Settings()
-        -- A session left running at logout comes back paused: press Resume to go on.
+        -- A session left running at logout comes back paused, unless the player picked resuming (Det 2027-01-01).
+        -- Time offline never counts: PLAYER_LOGOUT banked the clock, syncClock below starts it afresh.
         s.held = nil
-        if s.running then s.running = false end
+        if not G.Settings().resume then s.running = false end
         PI = interactionTypes()
         counts, links = snapshot()
         lastMoney = GetMoney()
         afk = readAfk()
         syncClock()
     elseif event == "PLAYER_ENTERING_WORLD" then
-        -- After a loading screen the bags are read afresh, so items the game fills in late never look like loot.
-        C_Timer.After(1, function() counts, links = snapshot() end)
+        -- After a loading screen nothing counts for a second, then bags and money are read afresh, so what the game
+        -- fills in late never looks like loot.
+        pauseUntil = max(pauseUntil, GetTime() + 1)
+        C_Timer.After(1, function()
+            counts, links = snapshot()
+            lastMoney = GetMoney()
+        end)
     elseif event == "PLAYER_LOGOUT" then
         stopClock()
     end
