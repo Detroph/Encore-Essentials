@@ -1,5 +1,9 @@
 # Encore Essentials
 
+## 1.3.3-beta
+
+- Encore-Farm: new option "Keep the clock running after logout" (off by default). A clock that runs when you log out or reload goes on by itself when you log back in. Time offline isn't counted.
+
 ## 1.3.2-beta
 
 - Encore-PvP is removed, with `/epvp`, its key bindings, its row in the Encore window and its Setup entry. Delete the old EncoreEssentials_PvP folder if it is still there.

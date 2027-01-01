@@ -247,7 +247,7 @@ local STONKS_FIELDS = {
 }
 local FARM_FIELDS = {
     source = { S, enum = enumOf({ "scan", "avg7", "avg14", "low" }) }, side = { S, enum = enumOf({ "bottom", "right", "left" }) },
-    scale = { N, min = 0.7, max = 1 }, cut = B, minDays = B, quest = B, afkPause = B, listShown = B,
+    scale = { N, min = 0.7, max = 1 }, cut = B, minDays = B, quest = B, afkPause = B, resume = B, listShown = B,
     cats = { T, each = B }, gearQ = { T, each = B },
 }
 local GUIDE_FIELDS = { on = B, mode = { S, enum = enumOf({ "cheap", "fast" }) }, shopping = B, rowText = B }
